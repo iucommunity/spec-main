@@ -1,0 +1,203 @@
+const {onCall, HttpsError} = require("firebase-functions/https");
+const {withAuth} = require("./common/middleware");
+const {PLATFORM_WALLET_PRIVATE_KEY, db, admin} = require("./common/firebase");
+const {handleCreateEvent} = require("./services/event");
+const {
+  VenueNotFound,
+  EventNotFound,
+  PermissionDenied,
+  InvalidArgumentError,
+  UserNotAuthenticated,
+} = require("./common/errors");
+const z = require("zod");
+const {Timestamp} = require("firebase-admin/firestore");
+const {logger} = require("firebase-functions");
+
+const createEvent = onCall(
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
+    withAuth(async (request) => {
+      return handleCreateEvent({
+        userId: request.auth.uid,
+        eventData: request.data,
+        privateKey: PLATFORM_WALLET_PRIVATE_KEY.value(),
+      });
+    }),
+);
+
+const updateVenueOfEvent = onCall(
+    withAuth(async (request) => {
+      const {eventId, venueId, isCustom} = request.data;
+
+      const [eventDoc, venueDoc] = await db.getAll(
+          db.collection("events").doc(eventId),
+          db.collection(isCustom ? "custom_venues" : "venues").doc(venueId),
+      );
+      if (!venueDoc.exists) throw new VenueNotFound();
+      if (!eventDoc.exists) throw new EventNotFound();
+      const eventData = eventDoc.data();
+      if (
+        eventData.user_id != request.auth.uid ||
+      eventData.status != "editable"
+      ) {
+        throw new PermissionDenied();
+      }
+      await db.collection("events").doc(eventId).update({
+        venue_id: venueId,
+        venue_title: venueDoc.data().title,
+        is_custom_venue: isCustom,
+        latitude: venueDoc.data().latitude,
+        longitude: venueDoc.data().longitude,
+        full_address: venueDoc.data().full_address,
+      });
+    }),
+);
+const inviteGuest = onCall(
+    withAuth(async (request) => {
+      const {eventId, contacts} = request.data;
+
+      if (!Array.isArray(contacts) || contacts.length === 0) {
+        throw new HttpsError("invalid-argument", "Contacts array required");
+      }
+
+      const eventRef = db.collection("events").doc(eventId);
+      const eventSnap = await eventRef.get();
+
+      if (!eventSnap.exists) throw new EventNotFound();
+
+      const eventData = eventSnap.data();
+
+      if (eventData.visibility === "public") {
+        throw new HttpsError("invalid-argument", "Not Private Event");
+      }
+
+      if (eventData.user_id !== request.auth.uid) {
+        throw new PermissionDenied();
+      }
+
+      /**
+   * Contact payload schema
+   */
+      const schema = z.object({
+        id: z.string().nonempty(),
+        first_name: z.string().nonempty(),
+        last_name: z.string().nonempty(),
+        avatar_url: z.string().optional(),
+      }).strict();
+
+      // 1️⃣ Validate payload first (cheap, sync)
+      for (const contact of contacts) {
+        try {
+          schema.parse(contact);
+        } catch (e) {
+          logger.error(e);
+          throw new InvalidArgumentError();
+        }
+      }
+
+      // 2️⃣ Bulk verify contacts belong to user
+      const contactRefs = contacts.map((c) =>
+        db
+            .collection("users")
+            .doc(request.auth.uid)
+            .collection("contacts")
+            .doc(c.id),
+      );
+
+      const contactSnaps = await db.getAll(...contactRefs);
+
+      const invalidIndex = contactSnaps.findIndex((snap) => !snap.exists);
+      if (invalidIndex !== -1) {
+        throw new PermissionDenied("One or more contacts are invalid");
+      }
+
+      // 3️⃣ Batch create invitations
+      const batch = admin.firestore().batch();
+
+      for (const contact of contacts) {
+        const inviteRef = eventRef
+            .collection("invitations")
+            .doc(contact.id);
+
+        batch.create(inviteRef, {
+          contact_id: contact.id,
+          first_name: contact.first_name,
+          last_name: contact.last_name,
+          avatar_url: contact.avatar_url ?? "",
+          attending_status: "Pending",
+          invited_by: request.auth.uid,
+          event: {
+            id: eventId,
+            name: eventData.name,
+            description: eventData.description,
+            venue_id: eventData.venue_id ?? "",
+            venue_title: eventData.venue_title ?? "",
+            start: eventData.start,
+            end: eventData.end,
+            status: eventData.status,
+            image_url: eventData.image_urls?.[0] ?? "",
+          },
+          created_at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        batch.create(db.collection("users").doc(contact.id).collection("notifications").doc(), {
+          created_at: admin.firestore.FieldValue.serverTimestamp(),
+          message: `You have been invited to ${eventData.name}`,
+          read: false,
+        });
+      }
+
+      await batch.commit();
+
+      return {
+        success: true,
+        invited: contacts.length,
+      };
+    }),
+);
+
+const updateDateTime = onCall(
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
+    withAuth(async (request) => {
+      if (!request.auth) throw new UserNotAuthenticated();
+      const {eventId, start, end} = request.data;
+      const eventDoc = await db.collection("events").doc(eventId).get();
+      if (!eventDoc.exists) throw new EventNotFound();
+      const eventData = eventDoc.data();
+      if (
+        eventData.user_id != request.auth.uid ||
+      eventData.visibility == "public" ||
+      eventData.status != "editable"
+      ) {
+        throw new PermissionDenied();
+      }
+
+      await db
+          .collection("events")
+          .doc(eventId)
+          .update({
+            start: Timestamp.fromMillis(start * 1000),
+            end: Timestamp.fromMillis(end * 1000),
+          });
+    }),
+);
+
+const cancelPrivateEvent = onCall(
+    withAuth(async (request) => {
+      const {eventId} = request.data;
+      const eventDoc = await db.collection("events").doc(eventId).get();
+      if (!eventDoc.exists) {
+        throw new EventNotFound();
+      }
+      const event = eventDoc.data();
+      if (event.user_id != request.auth.uid || event.status != "editable") {
+        throw new PermissionDenied();
+      }
+      await eventDoc.ref.update("status", "cancelled");
+    }),
+);
+module.exports = {
+  createEvent,
+  inviteGuest,
+  updateVenueOfEvent,
+  updateDateTime,
+  cancelPrivateEvent,
+};

@@ -1,0 +1,157 @@
+const {onSchedule} = require("firebase-functions/v2/scheduler");
+const {
+  PLATFORM_WALLET_PRIVATE_KEY,
+  STRIPE_SECRET_KEY,
+  db,
+} = require("./common/firebase");
+const fs = require("fs");
+const {ethers} = require("ethers");
+const {Timestamp, FieldValue} = require("firebase-admin/firestore");
+const {Stripe} = require("stripe");
+const pLimit = require("@common.js/p-limit");
+const logger = require("firebase-functions/logger");
+
+async function processRelease(stripe, ticket, destination) {
+  try {
+    const ticketData = ticket.data();
+    await stripe.transfers.create({
+      amount: ticketData.actual_amount,
+      source_transaction: ticketData.charge_id,
+      destination: destination,
+    });
+    return ticketData.actual_amount;
+  } catch (e) {
+    logger.error("transfer failed:", ticket.id, e);
+    return 0;
+  }
+}
+const checkEventTime = onSchedule(
+    {
+      schedule: "every 5 minutes",
+      timeoutSeconds: 540,
+      memory: "1GiB",
+      secrets: [PLATFORM_WALLET_PRIVATE_KEY, STRIPE_SECRET_KEY],
+    },
+    async (event) => {
+      const snapshot = await db
+          .collection("events")
+          .where("status", "==", "editable")
+          .where("end", "<=", Timestamp.now())
+          .get();
+      const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+        apiVersion: "2024-06-20",
+      });
+      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+      const relayerWallet = new ethers.Wallet(
+          PLATFORM_WALLET_PRIVATE_KEY.value(),
+          provider,
+      );
+      const ABI = JSON.parse(
+          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
+      ).abi;
+      const limit1 = pLimit.default(3);
+      const limit = pLimit.default(10);
+      const promises = snapshot.docs.map((eventDoc) =>
+        limit1(async () => {
+          const eventData = eventDoc.data();
+          const eventId = eventDoc.id;
+          try {
+          // Skip public processing if the event is private
+            if (
+              eventData.visibility === "private" ||
+            eventData.pay_type == "Free"
+            ) {
+              await eventDoc.ref.update({status: "finished"});
+              return;
+            }
+
+            const contract = new ethers.Contract(
+                eventData.contract_address,
+                ABI,
+                relayerWallet,
+            );
+
+            const ticketsSnap = await db
+                .collectionGroup("tickets")
+                .where("event.id", "==", eventId)
+                .get();
+
+            const tickets = ticketsSnap.docs;
+            const usedTickets = tickets.filter((doc) => doc.data().used);
+            const isMajorityUsed = usedTickets.length >= tickets.length / 2;
+
+            if (isMajorityUsed) {
+            // Finish the event in Firestore
+              await eventDoc.ref.update({status: "finished"});
+
+              // Attempt to finish the event on-chain
+              try {
+                const tx = await contract.finishEvent();
+                await tx.wait();
+              } catch (error) {
+                logger.error("finishEvent failed", eventId, error);
+              }
+
+              // Prepare user and ticket data
+              const userRef = db.collection("users").doc(eventData.user_id);
+              const userDoc = await userRef.get();
+              const stripeAccountId = userDoc.data()?.stripe_account_id;
+
+              // Process fiat refunds/releases
+              const fiatTickets = tickets.filter((doc) => doc.data().is_fiat);
+              const releasePromises = fiatTickets.map((ticket) =>
+                limit(() => processRelease(stripe, ticket, stripeAccountId)),
+              );
+              const fiatAmounts = await Promise.all(releasePromises);
+
+              // Calculate USDC amount
+              const usdcAmount = tickets
+                  .filter((doc) => !doc.data().is_fiat)
+                  .reduce(
+                      (sum, doc) => sum + doc.data().price * doc.data().quantity,
+                      0,
+                  );
+
+              // Prepare and commit batched writes
+              const batch = db.batch();
+              const notificationRef = userRef.collection("notifications").doc();
+              const transactionRef = userRef.collection("transactions").doc();
+
+              batch.set(notificationRef, {
+                created_at: FieldValue.serverTimestamp(),
+                message: `${eventData.name} has been ended. Check transaction history.`,
+                read: false,
+              });
+
+              batch.set(transactionRef, {
+                created_at: FieldValue.serverTimestamp(),
+                event: {
+                  id: eventId,
+                  name: eventData.name,
+                },
+                type: "fund",
+                usdc_amount: usdcAmount,
+                fiat_amount: fiatAmounts.reduce((sum, val) => sum + val, 0),
+              });
+              await batch.commit();
+            } else {
+              await eventDoc.ref.update({status: "cancelled"});
+              try {
+                const tx = await contract.cancelEvent();
+                await tx.wait();
+              } catch (e) {
+                logger.error("cancel event failed", eventDoc.id, e);
+              }
+            }
+          } catch (e) {
+            logger.error(`error event ${eventId} finishing`);
+          }
+        }),
+      );
+      await Promise.all(promises);
+    },
+);
+
+module.exports = {
+  checkEventTime,
+};

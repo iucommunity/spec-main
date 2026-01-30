@@ -1,0 +1,236 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:go_router/go_router.dart';
+import 'package:spectraven/common/components/action_button.dart';
+import 'package:spectraven/common/components/loading_bar.dart';
+import 'package:spectraven/common/widgets/avatar_widget.dart';
+
+import 'package:spectraven/common/widgets/no_data_widget.dart';
+import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:flutter/material.dart';
+import 'package:iconly/iconly.dart';
+import 'package:spectraven/core/services/auth_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class MyProfilePage extends StatefulWidget {
+  const MyProfilePage({super.key});
+  @override
+  MyProfilePageState createState() => MyProfilePageState();
+}
+
+class MyProfilePageState extends State<MyProfilePage> {
+  late Stream userSnapshot;
+  late Future<AggregateQuerySnapshot> eventsThisMonth;
+  late Future<AggregateQuerySnapshot> rating;
+  late Future<AggregateQuerySnapshot> totalAttendees;
+  @override
+  void initState() {
+    super.initState();
+    userSnapshot = FirebaseFirestore.instance
+        .collection('users')
+        .doc(AuthService.me!.uid)
+        .snapshots();
+    final now = DateTime.now();
+    final firstDayOfMonth = now.copyWith(day: 1, hour: 0, minute: 0, second: 0);
+    final firstDayOfNextMonth = now.month < 12
+        ? DateTime(now.year, now.month + 1, 1)
+        : DateTime(now.year + 1, 1, 1);
+    eventsThisMonth = FirebaseFirestore.instance
+        .collection('events')
+        .where(Filter.and(
+            Filter('start', isGreaterThanOrEqualTo: firstDayOfMonth),
+            Filter('end', isLessThan: firstDayOfNextMonth),
+            Filter('user_id', isEqualTo: AuthService.me?.uid)))
+        .count()
+        .get();
+    totalAttendees = FirebaseFirestore.instance
+        .collection('events')
+        .where(Filter.and(Filter('user_id', isEqualTo: AuthService.me?.uid),
+            Filter('visibility', isEqualTo: 'private')))
+        .aggregate(sum('total_attendees'))
+        .get();
+    rating = FirebaseFirestore.instance
+        .collection('events')
+        .where('user_id', isEqualTo: AuthService.me?.uid)
+        .aggregate(average('rating'))
+        .get();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoPageScaffold(
+      navigationBar: CupertinoNavigationBar(
+        middle: const Text("Profile"),
+        trailing: IconButton(
+          onPressed: () {
+            context.push('/my_profile/edit');
+          },
+          icon: const Icon(
+            IconlyLight.edit,
+            size: 24,
+          ),
+        ),
+      ),
+      child: SafeArea(
+        child: StreamBuilder(
+          stream: userSnapshot,
+          builder: (BuildContext context, AsyncSnapshot snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LoadingOverlay();
+            }
+            if (snapshot.hasError || !snapshot.hasData) {
+              return const NoDataWidget();
+            }
+            Map<String, dynamic> userData =
+                snapshot.data!.data() as Map<String, dynamic>;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                spacing: 24,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildUserInfo(userData),
+                  _buildEventStatistics(),
+                  ActionButton(
+                    buttonText: 'View Public Profile',
+                    onPressed: () {
+                      context.push('/browse_profile/${AuthService.me!.uid}');
+                    },
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUserInfo(Map<String, dynamic> data) {
+    String getEmailPrefix(String? email) {
+      if (email == null || email.isEmpty) return '';
+      final regEx = RegExp(r'(.+?)@');
+      final match = regEx.firstMatch(email);
+      return match?.group(1) ?? '';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        AvatarWidget(
+            avatarUrl: data['avatar_url'],
+            name: data['first_name'],
+            radius: 80),
+        const SizedBox(height: 24),
+        Text(
+          (data['first_name'] ?? getEmailPrefix(data['email'])) +
+              ' ' +
+              (data['last_name'] ?? ''),
+          style: TextStyles.h2.copyWith(color: ColorConstants.typo),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 16),
+        Column(
+          spacing: 8,
+          children: [
+            _buildInfoRow(IconlyLight.message, data['email'] ?? ''),
+            _buildInfoRow(IconlyLight.call, data['phone_number'] ?? ''),
+            if (data['full_address'] != null && data['full_address'] != '')
+              _buildInfoRow(IconlyLight.location, data['full_address'] ?? ''),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String text) {
+    if (text.isEmpty) return const SizedBox.shrink();
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: ColorConstants.neutral2),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            text,
+            style: TextStyles.s14w400.copyWith(color: ColorConstants.neutral2),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEventStatistics() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text("Event Statistics", style: TextStyles.h4),
+        Column(
+          spacing: 12,
+          children: [
+            _buildStatItem(
+              'Total Attendees',
+              FutureBuilder(
+                future: totalAttendees,
+                builder: (context, snapshot) {
+                  return Text(
+                    snapshot.hasData
+                        ? NumberFormat('#,###').format(
+                            snapshot.data!.getSum('total_attendees')!.toInt())
+                        : '-',
+                    style: TextStyles.text.copyWith(color: ColorConstants.typo),
+                  );
+                },
+              ),
+            ),
+            _buildStatItem(
+              'Average Rating',
+              FutureBuilder(
+                future: rating,
+                builder: (context, snapshot) {
+                  return Text(
+                    snapshot.hasData
+                        ? snapshot.data!
+                                .getAverage('rating')
+                                ?.toStringAsFixed(1) ??
+                            '0'
+                        : '-',
+                    style: TextStyles.text.copyWith(color: ColorConstants.typo),
+                  );
+                },
+              ),
+            ),
+            _buildStatItem(
+              'Events This Month',
+              FutureBuilder(
+                future: eventsThisMonth,
+                builder: (context, snapshot) {
+                  return Text(
+                    snapshot.hasData ? snapshot.data!.count.toString() : '-',
+                    style: TextStyles.text.copyWith(color: ColorConstants.typo),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatItem(String label, Widget child) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyles.text.copyWith(color: ColorConstants.neutral2),
+        ),
+        child,
+      ],
+    );
+  }
+}

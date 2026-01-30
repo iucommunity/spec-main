@@ -1,0 +1,343 @@
+const {onCall, HttpsError} = require("firebase-functions/https");
+const {withAuth} = require("./common/middleware");
+const {
+  db,
+  STRIPE_SECRET_KEY,
+  PLATFORM_WALLET_PRIVATE_KEY,
+  admin,
+} = require("./common/firebase");
+const {
+  EventNotFound,
+  UserNotFound,
+  WalletNotConnected,
+  PermissionDenied,
+  InvalidArgumentError,
+  NotPublicEvent,
+} = require("./common/errors");
+const {Stripe} = require("stripe");
+
+const fs = require("fs");
+const {ethers} = require("ethers");
+const {logger} = require("firebase-functions");
+const createPaymentIntent = onCall(
+    {secrets: [STRIPE_SECRET_KEY]},
+
+    withAuth(async (request) => {
+      const {eventId, ticketId, quantity, newDocId} = request.data;
+      const [eventDoc, userdoc] = await db.getAll(
+          db.collection("events").doc(eventId),
+          db.collection("users").doc(request.auth.uid),
+      );
+      if (!eventDoc.exists) throw new EventNotFound();
+      if (!userdoc.exists) throw new UserNotFound();
+      if (!userdoc.data().wallet_address) throw new WalletNotConnected();
+      const eventData = eventDoc.data();
+      if (eventData.visibility == "private" || eventData.pay_type == "USDC") {
+        throw new HttpsError("invalid-argument");
+      }
+      const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+        apiVersion: "2024-06-20",
+      });
+      const searchResult = await stripe.customers.search({
+        query: `email:"${request.auth.token.email}"`,
+      });
+      let customer;
+      if (searchResult.data.length == 0) {
+        customer = await stripe.customers.create({
+          email: request.auth.token.email,
+        });
+      } else customer = searchResult.data[0];
+      const ephemeralKey = await stripe.ephemeralKeys.create(
+          {customer: customer.id},
+          {apiVersion: "2024-06-20"},
+      );
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount:
+        eventData.tickets[ticketId].price *
+        quantity *
+        100,
+        currency: "usd",
+        customer: customer.id,
+        setup_future_usage: "off_session",
+        metadata: {
+          type: "purchase",
+          userId: request.auth.uid,
+          price: eventData.tickets[ticketId].price,
+          contractAddress: eventData.contract_address,
+          walletAddress: userdoc.data().wallet_address,
+          ticketId,
+          quantity,
+          eventId,
+          docId: newDocId,
+        },
+      });
+      return {
+        clientSecret: paymentIntent.client_secret,
+        paymentIntentId: paymentIntent.id,
+        ephemeralKey: ephemeralKey.secret,
+        customer: customer.id,
+      };
+    }),
+);
+
+const refundTicket = onCall(
+    {
+      secrets: [STRIPE_SECRET_KEY, PLATFORM_WALLET_PRIVATE_KEY],
+    },
+    withAuth(async (request) => {
+      const {ticketId} = request.data;
+      const ticketDoc = await db
+          .collection("users")
+          .doc(request.auth.uid)
+          .collection("tickets")
+          .doc(ticketId)
+          .get();
+      if (!ticketDoc.exists) {
+        throw new HttpsError("not-found", "Ticket not found");
+      }
+      const ticketData = ticketDoc.data();
+      if (!ticketData.is_fiat || ticketData.used) {
+        throw new InvalidArgumentError();
+      }
+      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+      const relayerWallet = new ethers.Wallet(
+          PLATFORM_WALLET_PRIVATE_KEY.value(),
+          provider,
+      );
+      const ABI = JSON.parse(
+          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
+      ).abi;
+      const contract = new ethers.Contract(
+          ticketData.contract_address,
+          ABI,
+          relayerWallet,
+      );
+      try {
+        const tx = await contract.refundTicketsFiat(
+            ticketData.wallet_address,
+            ticketData.ticket_id,
+            ticketData.quantity,
+        );
+        await tx.wait();
+
+        const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+          apiVersion: "2024-06-20",
+        });
+        const refund = await stripe.refunds.create({
+          charge: ticketData.charge_id,
+          amount: ticketData.actual_amount,
+        });
+
+        const batch = db.batch();
+        batch.set(
+            db
+                .collection("users")
+                .doc(request.auth.uid)
+                .collection("transactions")
+                .doc(),
+            {
+              user_id: request.auth.uid,
+              event: {
+                id: ticketData.event.id,
+                name: ticketData.event.name,
+              },
+              type: "refund",
+              refund_id: refund.id,
+              transaction_hash: tx.hash,
+              quantity: ticketData.quantity,
+              price: ticketData.price,
+              actual_amount: ticketData.actual_amount ?? 0,
+              is_fiat: true,
+              created_at: admin.firestore.FieldValue.serverTimestamp(),
+            },
+        );
+        batch.delete(ticketDoc.ref);
+        await batch.commit();
+      } catch (error) {
+        logger.error("Error processing refund:", error);
+        throw new HttpsError("internal", "Error processing refund");
+      }
+    }),
+);
+
+const reserveTicket = onCall(
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
+    withAuth(async (request) => {
+      const {eventId, ticketId, quantity} = request.data;
+      const eventDoc = await admin
+          .firestore()
+          .collection("events")
+          .doc(eventId)
+          .get();
+      if (!eventDoc.exists) throw new EventNotFound();
+      const eventData = eventDoc.data();
+      if (eventData.visibility === "private") throw new NotPublicEvent();
+      const userDoc = await admin
+          .firestore()
+          .collection("users")
+          .doc(request.auth.uid)
+          .get();
+      if (!userDoc.exists) throw new UserNotFound();
+      const user = userDoc.data();
+      if (!user.wallet_address) throw new WalletNotConnected();
+
+      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+      const relayerWallet = new ethers.Wallet(
+          PLATFORM_WALLET_PRIVATE_KEY.value(),
+          provider,
+      );
+      const ABI = JSON.parse(
+          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
+      ).abi;
+      const contract = new ethers.Contract(
+          eventData.contract_address,
+          ABI,
+          relayerWallet,
+      );
+      try {
+        const tx = await contract.reserveTicket(
+            user.wallet_address,
+            ticketId,
+            quantity,
+        );
+        await tx.wait();
+      } catch (e) {
+        logger.error(e);
+        throw new HttpsError("aborted", e.reason ?? "Failed to reserve");
+      }
+    }),
+);
+const releaseReservedTicket = onCall(
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
+    withAuth(async (request) => {
+      const {eventId} = request.data;
+      const eventDoc = await admin
+          .firestore()
+          .collection("events")
+          .doc(eventId)
+          .get();
+      if (!eventDoc.exists) throw new EventNotFound();
+      const eventData = eventDoc.data();
+      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+      const relayerWallet = new ethers.Wallet(
+          PLATFORM_WALLET_PRIVATE_KEY.value(),
+          provider,
+      );
+      const ABI = JSON.parse(
+          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
+      ).abi;
+      const contract = new ethers.Contract(
+          eventData.contract_address,
+          ABI,
+          relayerWallet,
+      );
+
+      const tx = await contract.releaseReserved(
+          (
+            await admin.firestore().collection("users").doc(request.auth.uid).get()
+          ).data().wallet_address,
+      );
+      await tx.wait();
+    }),
+);
+const chargeTip = onCall(
+    {
+      secrets: [STRIPE_SECRET_KEY],
+    },
+    withAuth(async (request) => {
+      try {
+      // find customer with above email and do recieve tip from any of customer's saved paymenet methods
+        const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+          apiVersion: "2024-06-20",
+        });
+        const searchResult = await stripe.customers.search({
+          query: `email:"${request.auth.token.email}"`,
+        });
+        const customer = searchResult.data[0];
+        // should use latest payment method
+        const paymentMethods = await stripe.paymentMethods.list({
+          customer: customer.id,
+        });
+        const paymentMethod = paymentMethods.data[0];
+        await stripe.paymentIntents.create({
+          amount: request.data.amount * 100,
+          currency: "usd",
+          customer: customer.id,
+          payment_method: paymentMethod.id,
+          off_session: true,
+          confirm: true,
+        });
+        return;
+      } catch (e) {
+        logger.error(e);
+        if (e.code == "authentication_required") {
+          throw new HttpsError("permission-denied", "Authentication required");
+        } else if (e.code == "insufficient_funds") {
+          throw new HttpsError("resource-exhausted", "Insufficient funds");
+        }
+        throw new HttpsError("internal", "");
+      }
+    }),
+);
+const getTicketQR = onCall(
+    withAuth(async (req) => {
+      const ticketId = req.data;
+      const ticketDoc = await db
+          .collection("users")
+          .doc(req.auth.uid)
+          .collection("tickets")
+          .doc(ticketId)
+          .get();
+      if (!ticketDoc.exists) throw new PermissionDenied();
+      const jwt = require("jsonwebtoken");
+      return jwt.sign(
+          {data: ticketId + " " + req.auth.uid},
+          process.env.QR_SECRET,
+          {expiresIn: "50s"},
+      );
+    }),
+);
+const verifyTicketQR = onCall(
+    withAuth(async (req) => {
+      const {token, eventId} = req.data;
+      const jwt = require("jsonwebtoken");
+      let ticketId;
+      let userId;
+      try {
+        const payload = jwt.verify(token, process.env.QR_SECRET);
+        [ticketId, userId] = payload.data.split(" ");
+      } catch (e) {
+        if (e.name === "TokenExpiredError") {
+          throw new HttpsError("unauthenticated", "QR code expired");
+        } else {
+          throw new HttpsError("invalid-argument", "Invalid QR code");
+        }
+      }
+      const ticketDoc = await db
+          .collection("users")
+          .doc(userId)
+          .collection("tickets")
+          .doc(ticketId)
+          .get();
+      if (!ticketDoc.exists) {
+        throw new HttpsError("not-found", "Ticket does not exist");
+      }
+      const data = ticketDoc.data();
+      if (data.event.id != eventId) {
+        throw new HttpsError("invalid-argument", "Not this event");
+      }
+      if (data.used) throw new HttpsError("permission-denied", "Already used");
+      await ticketDoc.ref.update({
+        used: true,
+      });
+    }),
+);
+module.exports = {
+  reserveTicket,
+  releaseReservedTicket,
+  chargeTip,
+  getTicketQR,
+  verifyTicketQR,
+  createPaymentIntent,
+  refundTicket,
+};

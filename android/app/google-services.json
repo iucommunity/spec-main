@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "1039792030799",
+    "project_id": "event-manager-466315",
+    "storage_bucket": "event-manager-466315.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1039792030799:android:35649dcfdd3f2fad53163a",
+        "android_client_info": {
+          "package_name": "com.spectraven.spectraven"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1039792030799-tu5ng7h75qeectg47tqme6mmjtofpvpc.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.spectraven.spectraven",
+            "certificate_hash": "73bdeadb20327f15b1c4be51bd91e55846951ef3"
+          }
+        },
+        {
+          "client_id": "1039792030799-d02qhcmt17d50ndi49kd8upg92i2vmpn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC8SGz9BMs0qxecC8ONhKOaehPSvnI1F0I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1039792030799-d02qhcmt17d50ndi49kd8upg92i2vmpn.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1039792030799-atv1q12o3cq100asbjnlaplukqlg1jkg.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.spectraven.spectraven"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

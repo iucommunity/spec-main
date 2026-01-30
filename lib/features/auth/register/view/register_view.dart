@@ -1,0 +1,90 @@
+import 'package:flutter/cupertino.dart';
+import 'package:iconly/iconly.dart';
+import 'package:spectraven/common/components/new/my_button.dart';
+import 'package:spectraven/common/components/new/my_input.dart';
+import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/core/services/auth_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:go_router/go_router.dart';
+import 'package:spectraven/common/helpers/app_helper.dart';
+part "register_view_mixin.dart";
+
+class RegisterView extends StatefulWidget {
+  const RegisterView({super.key});
+
+  @override
+  State<RegisterView> createState() => _RegisterViewState();
+}
+
+class _RegisterViewState extends State<RegisterView> with RegisterViewMixin {
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: CupertinoPageScaffold(
+            navigationBar: CupertinoNavigationBar(
+              middle: Text(
+                "Register",
+              ),
+            ),
+            child: SafeArea(
+                child: Center(
+                    child: SingleChildScrollView(
+                        padding: EdgeInsets.all(24),
+                        child: Column(
+                          children: [
+                            Image.asset('assets/images/logo.png'),
+                            const SizedBox(height: 48),
+                            MyInput(
+                                label: 'EMAIL',
+                                controller: _emailTextEditingController,
+                                placeholder: "abc@example.com",
+                                prefixIcon: Icon(IconlyLight.message,
+                                    color: ColorConstants.icon),
+                                keyboardType: TextInputType.emailAddress),
+                            const SizedBox(height: 12),
+                            MyInput(
+                                label: 'PASSWORD',
+                                controller: _passwordTextEditingController,
+                                prefixIcon: Icon(IconlyLight.lock,
+                                    color: ColorConstants.icon),
+                                suffixIcon: GestureDetector(
+                                    onTap: () {
+                                      setState(() {
+                                        showPassword = !showPassword;
+                                      });
+                                    },
+                                    child: Icon(
+                                        showPassword
+                                            ? IconlyLight.show
+                                            : IconlyLight.hide,
+                                        color: ColorConstants.icon)),
+                                obscureText: !showPassword),
+                            const SizedBox(height: 12),
+                            MyInput(
+                                label: 'CONFIRM',
+                                controller: _confirmTextEditingController,
+                                prefixIcon: Icon(IconlyLight.lock,
+                                    color: ColorConstants.icon),
+                                suffixIcon: GestureDetector(
+                                    onTap: () {
+                                      setState(() {
+                                        showPassword = !showPassword;
+                                      });
+                                    },
+                                    child: Icon(
+                                        showPassword
+                                            ? IconlyLight.show
+                                            : IconlyLight.hide,
+                                        color: ColorConstants.icon)),
+                                obscureText: !showPassword),
+                            const SizedBox(height: 48),
+                            SizedBox(
+                                width: double.infinity,
+                                child: MyButton(
+                                    buttonText: "Register",
+                                    onPressed: onRegister)),
+                          ],
+                        ))))));
+  }
+}

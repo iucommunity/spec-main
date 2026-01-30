@@ -1,0 +1,135 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:crypto/crypto.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:spectraven/core/models/user_model.dart';
+
+class AuthService {
+  static final FirebaseAuth _auth = FirebaseAuth.instance;
+  static final GoogleSignIn _googleSignIn = GoogleSignIn();
+  static UserModel? meDetail;
+  static User? get me => _auth.currentUser;
+  static Future<User> signInWithEmailPassword(
+      String email, String password) async {
+    UserCredential result = await _auth.signInWithEmailAndPassword(
+        email: email, password: password);
+    return result.user!;
+  }
+
+  static Future<void> signOut() async {
+    _googleSignIn.signOut();
+    // FacebookAuth.instance.logOut();
+    await _auth.signOut();
+  }
+
+  static Future<User> signUp(String email, String password) async {
+    final credential = await FirebaseAuth.instance
+        .createUserWithEmailAndPassword(email: email, password: password);
+    return credential.user!;
+  }
+
+  static Future<User?> signInWithGoogle() async {
+    final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+    if (googleUser == null) return null;
+    final GoogleSignInAuthentication googleAuth =
+        await googleUser.authentication;
+
+    final OAuthCredential credential = GoogleAuthProvider.credential(
+      accessToken: googleAuth.accessToken,
+      idToken: googleAuth.idToken,
+    );
+
+    UserCredential result = await _auth.signInWithCredential(credential);
+    return result.user!;
+  }
+
+  // Sign in with Facebook
+  static Future<User?> signInWithFacebook() async {
+    final LoginResult result = await FacebookAuth.instance.login();
+    if (result.status == LoginStatus.success) {
+      final OAuthCredential credential =
+          FacebookAuthProvider.credential(result.accessToken!.tokenString);
+      UserCredential authResult = await _auth.signInWithCredential(credential);
+      return authResult.user!;
+    } else if (result.status == LoginStatus.cancelled) {
+      return null;
+    }
+    throw Exception();
+  }
+
+  // Sign in with Apple
+  static Future<User?> signInWithApple() async {
+    // final rawNonce = generateNonce();
+    // final nonce = sha256ofString(rawNonce);
+    // AuthorizationCredentialAppleID appleCredential;
+    // try {
+    //   appleCredential = await SignInWithApple.getAppleIDCredential(
+    //     scopes: [
+    //       AppleIDAuthorizationScopes.email,
+    //       AppleIDAuthorizationScopes.fullName,
+    //     ],
+    //     nonce: nonce,
+    //   );
+    // } on SignInWithAppleAuthorizationException catch (e) {
+    //   if (e.code == AuthorizationErrorCode.canceled) {
+    //     return null;
+    //   }
+    //   rethrow;
+    // } catch (e) {
+    //   rethrow;
+    // }
+
+    // final oauthCredential = OAuthCredential(
+    //   providerId: 'apple.com',
+    //   signInMethod: 'oauth',
+    //   accessToken: appleCredential.identityToken,
+    //   idToken: appleCredential.identityToken,
+    // );
+
+    // UserCredential result = await _auth.signInWithCredential(oauthCredential);
+    final result =
+        await FirebaseAuth.instance.signInWithProvider(AppleAuthProvider());
+    return result.user!;
+  }
+
+  static String generateNonce([int length = 32]) {
+    const charset =
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    final random = Random.secure();
+    return List.generate(length, (_) => charset[random.nextInt(charset.length)])
+        .join();
+  }
+
+  static String sha256ofString(String input) {
+    final bytes = utf8.encode(input);
+    final digest = sha256.convert(bytes);
+    return digest.toString();
+  }
+
+  static Future<void> sendVerificationEmail(String email) async {
+    await FirebaseFunctions.instance
+        .httpsCallable('sendVerificationEmail')
+        .call({'email': email});
+  }
+
+  static Future<bool> verifyCode(String code, String email) async {
+    HttpsCallableResult result = await FirebaseFunctions.instance
+        .httpsCallable('verifyCode')
+        .call({'vcode': code, 'email': email});
+    return result.data;
+  }
+
+  static Future<void> updatePassword(
+      String password, String email, String vcode) async {
+    await FirebaseFunctions.instance
+        .httpsCallable('updatePassword')
+        .call(<String, dynamic>{
+      'email': email,
+      'password': password,
+      'vcode': vcode
+    });
+  }
+}

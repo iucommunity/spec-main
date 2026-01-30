@@ -1,0 +1,403 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:iconly/iconly.dart';
+import 'package:spectraven/common/components/action_button.dart';
+import 'package:spectraven/common/components/loading_bar.dart';
+import 'package:spectraven/common/helpers/app_helper.dart';
+import 'package:spectraven/common/widgets/avatar_widget.dart';
+import 'package:spectraven/common/widgets/no_data_widget.dart';
+import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/core/services/user_service.dart';
+import 'package:spectraven/features/my_events/widgets/myevents_event_item.dart';
+
+// Data Transfer Object to bundle initial fetch results
+class ProfileData {
+  final Map<String, dynamic> user;
+  final int totalEvents;
+  final double averageRating;
+  final List<EventModel> recentEvents;
+  final int followingCount;
+  final int followersCount;
+  final bool isFollowing;
+  final bool isContact;
+  final bool isContactRequestSent;
+
+  ProfileData({
+    required this.user,
+    required this.totalEvents,
+    required this.averageRating,
+    required this.recentEvents,
+    required this.followingCount,
+    required this.followersCount,
+    required this.isFollowing,
+    required this.isContact,
+    required this.isContactRequestSent,
+  });
+}
+
+class BrowseProfilePage extends StatefulWidget {
+  final String userId;
+  const BrowseProfilePage({required this.userId, super.key});
+
+  @override
+  State<BrowseProfilePage> createState() => _BrowseProfilePageState();
+}
+
+class _BrowseProfilePageState extends State<BrowseProfilePage> {
+  late Future<ProfileData> _profileFuture;
+  final String _me = AuthService.me!.uid;
+
+  // Local state for instant UI updates (Optimistic UI)
+  bool? _isFollowing;
+  int? _followersCount;
+  bool? _isContactRequestSent;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileFuture = _loadAllProfileData();
+  }
+
+  /// Fetches all required data in a single parallel batch
+  Future<ProfileData> _loadAllProfileData() async {
+    final db = FirebaseFirestore.instance;
+
+    final results = await Future.wait([
+      db.collection('users').doc(widget.userId).get(),
+      db
+          .collection('events')
+          .where('user_id', isEqualTo: widget.userId)
+          .where('visibility', isEqualTo: 'public')
+          .count()
+          .get(),
+      db
+          .collection('events')
+          .where('user_id', isEqualTo: widget.userId)
+          .where('visibility', isEqualTo: 'public')
+          .aggregate(average('rating'))
+          .get(),
+      db
+          .collection('events')
+          .where('user_id', isEqualTo: widget.userId)
+          .where('visibility', isEqualTo: 'public')
+          .orderBy('start', descending: true)
+          .limit(5)
+          .get(),
+      db
+          .collection('following')
+          .where('follower_id', isEqualTo: widget.userId)
+          .count()
+          .get(),
+      db
+          .collection('following')
+          .where('following_id', isEqualTo: widget.userId)
+          .count()
+          .get(),
+      db
+          .collection('following')
+          .where('follower_id', isEqualTo: _me)
+          .where('following_id', isEqualTo: widget.userId)
+          .limit(1)
+          .get(),
+      db
+          .collection('users')
+          .doc(_me)
+          .collection('contacts')
+          .doc(widget.userId)
+          .get(),
+      db
+          .collection('contact_requests')
+          .where('from_id', isEqualTo: _me)
+          .where('to_id', isEqualTo: widget.userId)
+          .limit(1)
+          .get(),
+    ]);
+
+    final userDoc = results[0] as DocumentSnapshot;
+    if (!userDoc.exists) throw Exception("User not found");
+    final data = ProfileData(
+      user: userDoc.data() as Map<String, dynamic>,
+      totalEvents: (results[1] as AggregateQuerySnapshot).count ?? 0,
+      averageRating:
+          (results[2] as AggregateQuerySnapshot).getAverage('rating') ?? 0.0,
+      recentEvents: (results[3] as QuerySnapshot)
+          .docs
+          .map((doc) =>
+              EventModel.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+          .toList(),
+      followingCount: (results[4] as AggregateQuerySnapshot).count ?? 0,
+      followersCount: (results[5] as AggregateQuerySnapshot).count ?? 0,
+      isFollowing: (results[6] as QuerySnapshot).docs.isNotEmpty,
+      isContact: (results[7] as DocumentSnapshot).exists,
+      isContactRequestSent: (results[8] as QuerySnapshot).docs.isNotEmpty,
+    );
+
+    // Initialize local state so buttons work instantly
+    if (mounted) {
+      setState(() {
+        _isFollowing = data.isFollowing;
+        _followersCount = data.followersCount;
+        _isContactRequestSent = data.isContactRequestSent;
+      });
+    }
+
+    return data;
+  }
+
+  Future<void> _handleFollow() async {
+    if (_isFollowing == true) return;
+
+    // Optimistic Update: Change UI immediately
+    setState(() {
+      _isFollowing = true;
+      _followersCount = (_followersCount ?? 0) + 1;
+    });
+
+    try {
+      await FirebaseFirestore.instance.collection('following').add({
+        'follower_id': _me,
+        'following_id': widget.userId,
+        'created_at': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      // Rollback if network fails
+      setState(() {
+        _isFollowing = false;
+        _followersCount = (_followersCount ?? 1) - 1;
+      });
+      debugPrint('Follow error: $e');
+    }
+  }
+
+  Future<void> _handleContact(bool isContact) async {
+    if (isContact) {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('chatrooms')
+          .where(Filter.or(Filter('users', isEqualTo: [_me, widget.userId]),
+              Filter('users', isEqualTo: [widget.userId, _me])))
+          .limit(1)
+          .get();
+
+      if (snapshot.docs.isNotEmpty) {
+        final roomId = snapshot.docs.first.id;
+        AppHelper.popAllAndPush(context, route: '/chats/$roomId');
+      }
+      return;
+    }
+
+    if (_isContactRequestSent == true) return;
+
+    setState(() => _isContactRequestSent = true);
+
+    try {
+      await UserService.sendContactRequest(widget.userId);
+    } catch (e) {
+      setState(() => _isContactRequestSent = false);
+      debugPrint('Contact request error: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoPageScaffold(
+      navigationBar: const CupertinoNavigationBar(middle: Text("Profile")),
+      child: SafeArea(
+        child: FutureBuilder<ProfileData>(
+          future: _profileFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LoadingOverlay();
+            }
+            if (snapshot.hasError || !snapshot.hasData) {
+              print(snapshot.error);
+              return const NoDataWidget();
+            }
+
+            final data = snapshot.data!;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                spacing: 24,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildUserInfo(data),
+                  _buildEventStatistics(data),
+                  _buildRecentEvents(data.recentEvents),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUserInfo(ProfileData data) {
+    final user = data.user;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        AvatarWidget(
+          avatarUrl: user['avatar_url'],
+          name: user['first_name'],
+          radius: 80,
+        ),
+        const SizedBox(height: 24),
+        _buildFollowStatsRow(data.followingCount),
+        if (_me != widget.userId) ...[
+          const SizedBox(height: 16),
+          _buildActionButtons(data.isContact),
+        ],
+        const SizedBox(height: 24),
+        Text(
+          "${user['first_name'] ?? ''} ${user['last_name'] ?? ''}",
+          style: TextStyles.h2.copyWith(color: ColorConstants.typo),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 16),
+        _buildContactDetails(user),
+      ],
+    );
+  }
+
+  Widget _buildFollowStatsRow(int followingCount) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _buildStatColumn(followingCount, 'Following'),
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          height: 40,
+          width: 1,
+          color: ColorConstants.neutral2,
+        ),
+        _buildStatColumn(_followersCount ?? 0, 'Followers'),
+      ],
+    );
+  }
+
+  Widget _buildStatColumn(int count, String label) {
+    return Column(
+      children: [
+        Text(count.toString(),
+            style: TextStyles.h3.copyWith(color: ColorConstants.typo)),
+        Text(label,
+            style: TextStyles.text.copyWith(color: ColorConstants.neutral2)),
+      ],
+    );
+  }
+
+  Widget _buildActionButtons(bool isAlreadyContact) {
+    final following = _isFollowing ?? false;
+    final requestSent = _isContactRequestSent ?? false;
+
+    return Row(
+      spacing: 16,
+      children: [
+        Expanded(
+          child: ActionButton(
+            icon: following ? IconlyLight.tick_square : IconlyLight.plus,
+            buttonText: following ? 'Following' : 'Follow',
+            isActive: !following,
+            onPressed: following ? null : _handleFollow,
+          ),
+        ),
+        Expanded(
+          child: ActionButton(
+            icon: isAlreadyContact
+                ? IconlyLight.message
+                : requestSent
+                    ? IconlyLight.time_circle
+                    : IconlyLight.add_user,
+            buttonText: isAlreadyContact
+                ? 'Message'
+                : requestSent
+                    ? 'Request Sent'
+                    : 'Contact',
+            isActive: !requestSent || isAlreadyContact,
+            onPressed: () => _handleContact(isAlreadyContact),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildContactDetails(Map<String, dynamic> user) {
+    return Column(
+      spacing: 8,
+      children: [
+        _buildInfoRow(IconlyLight.message, user['email'] ?? ''),
+        _buildInfoRow(IconlyLight.call, user['phone_number'] ?? ''),
+        if (user['full_address'] != null && user['full_address'] != '')
+          _buildInfoRow(IconlyLight.location, user['full_address']),
+      ],
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String text) {
+    if (text.isEmpty) return const SizedBox.shrink();
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: ColorConstants.neutral2),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            text,
+            style: TextStyles.s14w400.copyWith(color: ColorConstants.neutral2),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEventStatistics(ProfileData data) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Text("Event Statistics", style: TextStyles.h4),
+        _buildStatItem('Events Organized', data.totalEvents.toString()),
+        _buildStatItem('Average Rating', data.averageRating.toStringAsFixed(1)),
+      ],
+    );
+  }
+
+  Widget _buildStatItem(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label,
+            style: TextStyles.text.copyWith(color: ColorConstants.neutral2)),
+        Text(value,
+            style: TextStyles.text.copyWith(color: ColorConstants.typo)),
+      ],
+    );
+  }
+
+  Widget _buildRecentEvents(List<EventModel> events) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Text("Recent Events", style: TextStyles.h4),
+        if (events.isEmpty)
+          Text(
+            'No public events yet',
+            style: TextStyles.text.copyWith(color: ColorConstants.neutral2),
+          )
+        else
+          ...events.map((event) => GestureDetector(
+                onTap: () => context.push('/browse_event/${event.id}'),
+                child: MyEventsEventItem(event: event),
+              )),
+      ],
+    );
+  }
+}
