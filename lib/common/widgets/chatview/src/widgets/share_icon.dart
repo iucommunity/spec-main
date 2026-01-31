@@ -24,10 +24,10 @@ import 'package:spectraven/common/widgets/chatview/src/models/config_models/imag
 
 class ShareIcon extends StatelessWidget {
   const ShareIcon({
-    Key? key,
+    super.key,
     this.shareIconConfig,
     required this.imageUrl,
-  }) : super(key: key);
+  });
 
   /// Provides configuration of share icon which is showed in image preview.
   final ShareIconConfiguration? shareIconConfig;

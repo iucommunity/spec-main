@@ -8,8 +8,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 class LocationSearchBar extends StatefulWidget {
   final Function(String)? onLocationSelected;
 
-  const LocationSearchBar({Key? key, this.onLocationSelected})
-      : super(key: key);
+  const LocationSearchBar({super.key, this.onLocationSelected});
 
   @override
   _LocationSearchBarState createState() => _LocationSearchBarState();

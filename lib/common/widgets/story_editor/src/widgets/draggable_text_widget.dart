@@ -4,7 +4,6 @@ import 'package:spectraven/common/widgets/story_editor/src/controller/controller
 import 'package:spectraven/common/widgets/story_editor/src/enums/story_editing_modes.dart';
 import 'package:spectraven/common/widgets/story_editor/src/theme/style.dart';
 import 'package:spectraven/common/widgets/story_editor/src/utils/matrix_gesture_detector.dart';
-import 'package:spectraven/common/widgets/story_editor/src/views/text_control_views/text_control_view.dart';
 import 'package:spectraven/common/widgets/story_editor/src/widgets/hue_color_picker_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';

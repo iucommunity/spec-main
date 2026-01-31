@@ -41,7 +41,7 @@ class TicketSalesWidgetState extends State<TicketSalesWidget> {
                 Filter('ticket_id', isEqualTo: index.toString())))
             .aggregate(sum('quantity'));
         final result = await quantityQuery.get();
-        var result1;
+        AggregateQuerySnapshot? result1;
         if (!widget.forDashboard) {
           final usdcQuery = FirebaseFirestore.instance
               .collectionGroup('tickets')
@@ -54,7 +54,7 @@ class TicketSalesWidgetState extends State<TicketSalesWidget> {
         }
         return (
           result.getSum('quantity')?.toInt() ?? 0,
-          result1 == null ? 0 : (result1.getSum('quantity')?.toInt() ?? 0)
+          result1?.getSum('quantity')?.toInt() ?? 0
         );
       });
       if (!widget.forDashboard) {
@@ -78,7 +78,7 @@ class TicketSalesWidgetState extends State<TicketSalesWidget> {
       final total = results.fold(0, (a, b) => a + b.$1);
       if (!widget.forDashboard) {
         for (int i = 0; i < results.length; i++) {
-          totalUSDC += results[i].$2 * widget.event.tickets[i].price;
+          totalUSDC += results[i].$2 * (widget.event.tickets[i].price ?? 0);
         }
       }
       if (!mounted) return;

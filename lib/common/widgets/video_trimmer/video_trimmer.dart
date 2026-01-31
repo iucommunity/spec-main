@@ -1,4 +1,4 @@
-library video_trimmer;
+library;
 
 export './src/trimmer.dart';
 export './src/video_viewer.dart';

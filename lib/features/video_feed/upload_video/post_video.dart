@@ -204,12 +204,12 @@ class PostVideoState extends State<PostVideo> {
               setState(() {
                 showUploadProgress = false;
               });
-              print('---error ${message}');
+              print('---error $message');
               AppHelper.showAlert(
                   context: context, content: 'Failed to upload video');
             },
             onAttemptFailure: (message, chunkNumber, attemptsLeft) {
-              print('---attempfailure ${message}');
+              print('---attempfailure $message');
             },
             onProgress: (val) {
               print(progress);

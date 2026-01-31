@@ -33,10 +33,10 @@ class _VenueSearchMapState extends State<VenueSearchMap>
             return Container();
           }
           final venues = <VenueModel>[];
-          snapshot.data!.docs.forEach((doc) {
+          for (var doc in snapshot.data!.docs) {
             venues.add(
                 VenueModel.fromMap(doc.data() as Map<String, dynamic>, doc.id));
-          });
+          }
           return Stack(
             children: [
               GoogleMap(

@@ -7,7 +7,7 @@ class MarketPlaceCategoryCard extends StatelessWidget {
   final String categoryDescription;
   final String categoryImageUrl;
 
-  const MarketPlaceCategoryCard({
+  const MarketPlaceCategoryCard({super.key, 
     required this.categoryName,
     required this.categoryDescription,
     required this.categoryImageUrl,

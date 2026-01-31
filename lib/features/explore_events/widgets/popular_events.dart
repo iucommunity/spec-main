@@ -14,7 +14,7 @@ class PopularEvents extends StatefulWidget {
 }
 
 class _PopularEventsState extends State<PopularEvents> {
-  String _currentLocation = "SF Bay Area";
+  final String _currentLocation = "SF Bay Area";
 
   Query _buildQuery() {
     return FirebaseFirestore.instance

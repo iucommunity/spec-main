@@ -179,7 +179,7 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
   }
 
   Widget _buildLocationRadiusDropdown() {
-    TextEditingController _controller =
+    TextEditingController controller =
         TextEditingController(text: _tempValues['Location Radius'] ?? '');
     return Container(
       decoration: BoxDecoration(
@@ -198,7 +198,7 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
                     Expanded(
                       child: MyInput(
                         placeholder: 'Enter distance',
-                        controller: _controller,
+                        controller: controller,
                         onChange: (value) {
                           _tempValues['Location Radius'] = value;
                         },
@@ -403,7 +403,7 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
                                     });
                                   },
                                 ))
-                            .toList(),
+                            ,
                       ],
                     ),
                   ),

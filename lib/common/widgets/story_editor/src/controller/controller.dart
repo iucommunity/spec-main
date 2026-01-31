@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:spectraven/common/widgets/story_editor/src/const/filters.dart';
 import 'package:spectraven/common/widgets/story_editor/src/enums/story_editing_modes.dart';
 import 'package:flutter/material.dart';

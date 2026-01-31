@@ -319,27 +319,27 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     } else {
       AppHelper.setShowLoading(true);
       try {
-        String? wallet_address = ReownHelper().getWalletAddress();
-        if (wallet_address == null) {
+        String? walletAddress = ReownHelper().getWalletAddress();
+        if (walletAddress == null) {
           AppHelper.showAlert(context: context, content: 'Connect your wallet');
           return;
         }
         final result = await BlockchainService.generateTransactionParams(
-            event.contractAddress!, wallet_address, 'cancel', {});
+            event.contractAddress!, walletAddress, 'cancel', {});
         AppHelper.setShowLoading(false);
         final sig = await ReownHelper().appKitModal.request(
             topic: ReownHelper().appKitModal.session!.topic ?? '',
             chainId: 'eip155:${result.data['domain']['chainId']}',
             request: SessionRequestParams(
                 method: 'eth_signTypedData_v4',
-                params: [wallet_address, jsonEncode(result.data)]));
+                params: [walletAddress, jsonEncode(result.data)]));
 
         AppHelper.setShowLoading(true);
         final splitted1 = AppHelper().splitSignature(sig);
         await BlockchainService.relayTransaction(
             result.data['message']['functionSignature'],
             event.contractAddress!,
-            wallet_address,
+            walletAddress,
             splitted1);
         Navigator.pop(context);
       } on FirebaseFunctionsException catch (e) {
@@ -503,14 +503,14 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
         if (event.visibility == 'private') {
           await EventService.updateEventDateTime(widget.eventId, start, end);
         } else {
-          String? wallet_address = ReownHelper().getWalletAddress();
-          if (wallet_address == null) {
+          String? walletAddress = ReownHelper().getWalletAddress();
+          if (walletAddress == null) {
             AppHelper.showAlert(
                 context: context, content: 'Connect your walllet');
           }
           try {
             final result = await BlockchainService.generateTransactionParams(
-                event!.contractAddress!, wallet_address!, 'updateTime', {
+                event.contractAddress!, walletAddress!, 'updateTime', {
               'start': start.seconds * 1000,
               'end': end.seconds * 1000,
             });
@@ -520,14 +520,14 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                 chainId: 'eip155:${result.data['domain']['chainId']}',
                 request: SessionRequestParams(
                     method: 'eth_signTypedData_v4',
-                    params: [wallet_address, jsonEncode(result.data)]));
+                    params: [walletAddress, jsonEncode(result.data)]));
 
             AppHelper.setShowLoading(true);
             final splitted1 = AppHelper().splitSignature(sig);
             await BlockchainService.relayTransaction(
                 result.data['message']['functionSignature'],
-                event!.contractAddress!,
-                wallet_address,
+                event.contractAddress!,
+                walletAddress,
                 splitted1);
             Navigator.pop(context);
             AppHelper.setShowLoading(false);

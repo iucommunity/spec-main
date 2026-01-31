@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
@@ -8,7 +7,6 @@ import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/common/widgets/video_trimmer/src/video_viewer.dart';
 import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/services/auth_service.dart';
-import 'package:spectraven/core/services/user_service.dart';
 import 'package:spectraven/core/services/video_service.dart';
 
 import 'package:spectraven/features/my_events/invitations/widget/custom_badge.dart';

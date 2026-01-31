@@ -215,10 +215,10 @@ class _DropdownMenuItemButtonState<T>
     // An [InkWell] is added to the item only if it is enabled
     // isNoSelectedItem to avoid first item highlight when no item selected
     if (dropdownMenuItem.enabled) {
-      final _isSelectedItem = !widget.route.isNoSelectedItem &&
+      final isSelectedItem = !widget.route.isNoSelectedItem &&
           widget.itemIndex == widget.route.selectedIndex;
       child = InkWell(
-        autofocus: _isSelectedItem,
+        autofocus: isSelectedItem,
         enableFeedback: widget.enableFeedback,
         onTap: _handleOnTap,
         onFocusChange: _handleFocusChange,
@@ -226,7 +226,7 @@ class _DropdownMenuItemButtonState<T>
         highlightColor: widget.itemHighlightColor,
         child: Container(
           color:
-              _isSelectedItem ? widget.route.selectedItemHighlightColor : null,
+              isSelectedItem ? widget.route.selectedItemHighlightColor : null,
           child: child,
         ),
       );
@@ -995,10 +995,10 @@ class _DropdownMenuItemContainer extends StatelessWidget {
   ///
   /// The [child] argument is required.
   const _DropdownMenuItemContainer({
-    Key? key,
+    super.key,
     this.alignment = AlignmentDirectional.centerStart,
     required this.child,
-  }) : super(key: key);
+  });
 
   /// The widget below this widget in the tree.
   ///
@@ -1285,7 +1285,7 @@ class DropdownButton2<T> extends StatefulWidget {
   final Color? buttonHighlightColor;
 
   /// The overlay color of the button's Inkwell
-  final MaterialStateProperty<Color?>? buttonOverlayColor;
+  final WidgetStateProperty<Color?>? buttonOverlayColor;
 
   /// The padding of menu items
   final EdgeInsetsGeometry? itemPadding;
@@ -1673,10 +1673,10 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>>
   void didChangeMetrics() {
     //This fix the bug of calling didChangeMetrics() on iOS when app starts
     if (_rect.value == null) return;
-    final _newRect = _getRect();
+    final newRect = _getRect();
     //This avoid unnecessary rebuilds if _rect position hasn't changed
-    if (_rect.value!.top == _newRect.top) return;
-    _rect.value = _newRect;
+    if (_rect.value!.top == newRect.top) return;
+    _rect.value = newRect;
   }
 
   TextStyle? get _textStyle =>
@@ -1980,10 +1980,10 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>>
     }
 
     final MouseCursor effectiveMouseCursor =
-        MaterialStateProperty.resolveAs<MouseCursor>(
-      MaterialStateMouseCursor.clickable,
-      <MaterialState>{
-        if (!_enabled) MaterialState.disabled,
+        WidgetStateProperty.resolveAs<MouseCursor>(
+      WidgetStateMouseCursor.clickable,
+      <WidgetState>{
+        if (!_enabled) WidgetState.disabled,
       },
     );
 
@@ -2005,9 +2005,9 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>>
           highlightColor: widget.buttonHighlightColor,
           overlayColor: widget.buttonOverlayColor,
           enableFeedback: false,
-          child: result,
           borderRadius: widget.buttonDecoration?.borderRadius
               ?.resolve(Directionality.of(context)),
+          child: result,
         ),
       ),
     );
@@ -2074,7 +2074,7 @@ class DropdownButtonFormField2<T> extends FormField<T> {
     int? buttonElevation,
     Color? buttonSplashColor,
     Color? buttonHighlightColor,
-    MaterialStateProperty<Color?>? buttonOverlayColor,
+    WidgetStateProperty<Color?>? buttonOverlayColor,
     EdgeInsetsGeometry? itemPadding,
     Color? itemSplashColor,
     Color? itemHighlightColor,

@@ -1,6 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:spectraven/common/components/gradient_button.dart';
-import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/components/new/my_button.dart';
 
 import 'package:spectraven/common/widgets/no_data_widget.dart';

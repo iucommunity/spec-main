@@ -180,16 +180,18 @@ class _QrScannerState extends State<QrScanner> {
         setState(() {
           scanned = true;
         });
-        print('-------------------${prevCode}');
+        print('-------------------$prevCode');
         try {
           await FirebaseFunctions.instance
               .httpsCallable('verifyTicketQR')
               .call({'token': prevCode, 'eventId': widget.eventId});
-          if (mounted)
+          if (mounted) {
             AppHelper.showAlert(context: context, content: 'Verified');
+          }
         } on FirebaseFunctionsException catch (e) {
-          if (mounted)
+          if (mounted) {
             AppHelper.showAlert(context: context, content: e.message);
+          }
         } finally {
           setState(() {
             scanned = false;

@@ -66,11 +66,11 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
                             Expanded(
                                 child: Text(
                                     transaction['type'] == 'refund'
-                                        ? 'Refund of ${quantity} ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']} has been successfully initiated.'
+                                        ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']} has been successfully initiated.'
                                         : transaction['type'] == 'refund-fail'
-                                            ? 'Refund of ${quantity} ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']} has failed.'
+                                            ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']} has failed.'
                                             : transaction['type'] == 'purchase'
-                                                ? 'Purchased ${quantity} ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']}'
+                                                ? 'Purchased $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']}'
                                                 : 'Received fund for ${transaction['event']['name']}.\n${AppHelper.formatDouble(transaction['usdc_amount'])}USDC\n${NumberFormat.compactSimpleCurrency(name: 'USD').format(transaction['fiat_amount'] / 100)}',
                                     style: TextStyles.h5)),
                             const SizedBox(width: 16),

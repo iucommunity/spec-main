@@ -6,7 +6,6 @@ import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:googleapis/connectors/v1.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:reown_appkit/modal/pages/public/appkit_modal_main_wallets_page.dart';
 import 'package:spectraven/common/components/action_button.dart';
@@ -22,7 +21,6 @@ import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/event_service.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
-import 'package:uuid/uuid.dart';
 part 'create_event_page_mixin.dart';
 
 class CreateEventPage extends StatefulWidget {

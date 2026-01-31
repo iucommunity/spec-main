@@ -1,4 +1,4 @@
-library flutter_story_editor;
+library;
 
 import 'dart:async';
 import 'dart:developer';
@@ -167,11 +167,7 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
   }
 
   String formatter(Duration duration) =>
-      duration.inMinutes.remainder(60).toString().padLeft(2, '0') +
-      ':' +
-      duration.inSeconds.remainder(60).toString().padLeft(2, '0') +
-      '.' +
-      duration.inMilliseconds.remainder(60).toString().padRight(3, '0');
+      '${duration.inMinutes.remainder(60).toString().padLeft(2, '0')}:${duration.inSeconds.remainder(60).toString().padLeft(2, '0')}.${duration.inMilliseconds.remainder(60).toString().padRight(3, '0')}';
   List<double> convert(List<double> matrix) {
     List<double> newMatrix = List.from(matrix);
     newMatrix.removeAt(19);
@@ -191,14 +187,14 @@ void _exportVideo() async {
   final file = await convertWidgetToImage(key.currentState!.getObjectsKey());
 
   final outputPath =
-      (await getApplicationDocumentsDirectory()).path + '/result.mp4';
+      '${(await getApplicationDocumentsDirectory()).path}/result.mp4';
 
   final videoSize = _trimmer.videoPlayerController!.value.size;
   final vw = videoSize.width.toInt();
   final vh = videoSize.height.toInt();
 
   // Helper for safe atempo chain (FFmpeg supports 0.5..2.0 per atempo)
-  String _buildAtempoFilters(double factor) {
+  String buildAtempoFilters(double factor) {
     if (factor <= 0) factor = 1;
     final parts = <double>[];
     double remaining = factor;
@@ -219,15 +215,15 @@ void _exportVideo() async {
   // Video speed: use setpts; setpts=PTS is identity but keeps label consistent
   if (speed != 1) {
     final setptsFactor = (1 / speed).toString();
-    filterParts.add('[0:v]setpts=${setptsFactor}*PTS[spedup_video]');
+    filterParts.add('[0:v]setpts=$setptsFactor*PTS[spedup_video]');
   } else {
     filterParts.add('[0:v]setpts=PTS[spedup_video]');
   }
 
   // Audio speed
   if (speed != 1) {
-    final atempoChain = _buildAtempoFilters(1 / speed);
-    filterParts.add('[0:a]${atempoChain}[audio_spedup]');
+    final atempoChain = buildAtempoFilters(1 / speed);
+    filterParts.add('[0:a]$atempoChain[audio_spedup]');
   } else {
     filterParts.add('[0:a]anull[audio_spedup]');
   }
@@ -235,7 +231,7 @@ void _exportVideo() async {
   // Mask handling -> produce [base_video]
   if (shapeIndex > 0) {
     // scale mask to video size and merge alpha
-    filterParts.add('[1:v]format=rgba,scale=${vw}:${vh}[mask_rgba]');
+    filterParts.add('[1:v]format=rgba,scale=$vw:$vh[mask_rgba]');
     filterParts.add('[spedup_video]format=rgba[video_rgba]');
     filterParts.add('[video_rgba][mask_rgba]alphamerge[video_masked]');
     filterParts.add('[video_masked]format=yuv420p[base_video]');
@@ -255,7 +251,7 @@ void _exportVideo() async {
   final bool hasObjects = !(textList.value.isEmpty && stickersList.value.isEmpty);
   if (hasObjects && file != null) {
     // Convert overlay to rgba and scale to video resolution (explicit vw x vh)
-    filterParts.add('[2:v]format=rgba,scale=${vw}:${vh}[overlay_img]');
+    filterParts.add('[2:v]format=rgba,scale=$vw:$vh[overlay_img]');
     // Overlay overlay_img onto filtered_video
     filterParts.add('[filtered_video][overlay_img]overlay=0:0:shortest=1[final_out]');
   } else {
@@ -289,15 +285,13 @@ void _exportVideo() async {
       if (ReturnCode.isSuccess(code)) {
         onCompleted(outputPath);
       } else {
-        if (onError != null) {
-          onError(
-            Exception(
-              'FFmpeg process exited with state $state and return code $code.\n${await session.getOutput()}',
-            ),
-            StackTrace.current,
-          );
-        }
-        return;
+        onError(
+          Exception(
+            'FFmpeg process exited with state $state and return code $code.\n${await session.getOutput()}',
+          ),
+          StackTrace.current,
+        );
+              return;
       }
     },
     null,

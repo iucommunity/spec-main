@@ -31,7 +31,7 @@ class ExploreTicketQR extends StatefulWidget {
 
 class _ExploreTicketQRState extends State<ExploreTicketQR> {
   late Future<DocumentSnapshot> ticketDoc;
-  Map<String, dynamic> ticketData = Map<String, dynamic>();
+  Map<String, dynamic> ticketData = <String, dynamic>{};
   late Timer timer;
   String qrData = "";
   getTicketQR() async {
@@ -75,7 +75,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
     return CupertinoPageScaffold(
         navigationBar: CupertinoNavigationBar(
           middle: Text("Your Ticket"),
-          trailing: (!ticketData.isEmpty && ticketData['used'] == false)
+          trailing: (ticketData.isNotEmpty && ticketData['used'] == false)
               ? CupertinoButton(
                   padding: EdgeInsets.zero,
                   onPressed: onRefund,
@@ -324,15 +324,15 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
             AppHelper.setShowLoading(false);
             return;
           }
-          String? wallet_address = ReownHelper().getWalletAddress();
-          if (wallet_address == null) {
+          String? walletAddress = ReownHelper().getWalletAddress();
+          if (walletAddress == null) {
             AppHelper.showAlert(
                 context: context, content: 'Connect your walllet');
           }
           AppHelper.setShowLoading(true);
           try {
             final result = await BlockchainService.generateTransactionParams(
-                ticketData['contract_address'], wallet_address!, 'refund', {
+                ticketData['contract_address'], walletAddress!, 'refund', {
               'quantity': ticketData['quantity'],
               'ticketId': ticketData['ticket_id'],
               'docId': widget.ticketId
@@ -343,14 +343,14 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                 chainId: 'eip155:${result.data['domain']['chainId']}',
                 request: SessionRequestParams(
                     method: 'eth_signTypedData_v4',
-                    params: [wallet_address, jsonEncode(result.data)]));
+                    params: [walletAddress, jsonEncode(result.data)]));
 
             AppHelper.setShowLoading(true);
             final splitted1 = AppHelper().splitSignature(sig);
             await BlockchainService.relayTransaction(
                 result.data['message']['functionSignature'],
                 ticketData['contract_address'],
-                wallet_address,
+                walletAddress,
                 splitted1);
 
             FirebaseFirestore.instance
