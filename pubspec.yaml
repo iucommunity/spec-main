@@ -76,7 +76,7 @@ dependencies:
   timeago: ^3.7.0
   any_link_preview: ^3.0.2
   async: ^2.11.0
-  flutter_stripe: 12.1.1
+  flutter_stripe: 12.2.0
   qr_flutter: ^4.1.0
   webview_flutter: ^4.8.0
   timeago_flutter: ^3.7.0
