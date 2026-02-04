@@ -83,6 +83,43 @@ class MyProfilePageState extends State<MyProfilePage> {
             }
             Map<String, dynamic> userData =
                 snapshot.data!.data() as Map<String, dynamic>;
+            final bool profileCompleted =
+                (userData['profile_completed'] ?? false) == true;
+
+            if (!profileCompleted) {
+              return Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 40),
+                      Text(
+                        "You haven't completed your profile yet.",
+                        style:
+                            TextStyles.h3.copyWith(color: ColorConstants.typo),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Please finish setting up your profile to continue.',
+                        style: TextStyles.text
+                            .copyWith(color: ColorConstants.neutral2),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 32),
+                      ActionButton(
+                        buttonText: 'Continue',
+                        onPressed: () {
+                          context.push('/profile_complete');
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
             return SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
@@ -225,11 +262,15 @@ class MyProfilePageState extends State<MyProfilePage> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyles.text.copyWith(color: ColorConstants.neutral2),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyles.text.copyWith(color: ColorConstants.neutral2),
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-        child,
+        const SizedBox(width: 16),
+        Flexible(child: child),
       ],
     );
   }

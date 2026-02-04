@@ -18,7 +18,7 @@ class AvatarWidget extends StatelessWidget {
           : null,
       child: avatarUrl == null || avatarUrl!.isEmpty
           ? Text(
-              name![0].toUpperCase(),
+              (name != null && name!.isNotEmpty) ? name![0].toUpperCase() : '?',
               style: TextStyles.h4.copyWith(
                 fontSize: TextStyles.h4.fontSize! * radius / 24,
                 color: ColorConstants.white,
