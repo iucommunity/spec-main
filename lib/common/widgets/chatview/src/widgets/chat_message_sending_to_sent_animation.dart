@@ -4,7 +4,8 @@ import 'package:spectraven/common/widgets/chatview/chatview.dart';
 import 'package:flutter/material.dart';
 
 class SendingMessageAnimatingWidget extends StatefulWidget {
-  const SendingMessageAnimatingWidget(this.status, {super.key});
+  const SendingMessageAnimatingWidget(this.status, {Key? key})
+      : super(key: key);
 
   final MessageStatus status;
 

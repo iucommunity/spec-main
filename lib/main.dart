@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_size/flutter_keyboard_size.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
+import 'package:spectraven/common/helpers/algolia_search_client.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/utils/localization/localization_manager.dart';

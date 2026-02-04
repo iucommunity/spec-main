@@ -50,7 +50,7 @@ class _VideoWatchPageState extends State<VideoWatchPage> {
           child: Container(
               padding: const EdgeInsets.all(4),
               decoration: const BoxDecoration(
-                  color: Color(0x07000000),
+                  color: const Color(0x07000000),
                   borderRadius: BorderRadius.all(Radius.circular(8))),
               child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,

@@ -8,7 +8,7 @@ import 'package:spectraven/core/models/event_model.dart';
 import 'package:flutter/material.dart';
 
 class FullImageEventWidget extends StatelessWidget {
-  const FullImageEventWidget({super.key, required this.event});
+  FullImageEventWidget({super.key, required this.event});
   final EventModel event;
   @override
   Widget build(BuildContext context) {

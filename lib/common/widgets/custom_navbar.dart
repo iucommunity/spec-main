@@ -11,7 +11,7 @@ class CustomNavBar extends StatefulWidget
   @override
   final Size preferredSize;
 
-  const CustomNavBar({super.key})
+  CustomNavBar({super.key})
       : preferredSize =
             const Size.fromHeight(kMinInteractiveDimensionCupertino);
 

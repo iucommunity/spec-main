@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/features/my_events/event_detail/widgets/event_budget_widget.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/event_guest_widget.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/ticket_sales_widget.dart';
 class EventWidget extends StatelessWidget {

@@ -28,11 +28,11 @@ import '../../chatview.dart';
 
 class ReactionWidget extends StatefulWidget {
   const ReactionWidget({
-    super.key,
+    Key? key,
     required this.reaction,
     this.messageReactionConfig,
     required this.isMessageBySender,
-  });
+  }) : super(key: key);
 
   /// Provides reaction instance of message.
   final Reaction reaction;

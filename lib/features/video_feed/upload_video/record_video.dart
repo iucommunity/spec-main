@@ -578,9 +578,9 @@ class _RecordVideoState extends State<RecordVideo>
   }
 
   /// Display a row of toggle to select the camera (or a message if no camera is available).
-  Widget _cameraTogglesRowWidget(List<CameraDescription> cameras) {
-    cameras.forEach((camera) {
-      print('----$camera');
+  Widget _cameraTogglesRowWidget(List<CameraDescription> _cameras) {
+    _cameras.forEach((camera) {
+      print('----${camera}');
     });
     final List<Widget> toggles = <Widget>[];
     void onChanged(CameraDescription? description) {
@@ -595,13 +595,13 @@ class _RecordVideoState extends State<RecordVideo>
       onNewCameraSelected(description);
     }
 
-    if (cameras.isEmpty) {
+    if (_cameras.isEmpty) {
       SchedulerBinding.instance.addPostFrameCallback((_) async {
         showInSnackBar('No camera found.');
       });
       return const Text('None');
     } else {
-      for (final CameraDescription cameraDescription in cameras) {
+      for (final CameraDescription cameraDescription in _cameras) {
         toggles.add(
           SizedBox(
             width: 90.0,

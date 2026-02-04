@@ -83,9 +83,9 @@ class ChatContactsState extends State<ChatContacts> {
                   if (type == MessageType.text) {
                     messagePreview = prefix + (lastMessage['message'] ?? '');
                   } else if (type == MessageType.image) {
-                    messagePreview = "${prefix}Image";
+                    messagePreview = prefix + "Image";
                   } else {
-                    messagePreview = "${prefix}No message yet";
+                    messagePreview = prefix + "No message yet";
                   }
                 }
 

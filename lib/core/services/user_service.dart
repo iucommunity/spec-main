@@ -57,8 +57,8 @@ class UserService {
     File? newImage,
     String? currentAvatarUrl,
   }) async {
-    final LocationService locationService = LocationService();
-    final coordinates = await locationService
+    final LocationService _locationService = LocationService();
+    final coordinates = await _locationService
         .getCoordinates('$address $address1, $city, $state, $zipCode');
     if (coordinates == null) {
       throw Exception();

@@ -6,7 +6,8 @@ class RoundGradientButton extends StatelessWidget {
   final String text;
 
   const RoundGradientButton(
-      {super.key, required this.onPressed, required this.text});
+      {Key? key, required this.onPressed, required this.text})
+      : super(key: key);
 
   @override
   Widget build(BuildContext context) {

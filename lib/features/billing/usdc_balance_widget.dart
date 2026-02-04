@@ -44,11 +44,10 @@ class _USDCBalanceWidgetState extends State<USDCBalanceWidget> {
   Future<void> _fetchBalance() async {
     final walletAddress = ReownHelper().getWalletAddress();
     if (walletAddress == null) {
-      if (mounted) {
+      if (mounted)
         setState(() {
           _usdcBalance = 0.0;
         });
-      }
       return;
     }
     try {
@@ -91,11 +90,10 @@ class _USDCBalanceWidgetState extends State<USDCBalanceWidget> {
       );
 
       BigInt rawBalance = result[0] as BigInt;
-      if (mounted) {
+      if (mounted)
         setState(() {
           _usdcBalance = rawBalance / BigInt.from(1e6);
         });
-      }
     } catch (e) {
       print("Error fetching USDC balance: $e");
     }

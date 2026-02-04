@@ -19,7 +19,7 @@ import 'package:spectraven/core/services/stripe_service.dart';
 
 class TicketPurchaseModal extends StatefulWidget {
   final EventModel event;
-  const TicketPurchaseModal({super.key, required this.event});
+  const TicketPurchaseModal({required this.event});
 
   @override
   State<TicketPurchaseModal> createState() => _TicketPurchaseModalState();
@@ -363,7 +363,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
       });
       try {
         await Stripe.instance.presentPaymentSheet();
-      } on StripeException {
+      } on StripeException catch (e) {
         AppHelper.setShowLoading(false);
         await FirebaseFunctions.instance
             .httpsCallable('releaseReservedTicket')
