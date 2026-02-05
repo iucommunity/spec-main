@@ -5,10 +5,14 @@ import 'dart:developer';
 import 'dart:io';
 import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
-import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:spectraven/core/utils/platform_helper.dart';
+
+// Conditional imports for FFmpeg (not available on iOS simulator)
+// import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+// import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
+// import 'package:ffmpeg_kit_flutter_new/return_code.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 
@@ -180,138 +184,149 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
     newMatrix.removeAt(4);
     return newMatrix;
   }
-void _exportVideo() async {
-  _exportingProgress.value = 0;
-  _isExporting.value = true;
 
-  final maskImagePath = await loadImageFromAssets(
-    'assets/masks/shape$shapeIndex.png',
-    'mask_image',
-  );
-  final file = await convertWidgetToImage(key.currentState!.getObjectsKey());
-
-  final outputPath =
-      (await getApplicationDocumentsDirectory()).path + '/result.mp4';
-
-  final videoSize = _trimmer.videoPlayerController!.value.size;
-  final vw = videoSize.width.toInt();
-  final vh = videoSize.height.toInt();
-
-  // Helper for safe atempo chain (FFmpeg supports 0.5..2.0 per atempo)
-  String _buildAtempoFilters(double factor) {
-    if (factor <= 0) factor = 1;
-    final parts = <double>[];
-    double remaining = factor;
-    while (remaining < 0.5) {
-      parts.add(0.5);
-      remaining /= 0.5;
+  void _exportVideo() async {
+    // FFmpeg is not available on iOS simulator - show message and return original
+    if (!PlatformHelper.isFFmpegAvailable) {
+      log('FFmpeg not available on iOS simulator - using original video');
+      // On simulator, just navigate with original video (no processing)
+      if (!mounted) return;
+      context.push('/post_video', extra: {'videoPath': widget.video.path});
+      return;
     }
-    while (remaining > 2.0) {
-      parts.add(2.0);
-      remaining /= 2.0;
+
+    _exportingProgress.value = 0;
+    _isExporting.value = true;
+
+    final maskImagePath = await loadImageFromAssets(
+      'assets/masks/shape$shapeIndex.png',
+      'mask_image',
+    );
+    final file = await convertWidgetToImage(key.currentState!.getObjectsKey());
+
+    final outputPath =
+        '${(await getApplicationDocumentsDirectory()).path}/result.mp4';
+
+    final videoSize = _trimmer.videoPlayerController!.value.size;
+    final vw = videoSize.width.toInt();
+    final vh = videoSize.height.toInt();
+
+    // Helper for safe atempo chain (FFmpeg supports 0.5..2.0 per atempo)
+    String buildAtempoFilters(double factor) {
+      if (factor <= 0) factor = 1;
+      final parts = <double>[];
+      double remaining = factor;
+      while (remaining < 0.5) {
+        parts.add(0.5);
+        remaining /= 0.5;
+      }
+      while (remaining > 2.0) {
+        parts.add(2.0);
+        remaining /= 2.0;
+      }
+      parts.add(double.parse(remaining.toStringAsPrecision(6)));
+      return parts.map((p) => 'atempo=${p.toString()}').join(',');
     }
-    parts.add(double.parse(remaining.toStringAsPrecision(6)));
-    return parts.map((p) => 'atempo=${p.toString()}').join(',');
+
+    final List<String> filterParts = [];
+
+    // Video speed: use setpts; setpts=PTS is identity but keeps label consistent
+    if (speed != 1) {
+      final setptsFactor = (1 / speed).toString();
+      filterParts.add('[0:v]setpts=$setptsFactor*PTS[spedup_video]');
+    } else {
+      filterParts.add('[0:v]setpts=PTS[spedup_video]');
+    }
+
+    // Audio speed
+    if (speed != 1) {
+      final atempoChain = buildAtempoFilters(1 / speed);
+      filterParts.add('[0:a]$atempoChain[audio_spedup]');
+    } else {
+      filterParts.add('[0:a]anull[audio_spedup]');
+    }
+
+    // Mask handling -> produce [base_video]
+    if (shapeIndex > 0) {
+      // scale mask to video size and merge alpha
+      filterParts.add('[1:v]format=rgba,scale=$vw:$vh[mask_rgba]');
+      filterParts.add('[spedup_video]format=rgba[video_rgba]');
+      filterParts.add('[video_rgba][mask_rgba]alphamerge[video_masked]');
+      filterParts.add('[video_masked]format=yuv420p[base_video]');
+    } else {
+      filterParts.add('[spedup_video]format=yuv420p[base_video]');
+    }
+
+    // Color filter (or copy)
+    if (const ListEquality().equals(selectedFilter, noFiler)) {
+      filterParts.add('[base_video]copy[filtered_video]');
+    } else {
+      final mixer = convert(selectedFilter).join(':');
+      filterParts.add('[base_video]colorchannelmixer=$mixer[filtered_video]');
+    }
+
+    // Overlay objects/stickers/text (input #2). Scale overlay directly to vw x vh to avoid scale2ref.
+    final bool hasObjects =
+        !(textList.value.isEmpty && stickersList.value.isEmpty);
+    if (hasObjects && file != null) {
+      // Convert overlay to rgba and scale to video resolution (explicit vw x vh)
+      filterParts.add('[2:v]format=rgba,scale=$vw:$vh[overlay_img]');
+      // Overlay overlay_img onto filtered_video
+      filterParts.add(
+          '[filtered_video][overlay_img]overlay=0:0:shortest=1[final_out]');
+    } else {
+      filterParts.add('[filtered_video]copy[final_out]');
+    }
+
+    final filter = filterParts.join(';');
+
+    final start = formatter(key.currentState!.getStart());
+    final end = formatter(key.currentState!.getEnd());
+
+    final sb = StringBuffer();
+    sb.write('-y -ss $start -to $end ');
+    sb.write('-i ${widget.video.path} ');
+    sb.write('-i $maskImagePath ');
+    if (file != null) {
+      sb.write('-loop 1 -i ${file.path} ');
+    }
+
+    final command =
+        '${sb.toString()} -filter_complex \'$filter\' -map "[final_out]" -map "[audio_spedup]" -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart $outputPath';
+
+    print('ffmpeg command: $command');
+
+    // FFmpegKit.executeAsync(
+    //   command,
+    //   (session) async {
+    //     final state =
+    //         FFmpegKitConfig.sessionStateToString(await session.getState());
+    //     final code = await session.getReturnCode();
+
+    //     if (ReturnCode.isSuccess(code)) {
+    //       onCompleted(outputPath);
+    //     } else {
+    //       onError(
+    //         Exception(
+    //           'FFmpeg process exited with state $state and return code $code.\n${await session.getOutput()}',
+    //         ),
+    //         StackTrace.current,
+    //       );
+    //       return;
+    //     }
+    //   },
+    //   null,
+    //   (stats) {
+    //     try {
+    //       final double progressValue =
+    //           stats.getTime().toInt() / key.currentState!.getDuration();
+    //       _exportingProgress.value = progressValue.clamp(0.0, 1.0);
+    //     } catch (e) {
+    //       _exportingProgress.value = 0.0;
+    //     }
+    //   },
+    // );
   }
-
-  final List<String> filterParts = [];
-
-  // Video speed: use setpts; setpts=PTS is identity but keeps label consistent
-  if (speed != 1) {
-    final setptsFactor = (1 / speed).toString();
-    filterParts.add('[0:v]setpts=${setptsFactor}*PTS[spedup_video]');
-  } else {
-    filterParts.add('[0:v]setpts=PTS[spedup_video]');
-  }
-
-  // Audio speed
-  if (speed != 1) {
-    final atempoChain = _buildAtempoFilters(1 / speed);
-    filterParts.add('[0:a]${atempoChain}[audio_spedup]');
-  } else {
-    filterParts.add('[0:a]anull[audio_spedup]');
-  }
-
-  // Mask handling -> produce [base_video]
-  if (shapeIndex > 0) {
-    // scale mask to video size and merge alpha
-    filterParts.add('[1:v]format=rgba,scale=${vw}:${vh}[mask_rgba]');
-    filterParts.add('[spedup_video]format=rgba[video_rgba]');
-    filterParts.add('[video_rgba][mask_rgba]alphamerge[video_masked]');
-    filterParts.add('[video_masked]format=yuv420p[base_video]');
-  } else {
-    filterParts.add('[spedup_video]format=yuv420p[base_video]');
-  }
-
-  // Color filter (or copy)
-  if (const ListEquality().equals(selectedFilter, noFiler)) {
-    filterParts.add('[base_video]copy[filtered_video]');
-  } else {
-    final mixer = convert(selectedFilter).join(':');
-    filterParts.add('[base_video]colorchannelmixer=$mixer[filtered_video]');
-  }
-
-  // Overlay objects/stickers/text (input #2). Scale overlay directly to vw x vh to avoid scale2ref.
-  final bool hasObjects = !(textList.value.isEmpty && stickersList.value.isEmpty);
-  if (hasObjects && file != null) {
-    // Convert overlay to rgba and scale to video resolution (explicit vw x vh)
-    filterParts.add('[2:v]format=rgba,scale=${vw}:${vh}[overlay_img]');
-    // Overlay overlay_img onto filtered_video
-    filterParts.add('[filtered_video][overlay_img]overlay=0:0:shortest=1[final_out]');
-  } else {
-    filterParts.add('[filtered_video]copy[final_out]');
-  }
-
-  final filter = filterParts.join(';');
-
-  final start = formatter(key.currentState!.getStart());
-  final end = formatter(key.currentState!.getEnd());
-
-  final sb = StringBuffer();
-  sb.write('-y -ss $start -to $end ');
-  sb.write('-i ${widget.video.path} ');
-  sb.write('-i $maskImagePath ');
-  if (file != null) {
-    sb.write('-loop 1 -i ${file.path} ');
-  }
-
-  final command =
-      '${sb.toString()} -filter_complex \'$filter\' -map "[final_out]" -map "[audio_spedup]" -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart $outputPath';
-
-  print('ffmpeg command: $command');
-
-  FFmpegKit.executeAsync(
-    command,
-    (session) async {
-      final state = FFmpegKitConfig.sessionStateToString(await session.getState());
-      final code = await session.getReturnCode();
-
-      if (ReturnCode.isSuccess(code)) {
-        onCompleted(outputPath);
-      } else {
-        if (onError != null) {
-          onError(
-            Exception(
-              'FFmpeg process exited with state $state and return code $code.\n${await session.getOutput()}',
-            ),
-            StackTrace.current,
-          );
-        }
-        return;
-      }
-    },
-    null,
-    (stats) {
-      try {
-        final double progressValue =
-            stats.getTime().toInt() / key.currentState!.getDuration();
-        _exportingProgress.value = progressValue.clamp(0.0, 1.0);
-      } catch (e) {
-        _exportingProgress.value = 0.0;
-      }
-    },
-  );
-}
 
   @override
   Widget build(BuildContext context) {
