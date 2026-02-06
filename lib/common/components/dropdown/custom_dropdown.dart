@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'dropdownbutton2.dart';
 
 class CustomDropdown extends StatefulWidget {
@@ -36,11 +36,21 @@ class CustomDropdownState extends State<CustomDropdown> {
           Wrap(
             children: [
               Text(widget.label,
-                  style: TextStyles.label.copyWith(color: ColorConstants.typo)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.8,
+                    color: AppColors.textSecondary,
+                  )),
               if (widget.optional)
-                Text(
+                const Text(
                   " (OPTIONAL)",
-                  style: TextStyles.label.copyWith(color: ColorConstants.typo),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.8,
+                    color: AppColors.textMuted,
+                  ),
                 ),
             ],
           ),
@@ -49,28 +59,34 @@ class CustomDropdownState extends State<CustomDropdown> {
             color: Colors.transparent,
             child: DropdownButtonHideUnderline(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadii.sm),
                 child: DropdownButton2(
                   isExpanded: true,
                   buttonWidth: double.infinity,
-                  buttonPadding: EdgeInsets.fromLTRB(16, 0, 8, 0),
+                  buttonPadding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
                   icon: const Icon(Icons.keyboard_arrow_down,
-                      color: ColorConstants.icon),
+                      color: AppColors.icon),
                   buttonDecoration: BoxDecoration(
-                    color: Colors.transparent,
+                    color: AppColors.glassFill,
                     border: Border.all(
-                        color: ColorConstants.inputBorder, width: 1.5),
-                    borderRadius: BorderRadius.circular(12),
+                        color: AppColors.glassBorder, width: 1.5),
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
                   ),
                   dropdownDecoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      color: Colors.white),
+                      borderRadius: BorderRadius.circular(AppRadii.xs),
+                      color: AppColors.surface,
+                      border: Border.all(color: AppColors.glassBorder)),
                   hint: Text(
                     widget.placeholder,
-                    style:
-                        TextStyles.field.copyWith(color: ColorConstants.hint),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      color: AppColors.textMuted,
+                    ),
                   ),
-                  style: TextStyles.field.copyWith(color: ColorConstants.typo),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: AppColors.textPrimary,
+                  ),
                   value: displayValue,
                   dropdownMaxHeight: 200,
                   onChanged: widget.onSelected,
@@ -80,8 +96,9 @@ class CustomDropdownState extends State<CustomDropdown> {
                             child: Text(
                               item.key,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyles.field.copyWith(
-                                color: ColorConstants.typo,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: AppColors.textPrimary,
                               ),
                             ),
                           ))

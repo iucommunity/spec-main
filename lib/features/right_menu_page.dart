@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
@@ -21,7 +22,7 @@ class _RightMenuPageState extends State<RightMenuPage> {
       decoration: const BoxDecoration(gradient: AppGradients.background),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: const GlassAppBar(title: "Menu"),
+        appBar: const GlassAppBar(title: "Settings"),
         body: SafeArea(
           top: false,
           child: Padding(
@@ -30,54 +31,84 @@ class _RightMenuPageState extends State<RightMenuPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // User Header
-                  Container(
-                    padding: AppSpacing.cardPadding,
-                    decoration: BoxDecoration(
-                      color: AppColors.glassFillLight,
-                      borderRadius: BorderRadius.circular(AppRadii.card),
-                      border: Border.all(
-                        color: AppColors.glassBorder,
-                        width: 1,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        AvatarWidget(
-                            avatarUrl: AuthService.meDetail!.avatarUrl,
-                            name: AuthService.meDetail!.firstName),
-                        const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  // User Header – uses StreamBuilder for live data
+                  StreamBuilder<DocumentSnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(AuthService.me!.uid)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      final data = snapshot.data?.data()
+                          as Map<String, dynamic>?;
+                      final avatarUrl =
+                          data?['avatar_url'] as String? ?? '';
+                      final firstName =
+                          data?['first_name'] as String? ?? '';
+                      final lastName =
+                          data?['last_name'] as String? ?? '';
+                      final profileCompleted =
+                          (data?['profile_completed'] ?? false) == true;
+
+                      return Container(
+                        padding: AppSpacing.cardPadding,
+                        decoration: BoxDecoration(
+                          color: AppColors.glassFillLight,
+                          borderRadius:
+                              BorderRadius.circular(AppRadii.card),
+                          border: Border.all(
+                            color: AppColors.glassBorder,
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
                           children: [
-                            Text(
-                              '${AuthService.meDetail!.firstName} ${AuthService.meDetail!.lastName}',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w400,
-                                height: 1.25,
-                                color: AppColors.textPrimary,
-                              ),
+                            AvatarWidget(
+                              avatarUrl: avatarUrl,
+                              name: profileCompleted
+                                  ? firstName
+                                  : null,
                             ),
-                            GestureDetector(
-                              onTap: () =>
-                                  context.pushReplacement('/my_profile'),
-                              child: const Text(
-                                'Open Profile',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w400,
-                                  height: 1.8,
-                                  color: AppColors.primary,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor: AppColors.primary,
-                                ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    profileCompleted
+                                        ? '$firstName $lastName'
+                                        : 'Complete your profile',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.25,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  GestureDetector(
+                                    onTap: () => context
+                                        .pushReplacement('/my_profile'),
+                                    child: const Text(
+                                      'Open Profile',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w400,
+                                        height: 1.8,
+                                        color: AppColors.primary,
+                                        decoration:
+                                            TextDecoration.underline,
+                                        decorationColor: AppColors.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
 
                   const SizedBox(height: 32),

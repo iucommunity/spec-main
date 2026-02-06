@@ -98,12 +98,17 @@ class AppHelper {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 24),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            // border: Border.all(
-                            //     color: ColorConstants.field, width: 2),
+                            color: const Color(0xFF0F1328),
+                            border: Border.all(
+                                color: const Color(0x1FFFFFFF), width: 1),
                             borderRadius: BorderRadius.circular(28),
                           ),
-                          child: child))));
+                          child: DefaultTextStyle.merge(
+                            style: const TextStyle(
+                              decoration: TextDecoration.none,
+                            ),
+                            child: child,
+                          )))));
         }).then(callback);
   }
 

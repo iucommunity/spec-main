@@ -140,11 +140,36 @@ class MyProfilePageState extends State<MyProfilePage> {
                   children: [
                     _buildUserInfo(userData),
                     _buildEventStatistics(),
-                    ActionButton(
-                      buttonText: 'View Public Profile',
-                      onPressed: () {
-                        context.push('/browse_profile/${AuthService.me!.uid}');
-                      },
+                    Center(
+                      child: GestureDetector(
+                        onTap: () {
+                          context.push('/browse_profile/${AuthService.me!.uid}');
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          decoration: BoxDecoration(
+                            gradient: AppGradients.primary,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                            boxShadow: AppEffects.glowShadow,
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(IconlyLight.show, size: 20, color: Colors.white),
+                              SizedBox(width: 10),
+                              Text(
+                                'View Public Profile',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
