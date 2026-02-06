@@ -1,10 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/models/task_model.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class AddTaskDialog extends StatefulWidget {
   final String eventId;
@@ -23,6 +24,7 @@ class AddTaskDialogState extends State<AddTaskDialog> {
         style: TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
         ),
       ),
       const SizedBox(height: 12),

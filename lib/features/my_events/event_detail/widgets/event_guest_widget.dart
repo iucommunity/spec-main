@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:flutter/material.dart';
@@ -43,7 +43,6 @@ class EventGuestWidgetState extends State<EventGuestWidget> {
         .collection('invitations');
 
     try {
-      // Run count queries in parallel
       final results = await Future.wait([
         invitationsRef.count().get(),
         invitationsRef
@@ -79,48 +78,60 @@ class EventGuestWidgetState extends State<EventGuestWidget> {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
     }
 
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 3,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Title row with optional "Manage" button
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    "Invitations",
-                    style: TextStyles.h5,
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Invitations',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-                if (editable)
-                  GestureDetector(
-                      onTap: onManageGuests,
-                      child: Row(children: [
-                        Text("Manage",
-                            style: TextStyles.textSmall
-                                .copyWith(color: ColorConstants.primaryBlue)),
-                        Icon(Icons.arrow_circle_right_outlined)
-                      ]))
-              ],
-            ),
-            const SizedBox(height: 16),
-            // Invitation stats
-            _buildStatRow("Total Invites", totalInvites),
-            const SizedBox(height: 4),
-            _buildStatRow("Attending", acceptedCount),
-            _buildStatRow("Not Attending", declinedCount),
-            _buildStatRow("Pending", pendingCount),
-          ],
-        ),
+              ),
+              if (editable)
+                GestureDetector(
+                    onTap: onManageGuests,
+                    child: const Row(children: [
+                      Text(
+                        'Manage',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      SizedBox(width: 4),
+                      Icon(
+                        Icons.arrow_circle_right_outlined,
+                        color: AppColors.primary,
+                        size: 18,
+                      ),
+                    ])),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildStatRow('Total Invites', totalInvites),
+          const SizedBox(height: 4),
+          _buildStatRow('Attending', acceptedCount),
+          _buildStatRow('Not Attending', declinedCount),
+          _buildStatRow('Pending', pendingCount),
+        ],
       ),
     );
   }
@@ -131,12 +142,19 @@ class EventGuestWidgetState extends State<EventGuestWidget> {
         Expanded(
           child: Text(
             label,
-            style: TextStyles.text.copyWith(color: ColorConstants.neutral2),
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
           ),
         ),
         Text(
           count.toString(),
-          style: TextStyles.h4.copyWith(color: ColorConstants.primaryBlue),
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
+          ),
         ),
       ],
     );

@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:flutter/material.dart';
 
@@ -99,103 +98,166 @@ class TicketSalesWidgetState extends State<TicketSalesWidget> {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return Container();
+      return const SizedBox.shrink();
     }
 
-    return Card.outlined(
-        margin: EdgeInsets.zero,
-        color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        elevation: 3,
-        child: Padding(
-            padding: const EdgeInsets.all(16),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text("Ticket Sales", style: TextStyles.h5),
-              const SizedBox(height: 4),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(ticketsSold.toString(),
-                    style: TextStyles.h4
-                        .copyWith(color: ColorConstants.primaryBlue)),
-                const SizedBox(width: 4),
-                Text("Tickets Sold",
-                    style: TextStyles.text
-                        .copyWith(color: ColorConstants.neutral2)),
-                const Spacer(),
-                const Text("/", style: TextStyle(color: Colors.white)),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Ticket Sales',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(
+              ticketsSold.toString(),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Text(
+              'Tickets Sold',
+              style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            ),
+            const Spacer(),
+            const Text(
+              '/',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+            const Spacer(),
+            Text(
+              widget.event.tickets
+                  .fold(0, (prev, ele) => prev + ele.quantity)
+                  .toString(),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Text(
+              'Total Tickets',
+              style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            ),
+          ]),
+          const SizedBox(height: 4),
+          if (!widget.forDashboard)
+            Column(children: [
+              ...List.generate(widget.event.tickets.length, (index) {
+                final ticket = widget.event.tickets[index];
+                final sold = ticketsSoldByType.length > index
+                    ? ticketsSoldByType[index]
+                    : 0;
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Text(
+                          AppHelper.priceToStringByType(
+                              ticket.price!, widget.event.payType!),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          sold.toString(),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Text(
+                          'Sold',
+                          style: TextStyle(
+                              fontSize: 14, color: AppColors.textSecondary),
+                        ),
+                        const SizedBox(width: 16),
+                        const Text(
+                          '/',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                        const SizedBox(width: 16),
+                        Text(
+                          ticket.quantity.toString(),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Text(
+                          'Total',
+                          style: TextStyle(
+                              fontSize: 14, color: AppColors.textSecondary),
+                        ),
+                      ]),
+                );
+              }),
+              const Divider(color: AppColors.divider),
+              Row(children: [
+                const Text(
+                  'Total Revenue',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
                 const Spacer(),
                 Text(
-                    widget.event.tickets
-                        .fold(0, (prev, ele) => prev + ele.quantity)
-                        .toString(),
-                    style: TextStyles.h4
-                        .copyWith(color: ColorConstants.primaryBlue)),
-                const SizedBox(width: 4),
-                Text("Total Tickets",
-                    style: TextStyles.text
-                        .copyWith(color: ColorConstants.neutral2))
-              ]),
-              const SizedBox(height: 4),
-              if (!widget.forDashboard)
-                Column(children: [
-                  /// 👇 Display ticket-wise breakdown
-                  ...List.generate(widget.event.tickets.length, (index) {
-                    final ticket = widget.event.tickets[index];
-                    final sold = ticketsSoldByType.length > index
-                        ? ticketsSoldByType[index]
-                        : 0;
-
-                    return Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Text(
-                              AppHelper.priceToStringByType(
-                                  ticket.price!, widget.event.payType!),
-                              style: TextStyles.text
-                                  .copyWith(color: ColorConstants.neutral2)),
-                          // const Icon(Icons.close, color: Colors.white),
-                          const Spacer(),
-                          Text(sold.toString(),
-                              style: TextStyles.h4
-                                  .copyWith(color: ColorConstants.primaryBlue)),
-                          const SizedBox(width: 4),
-                          Text("Sold",
-                              style: TextStyles.text
-                                  .copyWith(color: ColorConstants.neutral2)),
-                          const SizedBox(width: 16),
-                          const Text("/",
-                              style: TextStyle(color: Colors.white)),
-                          const SizedBox(width: 16),
-                          Text(ticket.quantity.toString(),
-                              style: TextStyles.h4
-                                  .copyWith(color: ColorConstants.primaryBlue)),
-                          const SizedBox(width: 4),
-                          Text("Total",
-                              style: TextStyles.text
-                                  .copyWith(color: ColorConstants.neutral2))
-                        ]);
-                  }),
-                  Divider(color: Colors.white54),
-                  Row(children: [
-                    Text("Total Revenue", style: TextStyles.h5),
-                    const Spacer(),
-                    Text("\$${AppHelper.formatDouble(totalFiat)}",
-                        style: TextStyles.h4
-                            .copyWith(color: ColorConstants.primaryBlue)),
-                    const SizedBox(width: 16),
-                    Row(
-                      children: [
-                        Text(AppHelper.formatDouble(totalUSDC),
-                            style: TextStyles.h4
-                                .copyWith(color: ColorConstants.primaryBlue)),
-                        const SizedBox(width: 4),
-                        Text("USDC",
-                            style: TextStyles.text
-                                .copyWith(color: ColorConstants.neutral2)),
-                      ],
+                  "\$${AppHelper.formatDouble(totalFiat)}",
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Row(
+                  children: [
+                    Text(
+                      AppHelper.formatDouble(totalUSDC),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
                     ),
-                  ])
-                ])
-            ])));
+                    const SizedBox(width: 4),
+                    const Text(
+                      'USDC',
+                      style: TextStyle(
+                          fontSize: 14, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ]),
+            ]),
+        ],
+      ),
+    );
   }
 }
