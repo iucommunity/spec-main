@@ -60,7 +60,7 @@ class _NearEventsState extends State<NearEvents> {
       const Text(
         'Events Near You',
         style: TextStyle(
-          fontSize: 24,
+          fontSize: 20,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),

@@ -31,7 +31,6 @@ class EventUIItem extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
                 // Image + date badge
                 Stack(
@@ -110,7 +109,7 @@ class EventUIItem extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const Spacer(),
                 Text(
                   event.name,
                   style: const TextStyle(
@@ -121,7 +120,7 @@ class EventUIItem extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     const Icon(IconlyLight.calendar,

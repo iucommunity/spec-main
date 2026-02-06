@@ -14,8 +14,6 @@ class PopularEvents extends StatefulWidget {
 }
 
 class _PopularEventsState extends State<PopularEvents> {
-  String _currentLocation = "SF Bay Area";
-
   Query _buildQuery() {
     return FirebaseFirestore.instance
         .collection('events')
@@ -30,14 +28,13 @@ class _PopularEventsState extends State<PopularEvents> {
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 16.0),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Expanded(
+            const Expanded(
               child: Text(
-                softWrap: true,
-                "Popular in $_currentLocation",
-                style: const TextStyle(
-                  fontSize: 24,
+                'Popular Events',
+                style: TextStyle(
+                  fontSize: 20,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
                 ),
@@ -45,23 +42,24 @@ class _PopularEventsState extends State<PopularEvents> {
             ),
             GestureDetector(
               onTap: widget.onViewAll,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.glassFill,
-                  borderRadius: AppRadii.pillBorder,
-                  border:
-                      Border.all(color: AppColors.glassBorder),
-                ),
-                child: const Text(
-                  'View All',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.primary,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'View All',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
               ),
             ),
           ],
