@@ -1,7 +1,6 @@
 import 'dart:math';
 import 'package:algoliasearch/algoliasearch.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
@@ -12,9 +11,10 @@ import 'package:spectraven/common/helpers/hits_page.dart';
 import 'package:spectraven/common/widgets/PaginatedFirestoreListView.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/common/widgets/searchbar_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/explore_events/all_events/widgets/discover_bar.dart';
 import 'package:spectraven/features/explore_events/all_events/widgets/discover_event_item.dart';
 
@@ -254,27 +254,28 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: const Text("Discover"),
-        backgroundColor: ColorConstants.backgroundColor,
-      ),
-      backgroundColor: ColorConstants.backgroundColor,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-          child: Column(
-            children: [
-              _buildSearchBar(),
-              const SizedBox(height: 12),
-              DiscoverEventBar(
-                onFilterChanged: _handleFilterChanged,
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: _buildEventList(),
-              ),
-            ],
+    return Container(
+      decoration: const BoxDecoration(gradient: AppGradients.background),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: const GlassAppBar(title: "Discover"),
+        body: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: Column(
+              children: [
+                _buildSearchBar(),
+                const SizedBox(height: 12),
+                DiscoverEventBar(
+                  onFilterChanged: _handleFilterChanged,
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: _buildEventList(),
+                ),
+              ],
+            ),
           ),
         ),
       ),

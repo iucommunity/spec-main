@@ -1,7 +1,8 @@
 import 'package:algoliasearch/algoliasearch.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/algolia_search_client.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
@@ -119,9 +120,11 @@ class _MyEventsPageState extends State<MyEventsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        child: Padding(
-      padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
+    return Container(
+        color: AppColors.background,
+        child: SafeArea(
+          child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -192,6 +195,6 @@ class _MyEventsPageState extends State<MyEventsPage> {
           ),
         ],
       ),
-    ));
+    )));
   }
 }

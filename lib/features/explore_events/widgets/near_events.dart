@@ -3,10 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/widgets/PaginatedFirestoreListHorizontal.dart';
 import 'package:spectraven/common/widgets/full_image_event_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:flutter/material.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/glass_chips.dart';
 
 class NearEvents extends StatefulWidget {
   const NearEvents({super.key});
@@ -16,7 +17,7 @@ class NearEvents extends StatefulWidget {
 }
 
 class _NearEventsState extends State<NearEvents> {
-  String _selectedEventCategory = "Live Music & Concerts";
+  int _selectedIndex = 0;
 
   final List<String> _labels = [
     "Live Music & Concerts",
@@ -29,7 +30,7 @@ class _NearEventsState extends State<NearEvents> {
   Query _buildQuery() {
     double userLocationLatitude = AuthService.meDetail!.latitude;
     double userLocationLongitude = AuthService.meDetail!.longitude;
-    
+
     // Default radius of 25 miles for near events
     double radiusInMiles = 25;
     double radiusInDegrees = radiusInMiles / 69;
@@ -56,50 +57,27 @@ class _NearEventsState extends State<NearEvents> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(
+      const Text(
         'Events Near You',
-        style: TextStyles.h3,
+        style: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ),
       ),
-      const SizedBox(height: 10),
-      SizedBox(
-          height: 50,
-          child: ListView.builder(
-              shrinkWrap: true,
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.zero,
-              itemCount: _labels.length,
-              itemBuilder: (context, index) {
-                return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedEventCategory = _labels[index];
-                      });
-                    },
-                    child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 5, horizontal: 3),
-                        child: Container(
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                          decoration: BoxDecoration(
-                            color: _selectedEventCategory == _labels[index]
-                                ? ColorConstants.primaryBlue
-                                : Colors.transparent,
-                            border: BoxBorder.all(color: ColorConstants.primaryBlue),
-                            borderRadius: BorderRadius.circular(12.0),
-                          ),
-                          child: Text(
-                            _labels[index],
-                            style: TextStyles.h5.copyWith(
-                                color: _selectedEventCategory == _labels[index]
-                                    ? Colors.white
-                                    : ColorConstants.primaryBlue),
-                          ),
-                        )));
-              })),
       const SizedBox(height: 12),
+      FilterChipsRow(
+        labels: _labels,
+        selectedIndex: _selectedIndex,
+        onSelected: (index) {
+          setState(() {
+            _selectedIndex = index;
+          });
+        },
+      ),
+      const SizedBox(height: 16),
       PaginatedFirestoreListHorizontal<EventModel>(
-        key: ValueKey(_selectedEventCategory),
+        key: ValueKey(_labels[_selectedIndex]),
         query: _buildQuery(),
         fromJson: (data, id) => EventModel.fromMap(data, id),
         noDataString: "No Nearby Events",

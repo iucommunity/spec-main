@@ -1,13 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
-
 import 'package:spectraven/common/widgets/no_data_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
-import 'package:flutter/material.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -58,86 +57,100 @@ class MyProfilePageState extends State<MyProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: const Text("Profile"),
-        trailing: IconButton(
-          onPressed: () {
-            context.push('/my_profile/edit');
-          },
-          icon: const Icon(
-            IconlyLight.edit,
-            size: 24,
-          ),
+    return Container(
+      decoration: const BoxDecoration(gradient: AppGradients.background),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: GlassAppBar(
+          title: "My Profile",
+          actions: [
+            IconButton(
+              onPressed: () {
+                context.push('/my_profile/edit');
+              },
+              icon: const Icon(
+                IconlyLight.edit,
+                size: 24,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
         ),
-      ),
-      child: SafeArea(
-        child: StreamBuilder(
-          stream: userSnapshot,
-          builder: (BuildContext context, AsyncSnapshot snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const LoadingOverlay();
-            }
-            if (snapshot.hasError || !snapshot.hasData) {
-              return const NoDataWidget();
-            }
-            Map<String, dynamic> userData =
-                snapshot.data!.data() as Map<String, dynamic>;
-            final bool profileCompleted =
-                (userData['profile_completed'] ?? false) == true;
+        body: SafeArea(
+          top: false,
+          child: StreamBuilder(
+            stream: userSnapshot,
+            builder: (BuildContext context, AsyncSnapshot snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const LoadingOverlay();
+              }
+              if (snapshot.hasError || !snapshot.hasData) {
+                return const NoDataWidget();
+              }
+              Map<String, dynamic> userData =
+                  snapshot.data!.data() as Map<String, dynamic>;
+              final bool profileCompleted =
+                  (userData['profile_completed'] ?? false) == true;
 
-            if (!profileCompleted) {
-              return Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 40),
-                      Text(
-                        "You haven't completed your profile yet.",
-                        style:
-                            TextStyles.h3.copyWith(color: ColorConstants.typo),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Please finish setting up your profile to continue.',
-                        style: TextStyles.text
-                            .copyWith(color: ColorConstants.neutral2),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 32),
-                      ActionButton(
-                        buttonText: 'Continue',
-                        onPressed: () {
-                          context.push('/profile_complete');
-                        },
-                      ),
-                    ],
+              if (!profileCompleted) {
+                return Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 40),
+                        Text(
+                          "You haven't completed your profile yet.",
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Please finish setting up your profile to continue.',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w400,
+                            color: AppColors.textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 32),
+                        ActionButton(
+                          buttonText: 'Continue',
+                          onPressed: () {
+                            context.push('/profile_complete');
+                          },
+                        ),
+                      ],
+                    ),
                   ),
+                );
+              }
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  spacing: 24,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildUserInfo(userData),
+                    _buildEventStatistics(),
+                    ActionButton(
+                      buttonText: 'View Public Profile',
+                      onPressed: () {
+                        context.push('/browse_profile/${AuthService.me!.uid}');
+                      },
+                    ),
+                  ],
                 ),
               );
-            }
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                spacing: 24,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildUserInfo(userData),
-                  _buildEventStatistics(),
-                  ActionButton(
-                    buttonText: 'View Public Profile',
-                    onPressed: () {
-                      context.push('/browse_profile/${AuthService.me!.uid}');
-                    },
-                  ),
-                ],
-              ),
-            );
-          },
+            },
+          ),
         ),
       ),
     );
@@ -163,7 +176,11 @@ class MyProfilePageState extends State<MyProfilePage> {
           (data['first_name'] ?? getEmailPrefix(data['email'])) +
               ' ' +
               (data['last_name'] ?? ''),
-          style: TextStyles.h2.copyWith(color: ColorConstants.typo),
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 16),
@@ -186,12 +203,16 @@ class MyProfilePageState extends State<MyProfilePage> {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: ColorConstants.neutral2),
+        Icon(icon, size: 20, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
             text,
-            style: TextStyles.s14w400.copyWith(color: ColorConstants.neutral2),
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              color: AppColors.textSecondary,
+            ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -204,7 +225,14 @@ class MyProfilePageState extends State<MyProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        Text("Event Statistics", style: TextStyles.h4),
+        Text(
+          "Event Statistics",
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
         Column(
           spacing: 12,
           children: [
@@ -218,7 +246,11 @@ class MyProfilePageState extends State<MyProfilePage> {
                         ? NumberFormat('#,###').format(
                             snapshot.data!.getSum('total_attendees')!.toInt())
                         : '-',
-                    style: TextStyles.text.copyWith(color: ColorConstants.typo),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textPrimary,
+                    ),
                   );
                 },
               ),
@@ -235,7 +267,11 @@ class MyProfilePageState extends State<MyProfilePage> {
                                 ?.toStringAsFixed(1) ??
                             '0'
                         : '-',
-                    style: TextStyles.text.copyWith(color: ColorConstants.typo),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textPrimary,
+                    ),
                   );
                 },
               ),
@@ -247,7 +283,11 @@ class MyProfilePageState extends State<MyProfilePage> {
                 builder: (context, snapshot) {
                   return Text(
                     snapshot.hasData ? snapshot.data!.count.toString() : '-',
-                    style: TextStyles.text.copyWith(color: ColorConstants.typo),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textPrimary,
+                    ),
                   );
                 },
               ),
@@ -259,19 +299,31 @@ class MyProfilePageState extends State<MyProfilePage> {
   }
 
   Widget _buildStatItem(String label, Widget child) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          child: Text(
-            label,
-            style: TextStyles.text.copyWith(color: ColorConstants.neutral2),
-            overflow: TextOverflow.ellipsis,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.glassFillLight,
+        border: Border.all(color: AppColors.glassBorder),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w400,
+                color: AppColors.textSecondary,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-        const SizedBox(width: 16),
-        Flexible(child: child),
-      ],
+          const SizedBox(width: 16),
+          Flexible(child: child),
+        ],
+      ),
     );
   }
 }

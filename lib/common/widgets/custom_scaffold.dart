@@ -1,6 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class CustomScaffold extends StatelessWidget {
   final String title;
@@ -16,7 +16,7 @@ class CustomScaffold extends StatelessWidget {
     required this.children,
     this.onRefresh,
     this.trailing,
-    this.navigationBarBackgroundColor = Colors.transparent,
+    this.navigationBarBackgroundColor,
     this.automaticallyImplyLeading = true,
     this.navigationBarPadding,
   });
@@ -24,39 +24,27 @@ class CustomScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: CupertinoPageScaffold(
-          backgroundColor: navigationBarBackgroundColor,
-          child: CustomScrollView(
-            // physics: const BouncingScrollPhysics(
-            //     parent: AlwaysScrollableScrollPhysics()),
-            slivers: [
-              // CupertinoSliverNavigationBar(
-              //   padding: navigationBarPadding,
-              //   backgroundColor: navigationBarBackgroundColor,
-              //   border: null,
-              //   largeTitle: Text(title).tr(),
-              //   brightness:
-              //       themeState.isDark ? Brightness.dark : Brightness.light,
-              //   trailing: trailing,
-              //   automaticallyImplyLeading: automaticallyImplyLeading,
-              // ),
-              onRefresh != null
-                  ? CupertinoSliverRefreshControl(
-                      onRefresh: onRefresh,
-                    )
-                  : const SliverToBoxAdapter(),
-              SliverPadding(
-                padding: const EdgeInsets.all(20),
-                sliver: SliverSafeArea(
-                  // top: false,
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate(children),
-                  ),
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      child: Container(
+        color: AppColors.background,
+        child: CustomScrollView(
+          slivers: [
+            onRefresh != null
+                ? CupertinoSliverRefreshControl(
+                    onRefresh: onRefresh,
+                  )
+                : const SliverToBoxAdapter(),
+            SliverPadding(
+              padding: const EdgeInsets.all(20),
+              sliver: SliverSafeArea(
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate(children),
                 ),
               ),
-            ],
-          ),
-        ));
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

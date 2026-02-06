@@ -4,8 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class EventUIItem extends StatelessWidget {
   final EventModel event;
@@ -19,61 +19,86 @@ class EventUIItem extends StatelessWidget {
       onTap: () => context.push('/explore_events/${event.id}'),
       child: SizedBox(
         width: cardWidth,
-        child: Card(
-          margin: EdgeInsets.zero,
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.glassFillLight,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: AppColors.glassBorder),
+            boxShadow: AppEffects.cardShadow,
           ),
-          elevation: 3,
+          clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min, // height adapts to content
+              mainAxisSize: MainAxisSize.min,
               children: [
                 // Image + date badge
                 Stack(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
                       child: CachedNetworkImage(
-                        imageUrl: event.imageUrls.isEmpty ? '' : event.imageUrls[0],
+                        imageUrl: event.imageUrls.isEmpty
+                            ? ''
+                            : event.imageUrls[0],
                         width: double.infinity,
                         height: 150,
                         fit: BoxFit.cover,
-                        errorWidget: (context, url, error) =>
-                            const Icon(Icons.error),
+                        placeholder: (_, __) =>
+                            Container(color: AppColors.surface),
+                        errorWidget: (_, __, ___) => Container(
+                          color: AppColors.surface,
+                          child: const Icon(Icons.image_not_supported_outlined,
+                              color: AppColors.textMuted, size: 32),
+                        ),
                       ),
                     ),
+                    // Scrim
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                              gradient: AppGradients.imageScrimBottom),
+                        ),
+                      ),
+                    ),
+                    // Date badge
                     Positioned(
                       bottom: 8,
                       right: 8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 4, horizontal: 6),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.5),
-                          borderRadius: BorderRadius.circular(4),
+                          color: AppColors.glassFill,
+                          borderRadius:
+                              BorderRadius.circular(AppRadii.xs),
+                          border:
+                              Border.all(color: AppColors.glassBorderSubtle),
                         ),
                         child: Column(
                           children: [
                             Text(
                               event.start.day.toString(),
                               style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 28,
+                                color: AppColors.textPrimary,
+                                fontSize: 24,
                                 fontWeight: FontWeight.bold,
                                 height: 1,
                               ),
                             ),
                             ShaderMask(
                               shaderCallback: (bounds) =>
-                                  ColorConstants.gradient.createShader(bounds),
+                                  AppGradients.primary.createShader(bounds),
                               child: Text(
-                                DateFormat('MMM').format(event.start).toUpperCase(),
+                                DateFormat('MMM')
+                                    .format(event.start)
+                                    .toUpperCase(),
                                 style: const TextStyle(
-                                  color: Colors.white, // overridden by shader
-                                  fontSize: 16,
+                                  color: Colors.white,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.bold,
                                   height: 1,
                                 ),
@@ -85,53 +110,45 @@ class EventUIItem extends StatelessWidget {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 12),
-
-                // Event title
                 Text(
                   event.name,
-                  style: TextStyles.h3,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 8),
-
-                // DateTime line
                 Row(
                   children: [
-                    Icon(
-                      IconlyLight.calendar,
-                      size: 16,
-                      color: ColorConstants.hint,
-                    ),
+                    const Icon(IconlyLight.calendar,
+                        size: 14, color: AppColors.textSecondary),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         formatDateTimeRange(event.start, event.end),
-                        style: TextStyles.labelSmall.copyWith(color: ColorConstants.hint),
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.textSecondary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 4),
-
-                // Venue line
                 Row(
                   children: [
-                    Icon(
-                      IconlyLight.location,
-                      size: 16,
-                      color: ColorConstants.hint,
-                    ),
+                    const Icon(IconlyLight.location,
+                        size: 14, color: AppColors.textSecondary),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         event.venueTitle ?? 'Not Set',
-                        style: TextStyles.labelSmall.copyWith(color: ColorConstants.hint),
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.textSecondary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

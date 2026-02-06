@@ -1,7 +1,8 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class SearchbarWidget extends StatefulWidget {
   final String placeholder;
@@ -37,7 +38,6 @@ class SearchbarWidgetState extends State<SearchbarWidget> {
   @override
   Widget build(BuildContext context) {
     return Row(
-      spacing: 10,
       children: [
         Expanded(
           child: MyInput(
@@ -48,8 +48,8 @@ class SearchbarWidgetState extends State<SearchbarWidget> {
                 filter = f;
               });
             },
-            prefixIcon:
-                const Icon(CupertinoIcons.search, color: ColorConstants.icon),
+            prefixIcon: const Icon(CupertinoIcons.search,
+                color: AppColors.textSecondary, size: 20),
             suffixIcon: filter.isEmpty
                 ? null
                 : GestureDetector(
@@ -61,38 +61,29 @@ class SearchbarWidgetState extends State<SearchbarWidget> {
                       widget.onStop?.call();
                     },
                     child: const Icon(CupertinoIcons.clear,
-                        color: ColorConstants.icon)),
+                        color: AppColors.textSecondary, size: 18)),
           ),
         ),
-        if (widget.showFilterIcon)
+        if (widget.showFilterIcon) ...[
+          const SizedBox(width: 10),
           GestureDetector(
-              onTap: () {
-                if (controller.text == "") return;
-                widget.onFilterTap?.call(controller.text);
-              },
-              child: Icon(IconlyLight.filter_2, color: ColorConstants.icon,)),
-        // widget.isMapRequired
-        //     ? TextButton(
-        //         onPressed: () {
-        //           if (widget.isOnVenue) {
-        //             Navigator.of(context)
-        //                 .pushNamed(MyRoutes.marketPlaceVenueMapSearch);
-        //           } else if (widget.isOnCatering) {
-        //             Navigator.of(context)
-        //                 .pushNamed(MyRoutes.marketPlaceCateringMapSearch);
-        //           }
-        //         },
-        //         child: const Text(
-        //           'Open Map',
-        //           style: TextStyle(
-        //             decoration: TextDecoration.underline,
-        //             decorationColor: Color(0xffFF1DA5),
-        //             color: Color(0xffFF1DA5),
-        //             fontWeight: FontWeight.w300,
-        //           ),
-        //         ),
-        //       )
-        //     : Container(),
+            onTap: () {
+              if (controller.text == "") return;
+              widget.onFilterTap?.call(controller.text);
+            },
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.glassFill,
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                border: Border.all(color: AppColors.glassBorder),
+              ),
+              child: const Icon(IconlyLight.filter_2,
+                  color: AppColors.textSecondary, size: 20),
+            ),
+          ),
+        ],
       ],
     );
   }

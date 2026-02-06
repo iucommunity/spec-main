@@ -2,8 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class MyEventsEventItem extends StatelessWidget {
   final EventModel event;
@@ -11,67 +11,93 @@ class MyEventsEventItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card.outlined(
-        margin: EdgeInsets.zero,
-        color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        elevation: 3,
-        child: Padding(
-          padding: EdgeInsetsGeometry.all(16),
-          child: Row(
-              spacing: 18,
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.glassFillLight,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            child: CachedNetworkImage(
+              imageUrl: event.imageUrls[0],
+              width: 80,
+              height: 80,
+              fit: BoxFit.cover,
+              placeholder: (_, __) => Container(color: AppColors.surface),
+              errorWidget: (_, __, ___) => Container(
+                width: 80,
+                height: 80,
+                color: AppColors.surface,
+                child: const Icon(Icons.event,
+                    color: AppColors.textMuted, size: 28),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: CachedNetworkImage(
-                      imageUrl: event.imageUrls[0],
-                      width: 80,
-                      height: 80,
-                      fit: BoxFit.cover,
-                      errorWidget: (context, url, error) =>
-                          const Icon(Icons.error_outline),
-                    )),
-                Expanded(
-                    child: Column(
-                        spacing: 4,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(event.name, style: TextStyles.h3),
-                      const SizedBox(height: 4),
-                      Row(
-                          spacing: 6,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              IconlyLight.calendar,
-                              size: 16,
-                              color: ColorConstants.hint,
-                            ),
-                            Expanded(
-                                child: Text(
-                                    formatDateTimeRange(event.start, event.end),
-                                    style: TextStyles.labelSmall
-                                        .copyWith(color: ColorConstants.hint)))
-                          ]),
-                      Row(
-                          spacing: 6,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              IconlyLight.location,
-                              size: 16,
-                              color: ColorConstants.hint,
-                            ),
-                            Expanded(
-                                child: Text(
-                              event.venueTitle ?? 'Not Set',
-                              style: TextStyles.labelSmall
-                                  .copyWith(color: ColorConstants.hint),
-                            ))
-                          ])
-                    ]))
-              ]),
-        ));
+                Text(
+                  event.name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(IconlyLight.calendar,
+                        size: 14, color: AppColors.textSecondary),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        formatDateTimeRange(event.start, event.end),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(IconlyLight.location,
+                        size: 14, color: AppColors.textSecondary),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        event.venueTitle ?? 'Not Set',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded,
+              color: AppColors.textMuted, size: 20),
+        ],
+      ),
+    );
   }
 }

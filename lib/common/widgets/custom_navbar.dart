@@ -1,22 +1,18 @@
+import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/design/tokens.dart';
 
-class CustomNavBar extends StatefulWidget
-    implements ObstructingPreferredSizeWidget {
+class CustomNavBar extends StatefulWidget implements PreferredSizeWidget {
   @override
   final Size preferredSize;
 
   CustomNavBar({super.key})
-      : preferredSize =
-            const Size.fromHeight(kMinInteractiveDimensionCupertino);
-
-  @override
-  bool shouldFullyObstruct(BuildContext context) => true;
+      : preferredSize = const Size.fromHeight(56);
 
   @override
   State<CustomNavBar> createState() => _CustomNavBarState();
@@ -45,58 +41,73 @@ class _CustomNavBarState extends State<CustomNavBar> {
           AppHelper.notificationCount.value = notificationCount;
         }
 
-        return AppBar(
-          backgroundColor: ColorConstants.backgroundColor,
-          actionsPadding: EdgeInsets.only(right: 16),
-          actions: [
-            GestureDetector(
-              onTap: () {
-                context.push('/notifications');
-              },
-              child: notificationCount > 0
-                  ? Badge.count(
-                      count: notificationCount,
-                      child: const Icon(
-                        CupertinoIcons.bell,
-                        size: 24,
-                      ),
-                    )
-                  : const Icon(
-                      CupertinoIcons.bell,
-                      size: 24,
-                    ),
+        return ClipRRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(
+              sigmaX: AppEffects.activeBlurSigma * 0.5,
+              sigmaY: AppEffects.activeBlurSigma * 0.5,
             ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () {
-                context.push('/chats');
-              },
-              child: chatCount > 0
-                  ? Badge.count(
-                      count: chatCount,
-                      child: const Icon(
-                        CupertinoIcons.chat_bubble_2,
-                        size: 24,
-                      ),
-                    )
-                  : const Icon(
-                      CupertinoIcons.chat_bubble_2,
-                      size: 24,
-                    ),
+            child: AppBar(
+              backgroundColor: AppColors.background.withValues(alpha: 0.8),
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              elevation: 0,
+              actionsPadding: const EdgeInsets.only(right: 16),
+              actions: [
+                _NavBarAction(
+                  icon: CupertinoIcons.bell,
+                  badgeCount: notificationCount,
+                  onTap: () => context.push('/notifications'),
+                ),
+                const SizedBox(width: 8),
+                _NavBarAction(
+                  icon: CupertinoIcons.chat_bubble_2,
+                  badgeCount: chatCount,
+                  onTap: () => context.push('/chats'),
+                ),
+                const SizedBox(width: 8),
+                _NavBarAction(
+                  icon: CupertinoIcons.bars,
+                  onTap: () => context.push('/menu'),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () {
-                context.push('/menu');
-              },
-              child: const Icon(
-                CupertinoIcons.bars,
-                size: 24,
-              ),
-            ),
-          ],
+          ),
         );
       },
+    );
+  }
+}
+
+class _NavBarAction extends StatelessWidget {
+  final IconData icon;
+  final int badgeCount;
+  final VoidCallback onTap;
+
+  const _NavBarAction({
+    required this.icon,
+    this.badgeCount = 0,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Center(
+          child: badgeCount > 0
+              ? Badge.count(
+                  count: badgeCount,
+                  backgroundColor: AppColors.badge,
+                  child: Icon(icon, size: 24, color: AppColors.textPrimary),
+                )
+              : Icon(icon, size: 24, color: AppColors.textPrimary),
+        ),
+      ),
     );
   }
 }
