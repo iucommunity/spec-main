@@ -1,13 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:go_router/go_router.dart';
-
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/user_service.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/features/contacts/contact_item.dart';
 import 'package:iconly/iconly.dart';
 
@@ -55,64 +53,99 @@ class _ContactsPageState extends State<ContactsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: Text('Contacts'),
-        trailing: IconButton(
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        title: const Text(
+          'Contacts',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        iconTheme: const IconThemeData(color: AppColors.textPrimary),
+        actions: [
+          IconButton(
             onPressed: () {
               context.push('/users');
             },
-            icon: Icon(IconlyLight.add_user)),
+            icon: const Icon(IconlyLight.add_user,
+                color: AppColors.textPrimary),
+          ),
+        ],
       ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-          child: Column(
-            children: [
-              CupertinoSlidingSegmentedControl<int>(
-                groupValue: selectedTab,
-                onValueChanged: (value) {
-                  if (value != null) {
-                    setState(() => selectedTab = value);
-                  }
-                },
-                backgroundColor: const Color(0x07000000),
-                children: const {
-                  0: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Text('Contacts'),
-                  ),
-                  1: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Text('Received'),
-                  ),
-                  2: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Text('Sent'),
-                  ),
-                },
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+        child: Column(
+          children: [
+            // Tab bar
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppColors.glassFill,
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                border: Border.all(color: AppColors.glassBorder),
               ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: IndexedStack(
-                  index: selectedTab,
-                  children: [
-                    ContactList(
-                      query: contactsQuery,
-                      type: ContactListType.contacts,
-                    ),
-                    ContactList(
-                      query: requestsReceivedQuery,
-                      type: ContactListType.requestsReceived,
-                    ),
-                    ContactList(
-                      query: requestsSentQuery,
-                      type: ContactListType.requestsSent,
-                    ),
-                  ],
-                ),
+              child: Row(
+                children: [
+                  _buildTab('Contacts', 0),
+                  _buildTab('Received', 1),
+                  _buildTab('Sent', 2),
+                ],
               ),
-            ],
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: IndexedStack(
+                index: selectedTab,
+                children: [
+                  ContactList(
+                    query: contactsQuery,
+                    type: ContactListType.contacts,
+                  ),
+                  ContactList(
+                    query: requestsReceivedQuery,
+                    type: ContactListType.requestsReceived,
+                  ),
+                  ContactList(
+                    query: requestsSentQuery,
+                    type: ContactListType.requestsSent,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTab(String label, int index) {
+    final isSelected = selectedTab == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => selectedTab = index),
+        child: AnimatedContainer(
+          duration: AppDurations.fast,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadii.xs),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+              color:
+                  isSelected ? Colors.white : AppColors.textSecondary,
+            ),
           ),
         ),
       ),
@@ -137,6 +170,7 @@ class ContactList extends StatelessWidget {
   Widget build(BuildContext context) {
     return FirestoreListView<Map<String, dynamic>>(
       query: query,
+      padding: const EdgeInsets.only(top: 4),
       itemBuilder: (context, snapshot) {
         final Map<String, dynamic> data = snapshot.data();
 
@@ -175,8 +209,11 @@ class ContactList extends StatelessWidget {
           lastName: lastName,
           trailing: type == ContactListType.requestsReceived
               ? Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    GestureDetector(
+                    _buildActionChip(
+                      label: 'Accept',
+                      color: AppColors.success,
                       onTap: () async {
                         AppHelper.setShowLoading(true);
                         try {
@@ -193,14 +230,11 @@ class ContactList extends StatelessWidget {
                           AppHelper.setShowLoading(false);
                         }
                       },
-                      child: Text(
-                        'Accept',
-                        style: TextStyles.labelSmall
-                            .copyWith(color: ColorConstants.green),
-                      ),
                     ),
-                    const SizedBox(width: 20),
-                    GestureDetector(
+                    const SizedBox(width: 8),
+                    _buildActionChip(
+                      label: 'Decline',
+                      color: AppColors.error,
                       onTap: () async {
                         AppHelper.setShowLoading(true);
                         try {
@@ -217,11 +251,6 @@ class ContactList extends StatelessWidget {
                           AppHelper.setShowLoading(false);
                         }
                       },
-                      child: Text(
-                        'Decline',
-                        style: TextStyles.labelSmall
-                            .copyWith(color: ColorConstants.red),
-                      ),
                     ),
                   ],
                 )
@@ -235,7 +264,35 @@ class ContactList extends StatelessWidget {
             ContactListType.requestsReceived => 'No Requests Received',
             ContactListType.requestsSent => 'No Requests Sent',
           },
-          style: const TextStyle(color: CupertinoColors.systemGrey),
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppColors.textMuted,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionChip({
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadii.xs),
+          border: Border.all(color: color),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: color,
+          ),
         ),
       ),
     );
