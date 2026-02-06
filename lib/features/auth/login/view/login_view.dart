@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/features/auth/login/widget/push_to_register_button.dart';
+import 'package:spectraven/features/auth/login/widget/title_widget.dart';
 import 'package:iconly/iconly.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 part "login_view_mixin.dart";
@@ -33,8 +34,8 @@ class _LoginViewState extends State<LoginView> with LoginViewMixin {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    // const TitleWidget(),
-                    const SizedBox(height: 20),
+                    const TitleWidget(),
+                    const SizedBox(height: 36),
 
                     // ── Input fields ──
                     Column(

@@ -1,6 +1,6 @@
-import 'package:flutter/cupertino.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class PushToRegisterButton extends StatelessWidget {
   const PushToRegisterButton({super.key});
@@ -9,18 +9,27 @@ class PushToRegisterButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text('Don’t have an account?', style: TextStyles.s13w400),
+        const Text(
+          "Don't have an account?",
+          style: TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+          ),
+        ),
         const SizedBox(width: 4),
-        CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: () {
+        GestureDetector(
+          onTap: () {
             context.push('/register');
           },
-          child: Text('Sign Up',
-              style: TextStyles.s13w400
-                  .copyWith(color: ColorConstants.primaryBlue)),
+          child: const Text(
+            'Sign Up',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.primary,
+            ),
+          ),
         ),
       ],
     );
