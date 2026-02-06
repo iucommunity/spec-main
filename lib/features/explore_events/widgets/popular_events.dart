@@ -32,7 +32,7 @@ class _PopularEventsState extends State<PopularEvents> {
           children: [
             const Expanded(
               child: Text(
-                'Popular Events',
+                'For You',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
