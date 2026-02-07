@@ -2,10 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>NSContactsUsageDescription</key>
-    <string>SpectraVen - Event Management Social App</string>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>Spectraven needs access to your microphone to record audio during video capture for events.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Spectraven needs access to your camera to record videos, take photos, and scan QR codes for events.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Spectraven needs access to your microphone to record audio during video capture and voice messages.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Spectraven needs access to your photo library to select photos for your profile and event covers.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Spectraven needs permission to save photos and videos to your photo library.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Spectraven needs access to your contacts to help you find and invite friends to events.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Spectraven needs your location to show nearby venues and events on the map.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Spectraven needs access to your calendar to add events to your schedule.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Spectraven needs permission to add events to your calendar.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
