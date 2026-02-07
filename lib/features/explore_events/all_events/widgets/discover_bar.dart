@@ -43,8 +43,10 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
   }
 
   void _removeOverlay() {
-    _overlayEntry?.remove();
+    final entry = _overlayEntry;
     _overlayEntry = null;
+    entry?.remove();
+    entry?.dispose();
   }
 
   void _showOverlay(BuildContext context, String label) {
@@ -61,10 +63,7 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
           link: _layerLink,
           showWhenUnlinked: false,
           offset: Offset(0.0, size.height),
-          child: Material(
-            color: Colors.transparent,
-            child: _buildDropdownContent(label),
-          ),
+          child: _buildDropdownContent(label),
         ),
       ),
     );

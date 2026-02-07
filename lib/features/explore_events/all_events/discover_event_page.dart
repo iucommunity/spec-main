@@ -30,7 +30,6 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
   late Query query;
   String filter = "";
   bool isFilterActive = false;
-  bool isSearching = false;
 
   // Location
   final double userLocationLatitude = AuthService.meDetail!.latitude;
@@ -135,80 +134,14 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
   }
 
   Future<void> _onSearch(int pageKey) async {
-    if (isSearching) return;
-    isSearching = true;
     try {
-      setState(() {
-        _pagingState = _pagingState.copyWith(isLoading: true);
-      });
-
-      List<String> algoliaFilters = ['visibility:public', 'status:editable'];
-      if (currentFilters['Date Range'] != null) {
-        DateTime now = DateTime.now();
-        int startTimestamp, endTimestamp;
-        switch (currentFilters['Date Range']) {
-          case 'Tomorrow':
-            startTimestamp = now.millisecondsSinceEpoch;
-            endTimestamp =
-                DateTime(now.year, now.month, now.day + 1, 23, 59, 59, 999)
-                    .millisecondsSinceEpoch;
-            break;
-          case 'Next 2 Days':
-            startTimestamp = now.millisecondsSinceEpoch;
-            endTimestamp =
-                DateTime(now.year, now.month, now.day + 2, 23, 59, 59, 999)
-                    .millisecondsSinceEpoch;
-            break;
-          case 'Next Week':
-            final daysUntilNextMonday = (DateTime.monday - now.weekday + 7) % 7;
-            final nextMonday = now.add(Duration(days: daysUntilNextMonday));
-            final nextSunday = nextMonday.add(const Duration(days: 6));
-            startTimestamp =
-                DateTime(nextMonday.year, nextMonday.month, nextMonday.day)
-                    .millisecondsSinceEpoch;
-            endTimestamp = DateTime(nextSunday.year, nextSunday.month,
-                    nextSunday.day, 23, 59, 59, 999)
-                .millisecondsSinceEpoch;
-            break;
-          case 'Next Month':
-            final nextMonthStart = (now.month < 12)
-                ? DateTime(now.year, now.month + 1, 1)
-                : DateTime(now.year + 1, 1, 1);
-            final afterNextMonthStart = (nextMonthStart.month < 12)
-                ? DateTime(nextMonthStart.year, nextMonthStart.month + 1, 1)
-                : DateTime(nextMonthStart.year + 1, 1, 1);
-            startTimestamp = nextMonthStart.millisecondsSinceEpoch;
-            endTimestamp = afterNextMonthStart.millisecondsSinceEpoch;
-            break;
-          default:
-            startTimestamp = now.millisecondsSinceEpoch;
-            endTimestamp = DateTime.now()
-                .add(const Duration(days: 365))
-                .millisecondsSinceEpoch;
-        }
-        algoliaFilters.add('start:$startTimestamp TO $endTimestamp');
-      }
-
-      if (currentFilters['Location Radius'] != null) {
-        String distanceString =
-            currentFilters['Location Radius'].replaceAll('miles', '').trim();
-        double radiusInDegrees = double.tryParse(distanceString)! / 69;
-        double latMin = userLocationLatitude - radiusInDegrees;
-        double latMax = userLocationLatitude + radiusInDegrees;
-        double lonMin = userLocationLongitude -
-            (radiusInDegrees / cos(userLocationLatitude * pi / 180));
-        double lonMax = userLocationLongitude +
-            (radiusInDegrees / cos(userLocationLatitude * pi / 180));
-        algoliaFilters.add('latitude:$latMin TO $latMax');
-        algoliaFilters.add('longitude:$lonMin TO $lonMax');
-      }
+      // Try Algolia first
       final response = await AlgoliaHelper.searchClient.searchIndex(
         request: SearchForHits(
           indexName: 'events_index',
           hitsPerPage: 10,
           page: pageKey,
           query: filter.trim(),
-          filters: algoliaFilters.join(' AND '),
           restrictSearchableAttributes: ['name', 'description'],
         ),
       );
@@ -242,14 +175,46 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
         });
       }
     } catch (e) {
-      print('Algolia search error: $e');
+      debugPrint('Algolia search error: $e, falling back to Firestore search');
+      // Fallback to Firestore prefix search
+      await _onFirestoreSearch(pageKey);
+    }
+  }
+
+  Future<void> _onFirestoreSearch(int pageKey) async {
+    try {
+      final searchTerm = filter.trim().toLowerCase();
+      // Use the base query (which has existing indexes) and filter client-side
+      final snapshot = await FirebaseFirestore.instance
+          .collection('events')
+          .where('visibility', isEqualTo: 'public')
+          .where('status', isEqualTo: 'editable')
+          .orderBy('start')
+          .get();
+
+      final items = snapshot.docs
+          .map((doc) => EventModel.fromMap(doc.data(), doc.id))
+          .where((event) => event.name.toLowerCase().contains(searchTerm))
+          .toList();
+
+      if (mounted) {
+        setState(() {
+          _pagingState = _pagingState.copyWith(
+            pages: [items],
+            keys: [0],
+            hasNextPage: false,
+            isLoading: false,
+          );
+        });
+      }
+    } catch (e) {
+      debugPrint('Firestore search error: $e');
       if (mounted) {
         setState(() {
           _pagingState = _pagingState.copyWith(error: e, isLoading: false);
         });
       }
     }
-    isSearching = false;
   }
 
   @override
