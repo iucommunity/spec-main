@@ -1,10 +1,11 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/helpers/reown_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
 import 'package:spectraven/features/billing/usdc_balance_widget.dart';
 import 'package:reown_appkit/reown_appkit.dart';
@@ -14,13 +15,24 @@ class BillingPage extends StatelessWidget {
   final double balance = 0;
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(
-          middle: Text("Wallet & Account"),
+    return AppScaffold(
+        appBar: AppBar(
+          title: const Text("Wallet & Account",
+              style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600)),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: AppColors.textPrimary),
+          actions: [
+            IconButton(
+                onPressed: () => context.push('/transactions'),
+                icon: const Icon(IconlyLight.paper, color: AppColors.icon))
+          ],
         ),
-        child: SafeArea(
-            child: SingleChildScrollView(
-          padding: EdgeInsets.all(24),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 24,
@@ -29,26 +41,26 @@ class BillingPage extends StatelessWidget {
               _buildSection(
                 title: "USDC Balance",
                 description: "Your cryptocurrency wallet balance",
-                child: Card.outlined(
-                  color: ColorConstants.backgroundColor,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  elevation: 5,
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Available Balance",
-                          style: TextStyles.textSmall.copyWith(
-                            color: ColorConstants.hint,
-                          ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.glassFill,
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    border: Border.all(color: AppColors.glassBorder),
+                  ),
+                  padding: const EdgeInsets.all(24),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Available Balance",
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textMuted,
                         ),
-                        const SizedBox(height: 8),
-                        const USDCBalanceWidget(),
-                      ],
-                    ),
+                      ),
+                      SizedBox(height: 8),
+                      USDCBalanceWidget(),
+                    ],
                   ),
                 ),
               ),
@@ -57,37 +69,30 @@ class BillingPage extends StatelessWidget {
               _buildSection(
                 title: "Web3 Wallet",
                 description: "Connect your wallet to manage USDC",
-                child: Card.outlined(
-                  color: ColorConstants.backgroundColor,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  elevation: 5,
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Column(
-                      spacing: 12,
-                      children: [
-                        _buildActionRow(
-                          icon: IconlyLight.wallet,
-                          title: "Connect Wallet",
-                          description: "Link your Web3 wallet",
-                          child: AppKitModalConnectButton(
-                              appKit: ReownHelper().appKitModal),
-                        ),
-                        Divider(
-                          color: ColorConstants.inputBorder,
-                          height: 1,
-                        ),
-                        AppKitModalAccountButton(
-                              appKitModal: ReownHelper().appKitModal),
-                        // _buildActionRow(
-                        //   icon: IconlyLight.profile,
-                        //   title: "Wallet Account",
-                        //   description: "View wallet details",
-                        //   child: 
-                        // ),
-                      ],
-                    ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.glassFill,
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    border: Border.all(color: AppColors.glassBorder),
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    spacing: 12,
+                    children: [
+                      _buildActionRow(
+                        icon: IconlyLight.wallet,
+                        title: "Connect Wallet",
+                        description: "Link your Web3 wallet",
+                        child: AppKitModalConnectButton(
+                            appKit: ReownHelper().appKitModal),
+                      ),
+                      const Divider(
+                        color: AppColors.glassBorder,
+                        height: 1,
+                      ),
+                      AppKitModalAccountButton(
+                          appKitModal: ReownHelper().appKitModal),
+                    ],
                   ),
                 ),
               ),
@@ -96,86 +101,88 @@ class BillingPage extends StatelessWidget {
               _buildSection(
                 title: "Stripe Account",
                 description: "Manage your payment processing account",
-                child: Card.outlined(
-                  color: ColorConstants.backgroundColor,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  elevation: 5,
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 16,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              IconlyLight.wallet,
-                              color: ColorConstants.primaryBlue,
-                              size: 24,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    "Stripe Account",
-                                    style: TextStyles.textBold.copyWith(
-                                      color: ColorConstants.typo,
-                                    ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.glassFill,
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    border: Border.all(color: AppColors.glassBorder),
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 16,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            IconlyLight.wallet,
+                            color: AppColors.primary,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  "Stripe Account",
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    "Manage payments and payouts",
-                                    style: TextStyles.textSmall.copyWith(
-                                      color: ColorConstants.hint,
-                                    ),
+                                ),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  "Manage payments and payouts",
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textMuted,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ActionButton(
-                            onPressed: () async {
-                              AppHelper.setShowLoading(true);
+                          ),
+                        ],
+                      ),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ActionButton(
+                          onPressed: () async {
+                            AppHelper.setShowLoading(true);
 
-                              final hasAccount =
-                                  await FirebaseService.checkAccountCreated();
+                            final hasAccount =
+                                await FirebaseService.checkAccountCreated();
 
-                              AppHelper.setShowLoading(false);
+                            AppHelper.setShowLoading(false);
 
-                              if (!hasAccount) {
-                                final action = await AppHelper.showAlert(
-                                  context: context,
-                                  content:
-                                      "You don't have a connected Stripe account. Do you want to create one now?",
-                                  barrierDismissible: false,
-                                );
+                            if (!hasAccount) {
+                              final action = await AppHelper.showAlert(
+                                context: context,
+                                content:
+                                    "You don't have a connected Stripe account. Do you want to create one now?",
+                                barrierDismissible: false,
+                              );
 
-                                if (action == "OK") {
-                                  AppHelper.showAccountOnboardingPage(context);
-                                }
-
-                                return;
+                              if (action == "OK") {
+                                AppHelper.showAccountOnboardingPage(context);
                               }
 
-                              AppHelper.showAccountPage(context);
-                            },
-                            buttonText: "View Stripe Account",
-                          ),
+                              return;
+                            }
+
+                            AppHelper.showAccountPage(context);
+                          },
+                          buttonText: "View Stripe Account",
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
           ),
-        )));
+        ));
   }
 
   Widget _buildSection({
@@ -193,14 +200,17 @@ class BillingPage extends StatelessWidget {
           children: [
             Text(
               title,
-              style: TextStyles.h4.copyWith(
-                color: ColorConstants.typo,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
               ),
             ),
             Text(
               description,
-              style: TextStyles.textSmall.copyWith(
-                color: ColorConstants.hint,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textMuted,
               ),
             ),
           ],
@@ -220,7 +230,7 @@ class BillingPage extends StatelessWidget {
       children: [
         Icon(
           icon,
-          color: ColorConstants.primaryBlue,
+          color: AppColors.primary,
           size: 24,
         ),
         const SizedBox(width: 12),
@@ -230,15 +240,18 @@ class BillingPage extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: TextStyles.textBold.copyWith(
-                  color: ColorConstants.typo,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 description,
-                style: TextStyles.textSmall.copyWith(
-                  color: ColorConstants.hint,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textMuted,
                 ),
               ),
             ],
