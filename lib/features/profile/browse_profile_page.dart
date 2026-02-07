@@ -451,7 +451,7 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
           )
         else
           ...events.map((event) => GestureDetector(
-                onTap: () => context.push('/browse_event/${event.id}'),
+                onTap: () => context.push('/explore_events/${event.id}'),
                 child: MyEventsEventItem(event: event),
               )),
       ],
