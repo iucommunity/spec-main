@@ -107,6 +107,7 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ReownAppKitModalTheme(
+        isDarkMode: true,
         child: KeyboardSizeProvider(
             child: IconTheme(
                 data: const IconThemeData(color: AppColors.icon),

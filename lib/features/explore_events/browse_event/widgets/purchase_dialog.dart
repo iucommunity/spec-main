@@ -6,16 +6,16 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:iconly/iconly.dart';
 import 'package:reown_appkit/reown_appkit.dart';
-import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/helpers/reown_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/blockchain_service.dart';
 import 'package:spectraven/core/services/stripe_service.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class TicketPurchaseModal extends StatefulWidget {
   final EventModel event;
@@ -33,9 +33,8 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
   @override
   void initState() {
     super.initState();
-    // Initialize payment method based on event payType
     if (widget.event.payType == "Both") {
-      selectedPaymentMethod = "FIAT"; // Default to Credit/Debit Card
+      selectedPaymentMethod = "FIAT";
     } else if (widget.event.payType == "USDC") {
       selectedPaymentMethod = "USDC";
     } else {
@@ -48,18 +47,29 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text("Purchase Tickets",
-            style: TextStyles.h4, textAlign: TextAlign.center),
-        const SizedBox(height: 32),
+        const Text("Purchase Tickets",
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+            textAlign: TextAlign.center),
+        const SizedBox(height: 28),
         SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Ticket quantity
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  const Text("How many tickets?", style: TextStyles.text),
+                  const Text("How many tickets?",
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      )),
                   Row(
                     children: [
                       Expanded(
@@ -84,54 +94,106 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
                 ],
               ),
               const SizedBox(height: 20),
+              // Ticket type selection
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 12,
                 children: [
-                  const Text("Select Ticket Type", style: TextStyles.text),
+                  const Text("Select Ticket Type",
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      )),
                   Column(
-                    children: widget.event.tickets.asMap().entries.map((entry) {
-                      return Card(
-                        shadowColor: Colors.transparent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(
-                            color: selectedIndex == entry.key
-                                ? ColorConstants.primaryBlue
-                                : Colors.transparent,
+                    children:
+                        widget.event.tickets.asMap().entries.map((entry) {
+                      final isSelected = selectedIndex == entry.key;
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            selectedIndex = entry.key;
+                          });
+                        },
+                        child: AnimatedContainer(
+                          duration: AppDurations.fast,
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 14),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppColors.primary.withValues(alpha: 0.08)
+                                : AppColors.glassFill,
+                            borderRadius:
+                                BorderRadius.circular(AppRadii.md),
+                            border: Border.all(
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : AppColors.glassBorder,
+                              width: isSelected ? 1.5 : 1,
+                            ),
                           ),
-                        ),
-                        child: ListTile(
-                          onTap: () {
-                            setState(() {
-                              selectedIndex = entry.key;
-                            });
-                          },
-                          contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 10),
-                          title: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Row(
                             children: [
-                              ShaderMask(
-                                shaderCallback: (bounds) => ColorConstants
-                                    .gradient
-                                    .createShader(bounds),
-                                child: Text(
-                                  AppHelper.priceToStringByType(
-                                    entry.value.price!,
-                                    widget.event.payType!,
-                                  ),
-                                  style: const TextStyle(
-                                    color: Color(0xFFFF1DA5),
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
+                              // Radio indicator
+                              Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : AppColors.textMuted,
+                                    width: 2,
                                   ),
                                 ),
+                                child: isSelected
+                                    ? Center(
+                                        child: Container(
+                                          width: 10,
+                                          height: 10,
+                                          decoration: const BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                      )
+                                    : null,
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                  "Sales end on ${DateFormat('dd MMM yyyy').format(widget.event.start)}",
-                                  style: TextStyles.textSmall),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    ShaderMask(
+                                      shaderCallback: (bounds) =>
+                                          AppGradients.primary
+                                              .createShader(bounds),
+                                      child: Text(
+                                        AppHelper.priceToStringByType(
+                                          entry.value.price!,
+                                          widget.event.payType!,
+                                        ),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      "Sales end on ${DateFormat('dd MMM yyyy').format(widget.event.start)}",
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -140,13 +202,19 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
                   ),
                 ],
               ),
+              // Payment method (if "Both")
               if (widget.event.payType == "Both") ...[
                 const SizedBox(height: 20),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 8,
                   children: [
-                    const Text("Payment Method", style: TextStyles.text),
+                    const Text("Payment Method",
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        )),
                     Row(
                       children: [
                         Expanded(
@@ -171,15 +239,34 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
             ],
           ),
         ),
-        const SizedBox(
-          height: 16,
-        ),
-        SizedBox(
-          width: double.infinity,
-          child: ActionButton(
-            buttonText: "Checkout",
-            isActive: true,
-            onPressed: onCheckout,
+        const SizedBox(height: 24),
+        // Checkout button
+        GestureDetector(
+          onTap: onCheckout,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            decoration: BoxDecoration(
+              gradient: AppGradients.primary,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              boxShadow: AppEffects.glowShadow,
+            ),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(IconlyLight.bag, color: Colors.white, size: 20),
+                SizedBox(width: 10),
+                Text(
+                  'Checkout',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -363,7 +450,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
       });
       try {
         await Stripe.instance.presentPaymentSheet();
-      } on StripeException catch (e) {
+      } on StripeException {
         AppHelper.setShowLoading(false);
         await FirebaseFunctions.instance
             .httpsCallable('releaseReservedTicket')
