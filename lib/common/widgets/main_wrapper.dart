@@ -15,8 +15,10 @@ class MainWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isVideoTab = navigationShell.currentIndex == 3;
     return AppScaffold(
-      appBar: CustomNavBar(),
+      appBar: isVideoTab ? null : CustomNavBar(),
+      extendBodyBehindAppBar: isVideoTab,
       body: navigationShell,
       bottomNavigationBar: GlassBottomNavBar(
         currentIndex: navigationShell.currentIndex,
