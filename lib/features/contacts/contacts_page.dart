@@ -6,6 +6,7 @@ import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/user_service.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/features/contacts/contact_item.dart';
 import 'package:iconly/iconly.dart';
 
@@ -53,11 +54,9 @@ class _ContactsPageState extends State<ContactsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    return AppScaffold(
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         title: const Text(

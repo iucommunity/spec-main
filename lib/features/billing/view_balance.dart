@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
-import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/helpers/reown_helper.dart';
 import 'package:spectraven/design/tokens.dart';
@@ -145,35 +144,56 @@ class BillingPage extends StatelessWidget {
                           ),
                         ],
                       ),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ActionButton(
-                          onPressed: () async {
-                            AppHelper.setShowLoading(true);
+                      GestureDetector(
+                        onTap: () async {
+                          AppHelper.setShowLoading(true);
 
-                            final hasAccount =
-                                await FirebaseService.checkAccountCreated();
+                          final hasAccount =
+                              await FirebaseService.checkAccountCreated();
 
-                            AppHelper.setShowLoading(false);
+                          AppHelper.setShowLoading(false);
 
-                            if (!hasAccount) {
-                              final action = await AppHelper.showAlert(
-                                context: context,
-                                content:
-                                    "You don't have a connected Stripe account. Do you want to create one now?",
-                                barrierDismissible: false,
-                              );
+                          if (!hasAccount) {
+                            final action = await AppHelper.showAlert(
+                              context: context,
+                              content:
+                                  "You don't have a connected Stripe account. Do you want to create one now?",
+                              barrierDismissible: false,
+                            );
 
-                              if (action == "OK") {
-                                AppHelper.showAccountOnboardingPage(context);
-                              }
-
-                              return;
+                            if (action == "OK") {
+                              AppHelper.showAccountOnboardingPage(context);
                             }
 
-                            AppHelper.showAccountPage(context);
-                          },
-                          buttonText: "View Stripe Account",
+                            return;
+                          }
+
+                          AppHelper.showAccountPage(context);
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          decoration: BoxDecoration(
+                            gradient: AppGradients.primary,
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                            boxShadow: AppEffects.glowShadow,
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(IconlyLight.wallet, color: Colors.white, size: 20),
+                              SizedBox(width: 10),
+                              Text(
+                                'View Stripe Account',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
