@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
@@ -6,9 +5,8 @@ import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 
 import 'package:spectraven/common/widgets/video_trimmer/src/video_viewer.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/services/auth_service.dart';
-import 'package:spectraven/core/services/user_service.dart';
 import 'package:spectraven/core/services/video_service.dart';
 
 import 'package:spectraven/features/my_events/invitations/widget/custom_badge.dart';
@@ -74,7 +72,7 @@ class _VideoItemPageState extends State<VideoItemPage> {
   @override
   Widget build(BuildContext context) {
     return Container(
-        color: ColorConstants.backgroundColor,
+        color: Colors.black,
         child: Stack(children: [
           VisibilityDetector(
               key: Key('video-player'),
@@ -112,10 +110,10 @@ class _VideoItemPageState extends State<VideoItemPage> {
                       Container(
                         padding: const EdgeInsets.fromLTRB(12, 6, 20, 7),
                         decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppRadii.xs),
                             gradient: const LinearGradient(colors: [
-                              Color(0xFF0038F5),
-                              ColorConstants.primaryPurple
+                              AppColors.primary,
+                              Color(0xFF7B5CFF)
                             ])),
                         child: Row(spacing: 2, children: [
                           Padding(
@@ -126,7 +124,11 @@ class _VideoItemPageState extends State<VideoItemPage> {
                                   decoration: const BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: Colors.white))),
-                          Text("Live", style: TextStyles.s13w500)
+                          const Text("Live",
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500))
                         ]),
                       ),
                     if (widget.video.eventId.isNotEmpty)
@@ -134,13 +136,18 @@ class _VideoItemPageState extends State<VideoItemPage> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                              color: const Color(0x8C232323),
-                              borderRadius: BorderRadius.circular(8),
+                              color: AppColors.glassFill,
+                              borderRadius: BorderRadius.circular(AppRadii.xs),
                               border:
-                                  Border.all(color: const Color(0x1AEAECED))),
+                                  Border.all(color: AppColors.glassBorder)),
                           child: Row(spacing: 2.5, children: [
-                            Icon(IconlyLight.location),
-                            Text("Mapped Event", style: TextStyles.s13w500)
+                            const Icon(IconlyLight.location,
+                                color: Colors.white, size: 16),
+                            const Text("Mapped Event",
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500))
                           ]))
                   ]))),
           Positioned(
@@ -163,7 +170,10 @@ class _VideoItemPageState extends State<VideoItemPage> {
                             const SizedBox(width: 8),
                             Text(
                                 '${widget.video.user.firstName} ${widget.video.user.lastName}',
-                                style: TextStyles.label),
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500)),
                             const SizedBox(width: 12),
                             if (widget.video.user.id != AuthService.me!.uid &&
                                 !following)
@@ -178,25 +188,38 @@ class _VideoItemPageState extends State<VideoItemPage> {
                                   ))
                           ]),
                       const SizedBox(height: 4),
-                      Text(widget.video.description, style: TextStyles.label)
+                      Text(widget.video.description,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500))
                     ])),
                 const SizedBox(width: 16),
                 Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                   GestureDetector(
                     onTap: onLike,
-                    child: Icon(like ? IconlyBold.heart : IconlyLight.heart),
+                    child: Icon(like ? IconlyBold.heart : IconlyLight.heart,
+                        color: like ? AppColors.error : Colors.white),
                   ),
                   Text(widget.video.totalLikes.toString(),
-                      style: TextStyles.labelSmall),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500)),
                   const SizedBox(height: 12),
                   GestureDetector(
-                      onTap: onSeeComments, child: Icon(IconlyLight.chat)),
+                      onTap: onSeeComments,
+                      child: const Icon(IconlyLight.chat,
+                          color: Colors.white)),
                   Text(
                       !widget.video.allowComments ||
                               widget.video.totalComments == -1
                           ? '-'
                           : widget.video.totalComments!.toString(),
-                      style: TextStyles.labelSmall)
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500))
                 ])
               ]))
         ]));
@@ -210,7 +233,7 @@ class _VideoItemPageState extends State<VideoItemPage> {
     }
     showModalBottomSheet(
         isScrollControlled: true,
-        backgroundColor: ColorConstants.backgroundColor,
+        backgroundColor: AppColors.surface,
         context: context,
         useRootNavigator: true,
         builder: (context) => CommentSheet(
@@ -237,7 +260,7 @@ class _VideoItemPageState extends State<VideoItemPage> {
         });
       }
     } catch (e) {
-      print(e);
+      debugPrint(e.toString());
     } finally {
       isLiking = false;
     }

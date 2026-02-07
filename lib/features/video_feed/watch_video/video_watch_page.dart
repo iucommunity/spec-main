@@ -1,10 +1,8 @@
-import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 
 import 'package:spectraven/features/video_feed/watch_video/pages/following_video_page.dart';
 import 'package:spectraven/features/video_feed/watch_video/pages/live_video_page.dart';
@@ -34,45 +32,48 @@ class _VideoWatchPageState extends State<VideoWatchPage> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        child: Stack(children: [
-      selected == 0
-          ? const TrendingVideoPage()
-          : selected == 1
-              ? const FollowingVideoPage()
-              : selected == 2
-                  ? const MyVideoPage()
-                  : LiveVideoPage(initialVideoId: widget.initialVideoId),
-      Positioned(
-          top: MediaQuery.of(context).padding.top + 16,
-          left: 16,
-          right: 16,
-          child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: const BoxDecoration(
-                  color: const Color(0x07000000),
-                  borderRadius: BorderRadius.all(Radius.circular(8))),
-              child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(spacing: 4, children: [
-                    buildTabItem("Trending", 0),
-                    buildTabItem('Following', 1),
-                    buildTabItem("My Videos", 2),
-                    buildTabItem('Live Streams', 3)
-                  ])))),
-      Positioned(
-          top: MediaQuery.of(context).padding.top + 70,
-          right: 32,
-          child: GestureDetector(
-              onTap: onTapCamera,
-              child: Icon(
-                IconlyLight.camera,
-                size: 32,
-              ))),
-    ]));
+    return Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(children: [
+          selected == 0
+              ? const TrendingVideoPage()
+              : selected == 1
+                  ? const FollowingVideoPage()
+                  : selected == 2
+                      ? const MyVideoPage()
+                      : LiveVideoPage(initialVideoId: widget.initialVideoId),
+          Positioned(
+              top: MediaQuery.of(context).padding.top + 16,
+              left: 16,
+              right: 16,
+              child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                      color: AppColors.glassFill,
+                      border: Border.all(color: AppColors.glassBorder),
+                      borderRadius: BorderRadius.circular(AppRadii.sm)),
+                  child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(spacing: 4, children: [
+                        _buildTabItem("Trending", 0),
+                        _buildTabItem('Following', 1),
+                        _buildTabItem("My Videos", 2),
+                        _buildTabItem('Live Streams', 3)
+                      ])))),
+          Positioned(
+              top: MediaQuery.of(context).padding.top + 70,
+              right: 32,
+              child: GestureDetector(
+                  onTap: onTapCamera,
+                  child: const Icon(
+                    IconlyLight.camera,
+                    size: 32,
+                    color: Colors.white,
+                  ))),
+        ]));
   }
 
-  buildTabItem(text, index) {
+  Widget _buildTabItem(String text, int index) {
     return GestureDetector(
         onTap: () {
           setState(() {
@@ -83,20 +84,20 @@ class _VideoWatchPageState extends State<VideoWatchPage> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
                 color: index == selected
-                    ? ColorConstants.primaryBlue
+                    ? AppColors.primary
                     : Colors.transparent,
-                borderRadius: const BorderRadius.all(Radius.circular(8))),
+                borderRadius: BorderRadius.circular(AppRadii.xs)),
             child: Text(text,
                 style: TextStyle(
-                    color: index != selected
-                        ? ColorConstants.primaryBlue
-                        : Colors.white,
+                    color: index == selected
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.7),
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     height: 1.6))));
   }
 
-  buildVideoFeedOption() {
+  Widget _buildVideoFeedOption() {
     return Builder(
         builder: (context1) => Column(children: [
               SizedBox(
@@ -112,17 +113,14 @@ class _VideoWatchPageState extends State<VideoWatchPage> {
                   child: ActionButton(
                       buttonText: 'Live Video',
                       onPressed: () {
-                        print('----------');
                         context.pop('live');
                       })),
             ]));
   }
 
   onTapCamera() {
-    AppHelper.showPopup(context, buildVideoFeedOption(), onPop: (result) {
-      print(result);
+    AppHelper.showPopup(context, _buildVideoFeedOption(), onPop: (result) {
       if (result == 'live') {
-        print('----------');
         context.push('/live_record_setting');
       } else if (result == 'record') {
         context.push('/record_video');

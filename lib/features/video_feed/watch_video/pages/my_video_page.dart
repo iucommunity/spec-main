@@ -2,12 +2,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 
 import 'package:spectraven/common/widgets/no_data_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_list_item.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:preload_page_view/preload_page_view.dart';
 
@@ -52,7 +51,7 @@ class _MyVideoPageState extends State<MyVideoPage> {
         }
       }
     } catch (e) {
-      print('---------------Failed to load videos $e');
+      debugPrint('Failed to load videos $e');
     } finally {
       isLoading = false;
       if (!isInitialized && mounted) {
@@ -83,7 +82,8 @@ class _MyVideoPageState extends State<MyVideoPage> {
                       isSelectionMode = false;
                     });
                   },
-                  icon: const Icon(Icons.close_rounded)),
+                  icon: const Icon(Icons.close_rounded,
+                      color: Colors.white)),
               IconButton(
                   onPressed: () async {
                     final selectedVideos =
@@ -124,11 +124,12 @@ class _MyVideoPageState extends State<MyVideoPage> {
                       }
                     }
                   },
-                  icon: const Icon(Icons.delete_outline_rounded))
+                  icon: const Icon(Icons.delete_outline_rounded,
+                      color: AppColors.error))
             ]),
           Expanded(
               child: RefreshIndicator.adaptive(
-                  color: ColorConstants.primaryBlue,
+                  color: AppColors.primary,
                   onRefresh: () async {
                     setState(() {
                       isInitialized = false;
@@ -150,7 +151,10 @@ class _MyVideoPageState extends State<MyVideoPage> {
                               Row(spacing: 8, children: [
                                 if (isSelectionMode)
                                   Checkbox(
-                                      activeColor: ColorConstants.primaryBlue,
+                                      activeColor: AppColors.primary,
+                                      checkColor: Colors.white,
+                                      side: const BorderSide(
+                                          color: AppColors.textSecondary),
                                       value: selected[videos[index]] ?? false,
                                       onChanged: (val) {
                                         setState(() {
@@ -169,9 +173,12 @@ class _MyVideoPageState extends State<MyVideoPage> {
                                         child: GestureDetector(
                                             onTap: () {
                                               if (isSelectionMode) return;
-                                              showCupertinoModalPopup(
+                                              showModalBottomSheet(
                                                   context: context,
+                                                  isScrollControlled: true,
                                                   useRootNavigator: true,
+                                                  backgroundColor:
+                                                      Colors.black,
                                                   builder: (context) =>
                                                       VideoItemPage(
                                                           video: videos[index],

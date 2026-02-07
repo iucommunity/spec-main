@@ -27,7 +27,7 @@ import 'package:spectraven/common/widgets/chatview/src/utils/constants/constants
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+
 
 import '../../chatview.dart';
 import '../utils/debounce.dart';
@@ -139,7 +139,7 @@ class _ChatUITextFieldState extends State<ChatUITextField> {
       decoration: BoxDecoration(
         borderRadius: textFieldConfig?.borderRadius ??
             BorderRadius.circular(textFieldBorderRadius),
-        border: Border.all(color: Color(0xFFD9D9D9)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         color: sendMessageConfig?.textFieldBackgroundColor ?? Colors.white,
       ),
       child: ValueListenableBuilder<bool>(

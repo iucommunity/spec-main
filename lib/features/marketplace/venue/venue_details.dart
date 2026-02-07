@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/expandable_text.dart';
@@ -9,7 +8,8 @@ import 'package:spectraven/common/helpers/app_helper.dart';
 
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/common/widgets/slide_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/models/venue_model.dart';
 
 import 'package:flutter/material.dart';
@@ -42,13 +42,16 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(),
-        child: SafeArea(
-            child: Column(children: [
+    return AppScaffold(
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: AppColors.textPrimary),
+        ),
+        body: Column(children: [
           Expanded(
               child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
                   child: FutureBuilder<DocumentSnapshot>(
                       future: future,
                       builder: (context, snapshot) {
@@ -67,73 +70,117 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                         return Column(
                           spacing: 16,
                           children: [
-                            SlideWidget(imageUrls: venue.imageUrls),
+                            ClipRRect(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadii.md),
+                              child: SlideWidget(imageUrls: venue.imageUrls),
+                            ),
                             Column(spacing: 16, children: [
                               Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
                                   spacing: 8,
                                   children: [
                                     Expanded(
                                         child: Text(venue.title,
                                             softWrap: true,
-                                            style: TextStyles.h4)),
+                                            style: const TextStyle(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.textPrimary,
+                                            ))),
                                     Row(spacing: 4, children: [
                                       Text(
                                           venue.averageRating
                                               .toStringAsFixed(1),
-                                          style: TextStyles.textSmall),
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color:
+                                                  AppColors.textSecondary)),
                                       const Icon(Icons.star_outline_rounded,
-                                          color: ColorConstants.primaryBlue)
+                                          color: AppColors.primary, size: 18)
                                     ])
                                   ]),
                               Row(
                                   spacing: 8,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.center,
                                   children: [
-                                    Icon(Icons.money),
+                                    const Icon(Icons.attach_money,
+                                        color: AppColors.primary, size: 20),
                                     Text(
                                         'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerEvent ?? 0)} / event',
-                                        style: TextStyles.text)
+                                        style: const TextStyle(
+                                            fontSize: 14,
+                                            color: AppColors.textSecondary))
                                   ]),
                               ExpandableText(
                                   text: venue.description,
-                                  style: TextStyles.text),
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      color: AppColors.textSecondary)),
                               _buildDetailSection(venue),
                             ])
                           ],
                         );
                       }))),
           Padding(
-              padding: EdgeInsetsGeometry.symmetric(horizontal: 24),
-              child: SizedBox(
-                  width: double.infinity,
-                  child: ActionButton(
-                      buttonText: 'Set As Event Venue',
-                      onPressed: () {
-                        AppHelper.showPopup(context, const SelectEvent(),
-                            onPop: (val) async {
-                          if (val != null) {
-                            AppHelper.setShowLoading(true);
-                            try {
-                              await EventService.updateVenue(
-                                false,
-                                val,
-                                widget.venueId,
-                              );
-                            } catch (e) {
-                              AppHelper.showAlert(
-                                  context: context, content: 'Failed to set');
-                            } finally {
-                              AppHelper.setShowLoading(false);
-                            }
-                          }
-                        });
-                      })))
-        ])));
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+              child: SafeArea(
+                top: false,
+                child: _buildSetVenueButton(),
+              ))
+        ]));
+  }
+
+  Widget _buildSetVenueButton() {
+    return GestureDetector(
+      onTap: () {
+        AppHelper.showPopup(context, const SelectEvent(), onPop: (val) async {
+          if (val != null) {
+            AppHelper.setShowLoading(true);
+            try {
+              await EventService.updateVenue(false, val, widget.venueId);
+            } catch (e) {
+              AppHelper.showAlert(
+                  context: context, content: 'Failed to set');
+            } finally {
+              AppHelper.setShowLoading(false);
+            }
+          }
+        });
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          gradient: AppGradients.primary,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          boxShadow: AppEffects.glowShadow,
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(IconlyLight.location, color: Colors.white, size: 20),
+            SizedBox(width: 10),
+            Text(
+              'Set As Event Venue',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildDetailSection(VenueModel venue) {
     return Column(
+      spacing: 8,
       children: [
         _buildDetailRow(IconlyLight.location, venue.fullAddress),
         _buildDetailRow(IconlyLight.calling, venue.phoneNumber),
@@ -143,22 +190,23 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
   }
 
   Widget _buildDetailRow(IconData icon, String text) {
-    return Card.outlined(
-        color: ColorConstants.backgroundColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        elevation: 5,
-        child: Padding(
-          padding: EdgeInsetsGeometry.all(16),
-          child: Row(
-            children: [
-              // Icon(icon, color: isOpen ? Colors.green : Colors.white),
-              Icon(icon),
-              const SizedBox(width: 16.0),
-              Expanded(
-                child: Text(text, style: TextStyles.text),
-              ),
-            ],
-          ),
+    return Container(
+        decoration: BoxDecoration(
+          color: AppColors.glassFill,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          border: Border.all(color: AppColors.glassBorder),
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(icon, color: AppColors.icon, size: 20),
+            const SizedBox(width: 16.0),
+            Expanded(
+              child: Text(text,
+                  style: const TextStyle(
+                      fontSize: 14, color: AppColors.textSecondary)),
+            ),
+          ],
         ));
   }
 }
