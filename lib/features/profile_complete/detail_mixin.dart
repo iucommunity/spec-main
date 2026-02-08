@@ -77,6 +77,10 @@ mixin DetailMixin on State<ProfileCompletePage> {
         AppHelper.showAlert(context: context, content: 'No such address');
         return;
       }
+      // Ensure the auth token reflects emailVerified before calling
+      // the Cloud Function, which requires it.
+      await AuthService.me?.reload();
+      await AuthService.me?.getIdToken(true);
       await UserService.createProfile(
         firstNameController.text,
         lastNameController.text,
@@ -93,6 +97,7 @@ mixin DetailMixin on State<ProfileCompletePage> {
       );
       context.go('/my_events');
     } catch (e) {
+      print('createProfile error: $e');
       AppHelper.showAlert(
           context: context, content: 'Failed to update profile');
     } finally {

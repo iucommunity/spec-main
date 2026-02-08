@@ -66,6 +66,10 @@ mixin VerifyViewMixin on State<VerifyView> {
     AppHelper.setShowLoading(true);
     try {
       if (await AuthService.verifyCode(pinController.text, widget.email)) {
+        // Refresh the local auth token so downstream Cloud Functions
+        // see the updated emailVerified claim.
+        await AuthService.me?.reload();
+        await AuthService.me?.getIdToken(true);
         context.go('/my_events');
       } else {
         AppHelper.showAlert(context: context, content: 'Verification failed');
