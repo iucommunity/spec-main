@@ -97,10 +97,13 @@ class _MyEventsPageState extends State<MyEventsPage> {
           .get()
           .then((snapshot) {
         AppHelper.setShowLoading(false);
+        if (!snapshot.exists || snapshot.data() == null) {
+          context.push('/profile_complete');
+          return;
+        }
         AuthService.meDetail =
             UserModel.fromJson(snapshot.data()!, snapshot.id);
-        if (!snapshot.exists ||
-            AuthService.meDetail!.profileCompleted == false) {
+        if (AuthService.meDetail!.profileCompleted == false) {
           context.push('/profile_complete');
         }
       }, onError: (e) {
