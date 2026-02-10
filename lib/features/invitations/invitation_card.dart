@@ -17,6 +17,9 @@ class InvitationCard extends StatelessWidget {
     final eventStart = (event['start'] as Timestamp).toDate();
     final venueTitle = event['venue_title'] as String? ?? '';
     final imageUrl = event['image_url'] as String? ?? '';
+    final bool isEventPast = eventStart.isBefore(DateTime.now());
+    final String displayStatus =
+        status == 'Attending' && isEventPast ? 'Attended' : status;
 
     return Container(
       decoration: BoxDecoration(
@@ -127,19 +130,23 @@ class InvitationCard extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: status == 'Attending'
-                        ? AppColors.success.withValues(alpha: 0.15)
-                        : AppColors.error.withValues(alpha: 0.15),
+                    color: displayStatus == 'Attended'
+                        ? AppColors.textMuted.withValues(alpha: 0.15)
+                        : displayStatus == 'Attending'
+                            ? AppColors.success.withValues(alpha: 0.15)
+                            : AppColors.error.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(AppRadii.xs),
                   ),
                   child: Text(
-                    status,
+                    displayStatus,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: status == 'Attending'
-                          ? AppColors.success
-                          : AppColors.error,
+                      color: displayStatus == 'Attended'
+                          ? AppColors.textSecondary
+                          : displayStatus == 'Attending'
+                              ? AppColors.success
+                              : AppColors.error,
                     ),
                   ),
                 ),
