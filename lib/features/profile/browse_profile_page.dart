@@ -267,8 +267,10 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 16),
-        _buildContactDetails(user),
+        if (_me == widget.userId) ...[
+          const SizedBox(height: 16),
+          _buildContactDetails(user),
+        ],
       ],
     );
   }

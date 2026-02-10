@@ -63,7 +63,10 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
           link: _layerLink,
           showWhenUnlinked: false,
           offset: Offset(0.0, size.height),
-          child: _buildDropdownContent(label),
+          child: Material(
+            type: MaterialType.transparency,
+            child: _buildDropdownContent(label),
+          ),
         ),
       ),
     );
