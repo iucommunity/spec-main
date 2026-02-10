@@ -1,8 +1,8 @@
 import 'dart:ui';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
@@ -11,8 +11,7 @@ class CustomNavBar extends StatefulWidget implements PreferredSizeWidget {
   @override
   final Size preferredSize;
 
-  CustomNavBar({super.key})
-      : preferredSize = const Size.fromHeight(56);
+  CustomNavBar({super.key}) : preferredSize = const Size.fromHeight(56);
 
   @override
   State<CustomNavBar> createState() => _CustomNavBarState();
@@ -52,22 +51,22 @@ class _CustomNavBarState extends State<CustomNavBar> {
               surfaceTintColor: Colors.transparent,
               scrolledUnderElevation: 0,
               elevation: 0,
-              actionsPadding: const EdgeInsets.only(right: 16),
+              actionsPadding: const EdgeInsets.only(right: 12),
               actions: [
                 _NavBarAction(
-                  icon: CupertinoIcons.bell,
+                  icon: IconlyLight.notification,
                   badgeCount: notificationCount,
                   onTap: () => context.push('/notifications'),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 _NavBarAction(
-                  icon: CupertinoIcons.chat_bubble_2,
+                  icon: IconlyLight.chat,
                   badgeCount: chatCount,
                   onTap: () => context.push('/chats'),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 _NavBarAction(
-                  icon: CupertinoIcons.bars,
+                  icon: IconlyLight.category,
                   onTap: () => context.push('/menu'),
                 ),
               ],
@@ -95,18 +94,58 @@ class _NavBarAction extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 44,
-        height: 44,
-        child: Center(
-          child: badgeCount > 0
-              ? Badge.count(
-                  count: badgeCount,
-                  backgroundColor: AppColors.badge,
-                  child: Icon(icon, size: 24, color: AppColors.textPrimary),
-                )
-              : Icon(icon, size: 24, color: AppColors.textPrimary),
-        ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.glassFill,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.glassBorder,
+                width: 1.2,
+              ),
+            ),
+            child: Center(
+              child: Icon(icon, size: 20, color: AppColors.textPrimary),
+            ),
+          ),
+          if (badgeCount > 0)
+            Positioned(
+              top: -4,
+              right: -4,
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: badgeCount > 9 ? 5 : 0,
+                ),
+                constraints: const BoxConstraints(
+                  minWidth: 18,
+                  minHeight: 18,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.badge,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                    color: AppColors.background,
+                    width: 1.5,
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    badgeCount > 99 ? '99+' : '$badgeCount',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
