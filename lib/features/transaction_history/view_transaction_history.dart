@@ -98,7 +98,10 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                        child: Text(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
                             transaction['type'] == 'refund'
                                 ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']} has been successfully initiated.'
                                 : transaction['type'] == 'refund-fail'
@@ -107,17 +110,23 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
                                         ? 'Purchased $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']}'
                                         : 'Received fund for ${transaction['event']['name']}.\n${AppHelper.formatDouble(transaction['usdc_amount'])}USDC\n${NumberFormat.compactSimpleCurrency(name: 'USD').format(transaction['fiat_amount'] / 100)}',
                             style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w400,
-                                color: AppColors.textPrimary,
-                                height: 1.4))),
-                    const SizedBox(width: 12),
-                    Text(
-                        "${DateFormat('hh:mm a').format(date)}\n${DateFormat('dd MMM, y').format(date)}",
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textMuted))
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.textPrimary,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "${DateFormat('hh:mm a').format(date)}  ·  ${DateFormat('dd MMM, y').format(date)}",
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
                   ]));
             },
             separatorBuilder: (context, index) =>
