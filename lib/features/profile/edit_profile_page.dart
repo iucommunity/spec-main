@@ -210,7 +210,29 @@ class _EditProfileState extends State<EditProfile> {
       child: Stack(
         alignment: Alignment.bottomRight,
         children: [
-          AvatarWidget(avatarUrl: avatarUrl, name: firstName, radius: 70),
+          if (_image != null)
+            Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppColors.glassBorderBlue,
+                  width: 2,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x304A7DFF),
+                    blurRadius: 16,
+                  ),
+                ],
+              ),
+              child: CircleAvatar(
+                radius: 70,
+                backgroundColor: AppColors.secondary,
+                backgroundImage: FileImage(_image!),
+              ),
+            )
+          else
+            AvatarWidget(avatarUrl: avatarUrl, name: firstName, radius: 70),
           Container(
             decoration: BoxDecoration(
               gradient: AppGradients.primary,
