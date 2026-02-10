@@ -9,9 +9,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:spectraven/core/utils/platform_helper.dart';
 
 // Conditional imports for FFmpeg (not available on iOS simulator)
-// import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
-// import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
-// import 'package:ffmpeg_kit_flutter_new/return_code.dart';
+import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
+import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
@@ -296,36 +296,36 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
 
     print('ffmpeg command: $command');
 
-    // FFmpegKit.executeAsync(
-    //   command,
-    //   (session) async {
-    //     final state =
-    //         FFmpegKitConfig.sessionStateToString(await session.getState());
-    //     final code = await session.getReturnCode();
+    FFmpegKit.executeAsync(
+      command,
+      (session) async {
+        final state =
+            FFmpegKitConfig.sessionStateToString(await session.getState());
+        final code = await session.getReturnCode();
 
-    //     if (ReturnCode.isSuccess(code)) {
-    //       onCompleted(outputPath);
-    //     } else {
-    //       onError(
-    //         Exception(
-    //           'FFmpeg process exited with state $state and return code $code.\n${await session.getOutput()}',
-    //         ),
-    //         StackTrace.current,
-    //       );
-    //       return;
-    //     }
-    //   },
-    //   null,
-    //   (stats) {
-    //     try {
-    //       final double progressValue =
-    //           stats.getTime().toInt() / key.currentState!.getDuration();
-    //       _exportingProgress.value = progressValue.clamp(0.0, 1.0);
-    //     } catch (e) {
-    //       _exportingProgress.value = 0.0;
-    //     }
-    //   },
-    // );
+        if (ReturnCode.isSuccess(code)) {
+          onCompleted(outputPath);
+        } else {
+          onError(
+            Exception(
+              'FFmpeg process exited with state $state and return code $code.\n${await session.getOutput()}',
+            ),
+            StackTrace.current,
+          );
+          return;
+        }
+      },
+      null,
+      (stats) {
+        try {
+          final double progressValue =
+              stats.getTime().toInt() / key.currentState!.getDuration();
+          _exportingProgress.value = progressValue.clamp(0.0, 1.0);
+        } catch (e) {
+          _exportingProgress.value = 0.0;
+        }
+      },
+    );
   }
 
   @override
