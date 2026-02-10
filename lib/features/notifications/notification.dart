@@ -2,9 +2,11 @@ import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:iconly/iconly.dart';
 import 'package:timeago_flutter/timeago_flutter.dart';
 
 class NotificationsPage extends StatefulWidget {
@@ -20,6 +22,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       .doc(AuthService.me!.uid)
       .collection('notifications')
       .orderBy('created_at', descending: true);
+
   @override
   void dispose() {
     _markAllNotificationsRead();
@@ -43,34 +46,27 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: const Text(
-          'Notifications',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+    return Container(
+      decoration: const BoxDecoration(gradient: AppGradients.background),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: const GlassAppBar(title: 'Notifications'),
+        body: SafeArea(
+          top: false,
+          child: FirestoreListView.separated(
+            query: query,
+            padding: const EdgeInsets.all(20),
+            loadingBuilder: (context) => const LoadingOverlay(),
+            errorBuilder: (context, obj, trace) => const NoDataWidget(
+              text: 'No Notifications',
+            ),
+            emptyBuilder: (context) =>
+                const NoDataWidget(text: 'No Notifications'),
+            itemBuilder: (context, snapshot) =>
+                _buildNotificationTile(snapshot),
+            separatorBuilder: (context, index) => const SizedBox(height: 10),
           ),
         ),
-        iconTheme: const IconThemeData(color: AppColors.textPrimary),
-      ),
-      body: FirestoreListView.separated(
-        query: query,
-        padding: const EdgeInsets.all(20),
-        loadingBuilder: (context) => const LoadingOverlay(),
-        errorBuilder: (context, obj, trace) => const NoDataWidget(
-          text: 'No Notifications',
-        ),
-        emptyBuilder: (context) =>
-            const NoDataWidget(text: 'No Notifications'),
-        itemBuilder: (context, snapshot) => _buildNotificationTile(snapshot),
-        separatorBuilder: (context, index) => const SizedBox(height: 10),
       ),
     );
   }
@@ -78,12 +74,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Widget _buildNotificationTile(QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     final bool isUnread = data['read'] == false;
+    final String message = data['message'] ?? '';
+    final iconData = _iconForMessage(message);
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isUnread ? AppColors.glassFillLight : AppColors.glassFill,
-        borderRadius: BorderRadius.circular(AppRadii.sm),
+        borderRadius: BorderRadius.circular(AppRadii.md),
         border: Border.all(
           color: isUnread ? AppColors.glassBorderBlue : AppColors.glassBorder,
         ),
@@ -91,41 +89,101 @@ class _NotificationsPageState extends State<NotificationsPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (isUnread) ...[
-            Container(
-              margin: const EdgeInsets.only(top: 6),
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
+          // ── Icon with unread badge ──
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.secondary,
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                ),
+                child: Icon(
+                  iconData,
+                  size: 22,
+                  color: AppColors.primary,
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Text(
-              data['message'],
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: isUnread ? FontWeight.w500 : FontWeight.w400,
-                color: AppColors.textPrimary,
-              ),
-            ),
+              if (isUnread)
+                Positioned(
+                  top: -2,
+                  right: -2,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.background,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(width: 12),
-          Timeago(
-            builder: (context, value) => Text(
-              value,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textMuted,
-              ),
+
+          // ── Message + time ──
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isUnread ? FontWeight.w500 : FontWeight.w400,
+                    color: AppColors.textPrimary,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Timeago(
+                  builder: (context, value) => Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  date: (data['created_at'] as Timestamp).toDate(),
+                ),
+              ],
             ),
-            date: (data['created_at'] as Timestamp).toDate(),
           ),
         ],
       ),
     );
+  }
+
+  IconData _iconForMessage(String message) {
+    final lower = message.toLowerCase();
+
+    if (lower.contains('ticket') && lower.contains('purchased')) {
+      return IconlyLight.ticket;
+    }
+    if (lower.contains('invited to')) {
+      return IconlyLight.send;
+    }
+    if (lower.contains('canceled')) {
+      return IconlyLight.close_square;
+    }
+    if (lower.contains('contact request') && lower.contains('sent')) {
+      return IconlyLight.add_user;
+    }
+    if (lower.contains('contact request') && lower.contains('accepted')) {
+      return IconlyLight.user;
+    }
+    if (lower.contains('has been ended')) {
+      return IconlyLight.tick_square;
+    }
+    if (lower.contains('refund')) {
+      return IconlyLight.wallet;
+    }
+    return IconlyLight.notification;
   }
 }
