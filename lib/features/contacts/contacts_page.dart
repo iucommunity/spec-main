@@ -155,7 +155,7 @@ class _ContactsPageState extends State<ContactsPage> {
 /// ---------------------------------------------------------------------------
 /// CONTACT LIST
 /// ---------------------------------------------------------------------------
-class ContactList extends StatelessWidget {
+class ContactList extends StatefulWidget {
   final Query<Map<String, dynamic>> query;
   final ContactListType type;
 
@@ -166,11 +166,22 @@ class ContactList extends StatelessWidget {
   });
 
   @override
+  State<ContactList> createState() => _ContactListState();
+}
+
+class _ContactListState extends State<ContactList> {
+  final Set<String> _processedIds = {};
+
+  @override
   Widget build(BuildContext context) {
     return FirestoreListView<Map<String, dynamic>>(
-      query: query,
+      query: widget.query,
       padding: const EdgeInsets.only(top: 4),
       itemBuilder: (context, snapshot) {
+        if (_processedIds.contains(snapshot.id)) {
+          return const SizedBox.shrink();
+        }
+
         final Map<String, dynamic> data = snapshot.data();
 
         late String firstName;
@@ -178,7 +189,7 @@ class ContactList extends StatelessWidget {
         late String avatarUrl;
         late String userId;
 
-        switch (type) {
+        switch (widget.type) {
           case ContactListType.contacts:
             final user = data['user'] as Map<String, dynamic>;
             firstName = user['first_name'] ?? '';
@@ -206,50 +217,28 @@ class ContactList extends StatelessWidget {
           avatarUrl: avatarUrl,
           firstName: firstName,
           lastName: lastName,
-          trailing: type == ContactListType.requestsReceived
+          trailing: widget.type == ContactListType.requestsReceived
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildActionChip(
                       label: 'Accept',
                       color: AppColors.success,
-                      onTap: () async {
-                        AppHelper.setShowLoading(true);
-                        try {
-                          await UserService.processContactRequest(
-                            snapshot.id,
-                            true,
-                          );
-                        } catch (_) {
-                          AppHelper.showAlert(
-                            context: context,
-                            content: 'Failed to accept request',
-                          );
-                        } finally {
-                          AppHelper.setShowLoading(false);
-                        }
-                      },
+                      onTap: () => _onProcessRequest(
+                        context,
+                        snapshot.id,
+                        true,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     _buildActionChip(
                       label: 'Decline',
                       color: AppColors.error,
-                      onTap: () async {
-                        AppHelper.setShowLoading(true);
-                        try {
-                          await UserService.processContactRequest(
-                            snapshot.id,
-                            false,
-                          );
-                        } catch (_) {
-                          AppHelper.showAlert(
-                            context: context,
-                            content: 'Failed to decline request',
-                          );
-                        } finally {
-                          AppHelper.setShowLoading(false);
-                        }
-                      },
+                      onTap: () => _onProcessRequest(
+                        context,
+                        snapshot.id,
+                        false,
+                      ),
                     ),
                   ],
                 )
@@ -258,7 +247,7 @@ class ContactList extends StatelessWidget {
       },
       emptyBuilder: (_) => Center(
         child: Text(
-          switch (type) {
+          switch (widget.type) {
             ContactListType.contacts => 'No Contacts',
             ContactListType.requestsReceived => 'No Requests Received',
             ContactListType.requestsSent => 'No Requests Sent',
@@ -270,6 +259,33 @@ class ContactList extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _onProcessRequest(
+    BuildContext context,
+    String requestId,
+    bool accept,
+  ) async {
+    AppHelper.setShowLoading(true);
+    try {
+      await UserService.processContactRequest(requestId, accept);
+      if (mounted) {
+        setState(() {
+          _processedIds.add(requestId);
+        });
+      }
+    } catch (_) {
+      if (context.mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: accept
+              ? 'Failed to accept request'
+              : 'Failed to decline request',
+        );
+      }
+    } finally {
+      AppHelper.setShowLoading(false);
+    }
   }
 
   Widget _buildActionChip({
