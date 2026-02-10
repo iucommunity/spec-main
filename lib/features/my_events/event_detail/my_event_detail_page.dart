@@ -228,10 +228,11 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                         ]),
 
                     // ── Sections ──
-                    EventTasksWidget(
-                      event: event,
-                      isEditable: isEditable,
-                    ),
+                    if (event.status == 'editable')
+                      EventTasksWidget(
+                        event: event,
+                        isEditable: isEditable,
+                      ),
                     EventBudgetWidget(
                       event: event,
                       isEditable: isEditable,
