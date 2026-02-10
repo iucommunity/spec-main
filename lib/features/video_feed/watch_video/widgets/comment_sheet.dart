@@ -79,34 +79,39 @@ class _CommentSheetState extends State<CommentSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: FocusManager.instance.primaryFocus?.unfocus,
+      behavior: HitTestBehavior.translucent,
+      onTap: FocusManager.instance.primaryFocus?.unfocus,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
         child: SizedBox(
-            height: MediaQuery.of(context).size.height * 0.7,
-            child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-                child: Column(children: [
-                  Stack(children: [
-                    const Align(
-                        alignment: Alignment.center,
-                        child: Text("Comments",
-                            style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary))),
-                    Align(
-                        alignment: Alignment.centerRight,
-                        child: GestureDetector(
-                            onTap: () {
-                              Navigator.pop(context);
-                            },
-                            child: const Icon(Icons.close,
-                                color: AppColors.textSecondary)))
-                  ]),
-                  const SizedBox(height: 20),
-                  Expanded(
-                      child: Stack(children: [
+          height: MediaQuery.of(context).size.height * 0.7,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+            child: Column(
+              children: [
+                Stack(children: [
+                  const Align(
+                    alignment: Alignment.center,
+                    child: Text("Comments",
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary)),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: GestureDetector(
+                      onTap: () => Navigator.pop(context),
+                      child: const Icon(Icons.close,
+                          color: AppColors.textSecondary),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 20),
+                Expanded(
+                  child: Stack(children: [
                     !isLoading && comments.isEmpty
                         ? const NoDataWidget(text: "No Comments")
                         : ListView.builder(
@@ -117,44 +122,53 @@ class _CommentSheetState extends State<CommentSheet> {
                             itemBuilder: (context, index) {
                               return CommentItem(comment: comments[index]);
                             }),
-                    if (isLoading) const LoadingOverlay()
-                  ])),
-                  const SizedBox(height: 8),
-                  Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AvatarWidget(
-                            avatarUrl: AuthService.meDetail!.avatarUrl,
-                            name: AuthService.meDetail!.firstName,
-                            radius: 20),
-                        const SizedBox(width: 8),
-                        Flexible(
-                            child: MyInput(
-                                multiline: true,
-                                maxLines: 3,
-                                keyboardType: TextInputType.multiline,
-                                onChange: (val) {
-                                  setState(() {
-                                    showSend = val.trim().isNotEmpty;
-                                  });
-                                },
-                                controller: controller,
-                                placeholder: 'Add a comment...',
-                                suffixIcon: showSend
-                                    ? GestureDetector(
-                                        onTap: onSend,
-                                        child: CircleAvatar(
-                                            radius: 12,
-                                            backgroundColor: isSending
-                                                ? AppColors.textMuted
-                                                : AppColors.primary,
-                                            child: const Icon(
-                                                Icons.arrow_upward_rounded,
-                                                color: Colors.white,
-                                                size: 18)))
-                                    : null))
-                      ])
-                ]))));
+                    if (isLoading) const LoadingOverlay(),
+                  ]),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AvatarWidget(
+                        avatarUrl: AuthService.meDetail!.avatarUrl,
+                        name: AuthService.meDetail!.firstName,
+                        radius: 20),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: MyInput(
+                        multiline: true,
+                        maxLines: 3,
+                        keyboardType: TextInputType.multiline,
+                        onChange: (val) {
+                          setState(() {
+                            showSend = val.trim().isNotEmpty;
+                          });
+                        },
+                        controller: controller,
+                        placeholder: 'Add a comment...',
+                        suffixIcon: showSend
+                            ? GestureDetector(
+                                onTap: onSend,
+                                child: CircleAvatar(
+                                    radius: 12,
+                                    backgroundColor: isSending
+                                        ? AppColors.textMuted
+                                        : AppColors.primary,
+                                    child: const Icon(
+                                        Icons.arrow_upward_rounded,
+                                        color: Colors.white,
+                                        size: 18)))
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   onSend() async {
