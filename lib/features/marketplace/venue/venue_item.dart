@@ -1,14 +1,17 @@
 import 'package:cached_network_image/cached_network_image.dart';
-
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/models/venue_model.dart';
 import 'package:flutter/material.dart';
-import 'package:gradient_borders/box_borders/gradient_box_border.dart';
 
 class VenueItem extends StatelessWidget {
   final GestureTapCallback? onTap;
   final VenueModel venue;
   const VenueItem({super.key, this.onTap, required this.venue});
+
+  String? get _imageUrl =>
+      venue.imageUrls.isNotEmpty && venue.imageUrls[0].isNotEmpty
+          ? venue.imageUrls[0]
+          : null;
 
   @override
   Widget build(BuildContext context) {
@@ -19,21 +22,30 @@ class VenueItem extends StatelessWidget {
               height: 200,
               width: double.infinity,
               decoration: BoxDecoration(
-                  border: const GradientBoxBorder(
-                      gradient: LinearGradient(colors: [
-                    ColorConstants.primaryBlue,
-                    ColorConstants.primaryPurple,
-                    Color(0xFF24F3F0),
-                  ])),
-                  image: DecorationImage(
-                      fit: BoxFit.cover,
-                      image: CachedNetworkImageProvider(venue.imageUrls[0])),
-                  borderRadius: BorderRadius.circular(12))),
+                  border: Border.all(color: AppColors.glassBorder),
+                  color: AppColors.surface,
+                  image: _imageUrl != null
+                      ? DecorationImage(
+                          fit: BoxFit.cover,
+                          image: CachedNetworkImageProvider(_imageUrl!))
+                      : null,
+                  borderRadius: BorderRadius.circular(AppRadii.md))),
+          Positioned.fill(
+              child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    gradient: AppGradients.imageScrim,
+                  ))),
           Positioned(
               left: 16,
               right: 16,
               bottom: 16,
-              child: Text(venue.title, style: TextStyles.h5))
+              child: Text(venue.title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  )))
         ]));
   }
 }

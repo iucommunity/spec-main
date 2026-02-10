@@ -98,12 +98,17 @@ class AppHelper {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 24),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            // border: Border.all(
-                            //     color: ColorConstants.field, width: 2),
+                            color: const Color(0xFF0F1328),
+                            border: Border.all(
+                                color: const Color(0x1FFFFFFF), width: 1),
                             borderRadius: BorderRadius.circular(28),
                           ),
-                          child: child))));
+                          child: DefaultTextStyle.merge(
+                            style: const TextStyle(
+                              decoration: TextDecoration.none,
+                            ),
+                            child: child,
+                          )))));
         }).then(callback);
   }
 
@@ -301,8 +306,8 @@ class AppHelper {
     if (signature.length != 130) {
       throw Exception('Invalid signature');
     }
-    String r = '0x${signature.substring(0, 64)}';
-    String s = '0x${signature.substring(64, 128)}';
+    String r = '0x' + signature.substring(0, 64);
+    String s = '0x' + signature.substring(64, 128);
     int v = int.parse(signature.substring(128, 130), radix: 16);
     return {'r': r, 's': s, 'v': v};
   }

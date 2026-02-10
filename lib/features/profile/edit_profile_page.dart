@@ -2,15 +2,14 @@ import 'dart:io';
 import 'package:country_state_city/country_state_city.dart'
     as country_state_city;
 import 'package:go_router/go_router.dart';
-import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/core/services/user_service.dart';
 import 'package:spectraven/core/services/auth_service.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:iconly/iconly.dart';
 import 'package:image_picker/image_picker.dart';
@@ -106,87 +105,97 @@ class _EditProfileState extends State<EditProfile> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: const Text("Edit Profile"),
-        trailing: CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: onSave,
-          child: Text(
-            'Save',
-            style: TextStyles.h5.copyWith(color: ColorConstants.primaryBlue),
-          ),
+    return Container(
+      decoration: const BoxDecoration(gradient: AppGradients.background),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: GlassAppBar(
+          title: "Edit Profile",
+          actions: [
+            TextButton(
+              onPressed: onSave,
+              child: const Text(
+                'Save',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
         ),
-      ),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            spacing: 24,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildAvatarEdit(),
-              MyInput(
-                label: 'First Name',
-                controller: _firstNameController,
-              ),
-              MyInput(
-                label: 'Last Name',
-                controller: _lastNameController,
-              ),
-              CustomDropdown(
-                onSelected: (val) {
-                  setState(() {
-                    selectedState = val;
-                    selectedCity = null;
-                  });
-                  try {
-                    final user = AuthService.meDetail;
-                    if (user != null) {
-                      country_state_city
-                          .getStateCities(user.country, selectedState!.isoCode)
-                          .then((data) {
-                        setState(() {
-                          cities = data;
+        body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              spacing: 24,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildAvatarEdit(),
+                MyInput(
+                  label: 'First Name',
+                  controller: _firstNameController,
+                ),
+                MyInput(
+                  label: 'Last Name',
+                  controller: _lastNameController,
+                ),
+                CustomDropdown(
+                  onSelected: (val) {
+                    setState(() {
+                      selectedState = val;
+                      selectedCity = null;
+                    });
+                    try {
+                      final user = AuthService.meDetail;
+                      if (user != null) {
+                        country_state_city
+                            .getStateCities(user.country, selectedState!.isoCode)
+                            .then((data) {
+                          setState(() {
+                            cities = data;
+                          });
                         });
-                      });
+                      }
+                    } catch (e) {
+                      print(e);
                     }
-                  } catch (e) {
-                    print(e);
-                  }
-                },
-                value: selectedState,
-                placeholder: 'State',
-                label: 'State',
-                options:
-                    states.map((state) => MapEntry(state.name, state)).toList(),
-              ),
-              CustomDropdown(
-                onSelected: (val) {
-                  setState(() {
-                    selectedCity = val;
-                  });
-                },
-                placeholder: 'City',
-                label: 'City',
-                value: selectedCity,
-                options:
-                    cities.map((city) => MapEntry(city.name, city)).toList(),
-              ),
-              MyInput(
-                label: 'Street Address',
-                controller: _addressController,
-              ),
-              MyInput(
-                label: 'Address Line 2',
-                optional: true,
-                controller: _address1Controller,
-              ),
-              MyInput(
-                label: 'Zip Code',
-                controller: _zipcodeController,
-              ),
-            ],
+                  },
+                  value: selectedState,
+                  placeholder: 'State',
+                  label: 'State',
+                  options:
+                      states.map((state) => MapEntry(state.name, state)).toList(),
+                ),
+                CustomDropdown(
+                  onSelected: (val) {
+                    setState(() {
+                      selectedCity = val;
+                    });
+                  },
+                  placeholder: 'City',
+                  label: 'City',
+                  value: selectedCity,
+                  options:
+                      cities.map((city) => MapEntry(city.name, city)).toList(),
+                ),
+                MyInput(
+                  label: 'Street Address',
+                  controller: _addressController,
+                ),
+                MyInput(
+                  label: 'Address Line 2',
+                  optional: true,
+                  controller: _address1Controller,
+                ),
+                MyInput(
+                  label: 'Zip Code',
+                  controller: _zipcodeController,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -201,12 +210,35 @@ class _EditProfileState extends State<EditProfile> {
       child: Stack(
         alignment: Alignment.bottomRight,
         children: [
-          AvatarWidget(avatarUrl: avatarUrl, name: firstName, radius: 70),
+          if (_image != null)
+            Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppColors.glassBorderBlue,
+                  width: 2,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x304A7DFF),
+                    blurRadius: 16,
+                  ),
+                ],
+              ),
+              child: CircleAvatar(
+                radius: 70,
+                backgroundColor: AppColors.secondary,
+                backgroundImage: FileImage(_image!),
+              ),
+            )
+          else
+            AvatarWidget(avatarUrl: avatarUrl, name: firstName, radius: 70),
           Container(
             decoration: BoxDecoration(
-              color: ColorConstants.primaryBlue,
+              gradient: AppGradients.primary,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2),
+              border: Border.all(color: AppColors.background, width: 2),
+              boxShadow: AppEffects.glowShadow,
             ),
             child: IconButton(
               icon: const Icon(IconlyLight.edit, color: Colors.white),
@@ -252,38 +284,110 @@ class _EditProfileState extends State<EditProfile> {
   }
 
   void _showImageSourceDialog() {
-    AppHelper.showPopup(
-      context,
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
-        children: [
-          Text(
-            'Choose Image Source',
-            style: TextStyles.h4,
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.xxl),
+            border: Border.all(color: AppColors.glassBorder),
+            boxShadow: AppEffects.cardShadow,
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: ActionButton(
-              buttonText: 'Gallery',
-              onPressed: () {
-                _getImage(ImageSource.gallery);
-                Navigator.of(context).pop();
-              },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Handle bar
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.divider,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Choose Image Source',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildSourceOption(
+                      icon: IconlyLight.image,
+                      label: 'Gallery',
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _getImage(ImageSource.gallery);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _buildSourceOption(
+                      icon: IconlyLight.camera,
+                      label: 'Camera',
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _getImage(ImageSource.camera);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSourceOption({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        decoration: BoxDecoration(
+          color: AppColors.glassFill,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          border: Border.all(color: AppColors.glassBorder),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                gradient: AppGradients.primary,
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                boxShadow: AppEffects.glowShadow,
+              ),
+              child: Icon(icon, color: Colors.white, size: 24),
             ),
-          ),
-          SizedBox(
-            width: double.infinity,
-            child: ActionButton(
-              buttonText: 'Camera',
-              onPressed: () {
-                _getImage(ImageSource.camera);
-                Navigator.of(context).pop();
-              },
+            const SizedBox(height: 12),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

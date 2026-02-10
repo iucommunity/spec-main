@@ -1,5 +1,5 @@
-import 'package:flutter/widgets.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:flutter/material.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class NoEventsWidget extends StatelessWidget {
   const NoEventsWidget({super.key});
@@ -7,11 +7,39 @@ class NoEventsWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-            spacing: 20,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-          Image.asset('assets/images/calendar.png'),
-          Text("No Events", style: TextStyles.h4)
-        ]);
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.glassFill,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.glassBorderSubtle),
+          ),
+          child: const Icon(
+            Icons.calendar_today_rounded,
+            size: 48,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          "No Events",
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          "Create your first event to get started",
+          style: TextStyle(
+            fontSize: 13,
+            color: AppColors.textMuted,
+          ),
+        ),
+      ],
+    );
   }
 }

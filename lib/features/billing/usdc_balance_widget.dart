@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:spectraven/common/helpers/reown_helper.dart';
+import 'package:spectraven/design/tokens.dart';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart';
 import 'package:reown_appkit/reown_appkit.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 
 class USDCBalanceWidget extends StatefulWidget {
   const USDCBalanceWidget({super.key});
@@ -44,11 +44,10 @@ class _USDCBalanceWidgetState extends State<USDCBalanceWidget> {
   Future<void> _fetchBalance() async {
     final walletAddress = ReownHelper().getWalletAddress();
     if (walletAddress == null) {
-      if (mounted) {
+      if (mounted)
         setState(() {
           _usdcBalance = 0.0;
         });
-      }
       return;
     }
     try {
@@ -91,13 +90,12 @@ class _USDCBalanceWidgetState extends State<USDCBalanceWidget> {
       );
 
       BigInt rawBalance = result[0] as BigInt;
-      if (mounted) {
+      if (mounted)
         setState(() {
           _usdcBalance = rawBalance / BigInt.from(1e6);
         });
-      }
     } catch (e) {
-      print("Error fetching USDC balance: $e");
+      debugPrint("Error fetching USDC balance: $e");
     }
   }
 
@@ -106,19 +104,20 @@ class _USDCBalanceWidgetState extends State<USDCBalanceWidget> {
     return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       ShaderMask(
           blendMode: BlendMode.srcIn,
-          shaderCallback: (bounds) => ColorConstants.gradient.createShader(
+          shaderCallback: (bounds) =>
+              AppGradients.primary.createShader(
                 Rect.fromLTWH(0, 0, bounds.width, bounds.height),
               ),
           child: const Text("\$", style: TextStyle(fontSize: 64))),
       Text(NumberFormat("#,##0", "en_US").format(_usdcBalance.truncate()),
           style: const TextStyle(
               fontSize: 64,
-              color: Color(0xFF9BA2A6),
+              color: AppColors.textSecondary,
               fontWeight: FontWeight.w700)),
       Text(".${_usdcBalance.toStringAsFixed(2).split('.')[1]}",
           style: const TextStyle(
               fontSize: 48,
-              color: Color(0xFF9BA2A6),
+              color: AppColors.textSecondary,
               fontWeight: FontWeight.w600))
     ]);
   }

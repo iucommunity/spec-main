@@ -7,7 +7,7 @@ class MarketPlaceRecommendCard extends StatelessWidget {
   final String cardImageUrl;
   final Function(String) go;
 
-  const MarketPlaceRecommendCard({super.key, 
+  const MarketPlaceRecommendCard({
     required this.cardName,
     required this.cardDescription,
     required this.cardImageUrl,
@@ -29,7 +29,7 @@ class MarketPlaceRecommendCard extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
+                child: Container(
                   height: 136,
                   width: double.infinity,
                   child: Image.asset(

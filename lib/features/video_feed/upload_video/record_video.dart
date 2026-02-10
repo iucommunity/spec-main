@@ -1,11 +1,8 @@
-import 'dart:io';
-
 import 'package:camera/camera.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
-import 'package:iconly/iconly.dart';
 
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -32,15 +29,12 @@ IconData getCameraLensIcon(CameraLensDirection direction) {
     case CameraLensDirection.external:
       return Icons.camera;
   }
-  // This enum is from a different package, so a new value could be added at
-  // any time. The example should keep working if that happens.
   // ignore: dead_code
   return Icons.camera;
 }
 
 void _logError(String code, String? message) {
-  // ignore: avoid_print
-  print('Error: $code${message == null ? '' : '\nError Message: $message'}');
+  debugPrint('Error: $code${message == null ? '' : '\nError Message: $message'}');
 }
 
 class _RecordVideoState extends State<RecordVideo>
@@ -64,7 +58,6 @@ class _RecordVideoState extends State<RecordVideo>
   double _maxAvailableZoom = 1.0;
   double _currentScale = 1.0;
   double _baseScale = 1.0;
-  // Counting pointers (number of user fingers on screen)
   int _pointers = 0;
   List<CameraDescription> cameras = [];
   int currentCameraIndex = -1;
@@ -99,7 +92,6 @@ class _RecordVideoState extends State<RecordVideo>
   void disposeInternal() {
     _flashModeControlRowAnimationController.dispose();
     _exposureModeControlRowAnimationController.dispose();
-    print('----------disposing');
     if (controller != null) controller!.dispose();
   }
 
@@ -112,7 +104,7 @@ class _RecordVideoState extends State<RecordVideo>
       currentCameraIndex = 0;
       onNewCameraSelected(cameras[currentCameraIndex]);
     }).onError((e, s) {
-      print(e);
+      debugPrint(e.toString());
     });
     initialize();
   }
@@ -124,12 +116,10 @@ class _RecordVideoState extends State<RecordVideo>
     super.dispose();
   }
 
-  // #docregion AppLifecycle
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final CameraController? cameraController = controller;
 
-    // App state changed before we got the chance to initialize.
     if (cameraController == null || !cameraController.value.isInitialized) {
       return;
     }
@@ -141,7 +131,6 @@ class _RecordVideoState extends State<RecordVideo>
     }
   }
 
-  // #enddocregion AppLifecycle
   Future<List<CameraDescription>> getCameras() {
     try {
       WidgetsFlutterBinding.ensureInitialized();
@@ -154,42 +143,61 @@ class _RecordVideoState extends State<RecordVideo>
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(
-          middle: Text("Record Video"),
+    return AppScaffold(
+      body: Stack(children: [
+        // Full-screen camera preview
+        Positioned.fill(child: _cameraPreviewWidget()),
+
+        // Top bar: back button + title
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 12,
+          left: 16,
+          right: 16,
+          child: Row(children: [
+            GestureDetector(
+              onTap: () => context.pop(),
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.4),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.15),
+                  ),
+                ),
+                child: const Icon(Icons.arrow_back_rounded,
+                    color: Colors.white, size: 22),
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Text('Record Video',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                )),
+          ]),
         ),
-        child: SafeArea(
-            child: Padding(
-                padding: EdgeInsetsGeometry.all(24),
-                child: Column(children: [
-                  Expanded(
-                      child: Padding(
-                    padding: const EdgeInsets.all(1.0),
-                    child: Center(
-                      child: _cameraPreviewWidget(),
-                    ),
-                  )),
-                  _captureControlRowWidget()
-                  // Padding(
-                  //   padding: const EdgeInsets.all(5.0),
-                  //   child: _cameraTogglesRowWidget(cameras!),
-                  //   // _thumbnailWidget(),
-                  // ),
-                ]))));
+
+        // Bottom capture controls
+        Positioned(
+          bottom: MediaQuery.of(context).padding.bottom + 32,
+          left: 0,
+          right: 0,
+          child: _captureControlRowWidget(),
+        ),
+      ]),
+    );
   }
 
-  /// Display the preview from the camera (or a message if the preview is not available).
   Widget _cameraPreviewWidget() {
     final CameraController? cameraController = controller;
 
     if (cameraController == null || !cameraController.value.isInitialized) {
-      return const Text(
-        'Tap Camera',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 24.0,
-          fontWeight: FontWeight.w900,
-        ),
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
       );
     } else {
       return Listener(
@@ -217,7 +225,6 @@ class _RecordVideoState extends State<RecordVideo>
   }
 
   Future<void> _handleScaleUpdate(ScaleUpdateDetails details) async {
-    // When there are not exactly two fingers on screen don't scale
     if (controller == null || _pointers != 2) {
       return;
     }
@@ -228,385 +235,127 @@ class _RecordVideoState extends State<RecordVideo>
     await controller!.setZoomLevel(_currentScale);
   }
 
-/*
-  /// Display the thumbnail of the captured image or video.
-  Widget _thumbnailWidget() {
-    final VideoPlayerController? localVideoController = videoController;
-
-    return Expanded(
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            if (localVideoController == null && imageFile == null)
-              Container()
-            else
-              SizedBox(
-                width: 64.0,
-                height: 64.0,
-                child: (localVideoController == null)
-                    ? (
-                        // The captured image on the web contains a network-accessible URL
-                        // pointing to a location within the browser. It may be displayed
-                        // either with Image.network or Image.memory after loading the image
-                        // bytes to memory.
-                        Image.file(File(imageFile!.path)))
-                    : Container(
-                        decoration: BoxDecoration(
-                            border: Border.all(color: Colors.pink)),
-                        child: Center(
-                          child: AspectRatio(
-                              aspectRatio:
-                                  localVideoController.value.aspectRatio,
-                              child: VideoPlayer(localVideoController)),
-                        ),
-                      ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Display a bar with buttons to change the flash and exposure modes
-  Widget _modeControlRowWidget() {
-    return Column(
-      children: <Widget>[
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: <Widget>[
-            IconButton(
-              icon: const Icon(Icons.flash_on),
-              color: Colors.blue,
-              onPressed: controller != null ? onFlashModeButtonPressed : null,
-            ),
-            // The exposure and focus mode are currently not supported on the web.
-            ...<Widget>[
-              IconButton(
-                icon: const Icon(Icons.exposure),
-                color: Colors.blue,
-                onPressed:
-                    controller != null ? onExposureModeButtonPressed : null,
-              ),
-              IconButton(
-                icon: const Icon(Icons.filter_center_focus),
-                color: Colors.blue,
-                onPressed: controller != null ? onFocusModeButtonPressed : null,
-              )
-            ],
-            IconButton(
-              icon: Icon(enableAudio ? Icons.volume_up : Icons.volume_mute),
-              color: Colors.blue,
-              onPressed: controller != null ? onAudioModeButtonPressed : null,
-            ),
-            IconButton(
-              icon: Icon(controller?.value.isCaptureOrientationLocked ?? false
-                  ? Icons.screen_lock_rotation
-                  : Icons.screen_rotation),
-              color: Colors.blue,
-              onPressed: controller != null
-                  ? onCaptureOrientationLockButtonPressed
-                  : null,
-            ),
-          ],
-        ),
-        _flashModeControlRowWidget(),
-        _exposureModeControlRowWidget(),
-        _focusModeControlRowWidget(),
-      ],
-    );
-  }
-
-  Widget _flashModeControlRowWidget() {
-    return SizeTransition(
-      sizeFactor: _flashModeControlRowAnimation,
-      child: ClipRect(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: <Widget>[
-            IconButton(
-              icon: const Icon(Icons.flash_off),
-              color: controller?.value.flashMode == FlashMode.off
-                  ? Colors.orange
-                  : Colors.blue,
-              onPressed: controller != null
-                  ? () => onSetFlashModeButtonPressed(FlashMode.off)
-                  : null,
-            ),
-            IconButton(
-              icon: const Icon(Icons.flash_auto),
-              color: controller?.value.flashMode == FlashMode.auto
-                  ? Colors.orange
-                  : Colors.blue,
-              onPressed: controller != null
-                  ? () => onSetFlashModeButtonPressed(FlashMode.auto)
-                  : null,
-            ),
-            IconButton(
-              icon: const Icon(Icons.flash_on),
-              color: controller?.value.flashMode == FlashMode.always
-                  ? Colors.orange
-                  : Colors.blue,
-              onPressed: controller != null
-                  ? () => onSetFlashModeButtonPressed(FlashMode.always)
-                  : null,
-            ),
-            IconButton(
-              icon: const Icon(Icons.highlight),
-              color: controller?.value.flashMode == FlashMode.torch
-                  ? Colors.orange
-                  : Colors.blue,
-              onPressed: controller != null
-                  ? () => onSetFlashModeButtonPressed(FlashMode.torch)
-                  : null,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _exposureModeControlRowWidget() {
-    final ButtonStyle styleAuto = TextButton.styleFrom(
-      foregroundColor: controller?.value.exposureMode == ExposureMode.auto
-          ? Colors.orange
-          : Colors.blue,
-    );
-    final ButtonStyle styleLocked = TextButton.styleFrom(
-      foregroundColor: controller?.value.exposureMode == ExposureMode.locked
-          ? Colors.orange
-          : Colors.blue,
-    );
-
-    return SizeTransition(
-      sizeFactor: _exposureModeControlRowAnimation,
-      child: ClipRect(
-        child: ColoredBox(
-          color: Colors.grey.shade50,
-          child: Column(
-            children: <Widget>[
-              const Center(
-                child: Text('Exposure Mode'),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: <Widget>[
-                  TextButton(
-                    style: styleAuto,
-                    onPressed: controller != null
-                        ? () =>
-                            onSetExposureModeButtonPressed(ExposureMode.auto)
-                        : null,
-                    onLongPress: () {
-                      if (controller != null) {
-                        controller!.setExposurePoint(null);
-                        showInSnackBar('Resetting exposure point');
-                      }
-                    },
-                    child: const Text('AUTO'),
-                  ),
-                  TextButton(
-                    style: styleLocked,
-                    onPressed: controller != null
-                        ? () =>
-                            onSetExposureModeButtonPressed(ExposureMode.locked)
-                        : null,
-                    child: const Text('LOCKED'),
-                  ),
-                  TextButton(
-                    style: styleLocked,
-                    onPressed: controller != null
-                        ? () => controller!.setExposureOffset(0.0)
-                        : null,
-                    child: const Text('RESET OFFSET'),
-                  ),
-                ],
-              ),
-              const Center(
-                child: Text('Exposure Offset'),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: <Widget>[
-                  Text(_minAvailableExposureOffset.toString()),
-                  Slider(
-                    value: _currentExposureOffset,
-                    min: _minAvailableExposureOffset,
-                    max: _maxAvailableExposureOffset,
-                    label: _currentExposureOffset.toString(),
-                    onChanged: _minAvailableExposureOffset ==
-                            _maxAvailableExposureOffset
-                        ? null
-                        : setExposureOffset,
-                  ),
-                  Text(_maxAvailableExposureOffset.toString()),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _focusModeControlRowWidget() {
-    final ButtonStyle styleAuto = TextButton.styleFrom(
-      foregroundColor: controller?.value.focusMode == FocusMode.auto
-          ? Colors.orange
-          : Colors.blue,
-    );
-    final ButtonStyle styleLocked = TextButton.styleFrom(
-      foregroundColor: controller?.value.focusMode == FocusMode.locked
-          ? Colors.orange
-          : Colors.blue,
-    );
-
-    return SizeTransition(
-      sizeFactor: _focusModeControlRowAnimation,
-      child: ClipRect(
-        child: ColoredBox(
-          color: Colors.grey.shade50,
-          child: Column(
-            children: <Widget>[
-              const Center(
-                child: Text('Focus Mode'),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: <Widget>[
-                  TextButton(
-                    style: styleAuto,
-                    onPressed: controller != null
-                        ? () => onSetFocusModeButtonPressed(FocusMode.auto)
-                        : null,
-                    onLongPress: () {
-                      if (controller != null) {
-                        controller!.setFocusPoint(null);
-                      }
-                      showInSnackBar('Resetting focus point');
-                    },
-                    child: const Text('AUTO'),
-                  ),
-                  TextButton(
-                    style: styleLocked,
-                    onPressed: controller != null
-                        ? () => onSetFocusModeButtonPressed(FocusMode.locked)
-                        : null,
-                    child: const Text('LOCKED'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-*/
-  /// Display the control bar with buttons to take pictures and record videos.
   Widget _captureControlRowWidget() {
     final CameraController? cameraController = controller;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: <Widget>[
-        IconButton(
-          icon: cameraController != null &&
-                  cameraController.value.isRecordingPaused
-              ? const Icon(Icons.play_circle_outline_rounded)
-              : const Icon(Icons.pause_circle_outline_rounded),
-          iconSize: 30,
-          disabledColor: Colors.grey,
-          onPressed: cameraController != null &&
+        // Pause/Resume button
+        GestureDetector(
+          onTap: cameraController != null &&
                   cameraController.value.isInitialized &&
                   cameraController.value.isRecordingVideo
               ? (cameraController.value.isRecordingPaused)
                   ? onResumeButtonPressed
                   : onPauseButtonPressed
               : null,
-        ),
-        GestureDetector(
-            onTap:
-                cameraController != null && cameraController.value.isInitialized
-                    ? (cameraController.value.isRecordingVideo
-                        ? onStopButtonPressed
-                        : onVideoRecordButtonPressed)
-                    : null,
-            child: Stack(alignment: Alignment.center, children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                    color: Colors.transparent,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                        color: ColorConstants.primaryBlue, width: 2)),
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.4),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.15),
               ),
+            ),
+            child: Icon(
               cameraController != null &&
+                      cameraController.value.isRecordingPaused
+                  ? Icons.play_arrow_rounded
+                  : Icons.pause_rounded,
+              color: cameraController != null &&
                       cameraController.value.isInitialized &&
                       cameraController.value.isRecordingVideo
-                  ? Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                          color: ColorConstants.primaryBlue,
-                          borderRadius: BorderRadius.circular(8)))
-                  : Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(
-                          color: ColorConstants.primaryBlue,
-                          shape: BoxShape.circle),
-                    ),
-            ])),
-        IconButton(
-          iconSize: 30,
-          onPressed: cameraController != null
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.3),
+              size: 26,
+            ),
+          ),
+        ),
+
+        // Record / Stop button
+        GestureDetector(
+          onTap:
+              cameraController != null && cameraController.value.isInitialized
+                  ? (cameraController.value.isRecordingVideo
+                      ? onStopButtonPressed
+                      : onVideoRecordButtonPressed)
+                  : null,
+          child: Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 3),
+            ),
+            padding: const EdgeInsets.all(4),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              decoration: BoxDecoration(
+                color: AppColors.error,
+                borderRadius: BorderRadius.circular(
+                  cameraController != null &&
+                          cameraController.value.isInitialized &&
+                          cameraController.value.isRecordingVideo
+                      ? 8
+                      : 32,
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // Flip camera button
+        GestureDetector(
+          onTap: cameraController != null
               ? () {
                   controller = null;
                   currentCameraIndex =
                       (currentCameraIndex + 1) % cameras.length;
-
                   onNewCameraSelected(cameras[currentCameraIndex]);
                 }
               : null,
-          icon: Icon(Icons.autorenew),
-        )
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.4),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.15),
+              ),
+            ),
+            child: const Icon(Icons.cameraswitch_rounded,
+                color: Colors.white, size: 22),
+          ),
+        ),
       ],
     );
   }
 
-  /// Display a row of toggle to select the camera (or a message if no camera is available).
-  Widget _cameraTogglesRowWidget(List<CameraDescription> cameras) {
-    cameras.forEach((camera) {
-      print('----$camera');
-    });
+  Widget _cameraTogglesRowWidget(List<CameraDescription> _cameras) {
     final List<Widget> toggles = <Widget>[];
     void onChanged(CameraDescription? description) {
       if (description == null) {
         return;
       }
-
-      /// Called when the user selects a new camera from the list of available cameras.
-      ///
-      /// If the selected camera is null, the method will return without doing anything.
-      /// Otherwise, [onNewCameraSelected] is called with the selected camera description.
       onNewCameraSelected(description);
     }
 
-    if (cameras.isEmpty) {
+    if (_cameras.isEmpty) {
       SchedulerBinding.instance.addPostFrameCallback((_) async {
         showInSnackBar('No camera found.');
       });
       return const Text('None');
     } else {
-      for (final CameraDescription cameraDescription in cameras) {
+      for (final CameraDescription cameraDescription in _cameras) {
         toggles.add(
           SizedBox(
             width: 90.0,
             child: RadioListTile<CameraDescription>(
-              activeColor: ColorConstants.primaryBlue,
+              activeColor: AppColors.primary,
               title: Icon(getCameraLensIcon(cameraDescription.lensDirection),
                   color: Colors.white),
               groupValue: controller?.description,
@@ -665,7 +414,6 @@ class _RecordVideoState extends State<RecordVideo>
 
     controller = cameraController;
 
-    // If the controller is updated then update the UI.
     cameraController.addListener(() {
       if (mounted) {
         setState(() {});
@@ -679,7 +427,6 @@ class _RecordVideoState extends State<RecordVideo>
     try {
       await cameraController.initialize();
       await Future.wait(<Future<Object?>>[
-        // The exposure mode is currently not supported on the web.
         ...<Future<Object?>>[
           cameraController
               .getMinExposureOffset()
@@ -700,18 +447,14 @@ class _RecordVideoState extends State<RecordVideo>
         case 'CameraAccessDenied':
           showInSnackBar('You have denied camera access.');
         case 'CameraAccessDeniedWithoutPrompt':
-          // iOS only
           showInSnackBar('Please go to Settings app to enable camera access.');
         case 'CameraAccessRestricted':
-          // iOS only
           showInSnackBar('Camera access is restricted.');
         case 'AudioAccessDenied':
           showInSnackBar('You have denied audio access.');
         case 'AudioAccessDeniedWithoutPrompt':
-          // iOS only
           showInSnackBar('Please go to Settings app to enable audio access.');
         case 'AudioAccessRestricted':
-          // iOS only
           showInSnackBar('Audio access is restricted.');
         default:
           _showCameraException(e);
@@ -836,10 +579,8 @@ class _RecordVideoState extends State<RecordVideo>
       }
       if (file != null) {
         videoFile = file;
-        // file.saveTo("/storage/emulated/0/Movies/1.mp4");
         context
             .pushReplacement('/record_video/edit', extra: {'file': videoFile});
-        // _startVideoPlayer();
       }
     });
   }
@@ -868,7 +609,6 @@ class _RecordVideoState extends State<RecordVideo>
       if (mounted) {
         setState(() {});
       }
-      // showInSnackBar('Video recording paused');
     });
   }
 
@@ -877,7 +617,6 @@ class _RecordVideoState extends State<RecordVideo>
       if (mounted) {
         setState(() {});
       }
-      // showInSnackBar('Video recording resumed');
     });
   }
 
@@ -890,7 +629,6 @@ class _RecordVideoState extends State<RecordVideo>
     }
 
     if (cameraController.value.isRecordingVideo) {
-      // A recording is already started, do nothing.
       return;
     }
 
@@ -1010,13 +748,11 @@ class _RecordVideoState extends State<RecordVideo>
     }
 
     if (cameraController.value.isTakingPicture) {
-      // A capture is already pending, do nothing.
       return null;
     }
 
     try {
       final XFile file = await cameraController.takePicture();
-      print(file.path);
       return file;
     } on CameraException catch (e) {
       _showCameraException(e);

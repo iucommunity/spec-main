@@ -63,49 +63,44 @@ class _MainControlsViewState extends State<MainControlsView> {
         widget.onTextClickListener();
       },
       onTrimClickListener: () {
-        if (widget.controller.editingModeSelected == StoryEditingModes.trim) {
+        if (widget.controller.editingModeSelected == StoryEditingModes.trim)
           widget.controller.setStoryEditingModeSelected =
               StoryEditingModes.none;
-        } else {
+        else
           widget.controller.setStoryEditingModeSelected =
               StoryEditingModes.trim;
-        }
       },
       onFilterclickListener: () {
-        if (widget.controller.editingModeSelected == StoryEditingModes.filters) {
+        if (widget.controller.editingModeSelected == StoryEditingModes.filters)
           widget.controller.setStoryEditingModeSelected =
               StoryEditingModes.none;
-        } else {
+        else
           widget.controller.setStoryEditingModeSelected =
               StoryEditingModes.filters;
-        }
       },
       onSpeedClickListener: () {
-        if (widget.controller.editingModeSelected == StoryEditingModes.speed) {
+        if (widget.controller.editingModeSelected == StoryEditingModes.speed)
           widget.controller.setStoryEditingModeSelected =
               StoryEditingModes.none;
-        } else {
+        else
           widget.controller.setStoryEditingModeSelected =
               StoryEditingModes.speed;
-        }
       },
       onShapeClickListener: () {
-        if (widget.controller.editingModeSelected == StoryEditingModes.shape) {
+        if (widget.controller.editingModeSelected == StoryEditingModes.shape)
           widget.controller.setStoryEditingModeSelected =
               StoryEditingModes.none;
-        } else {
+        else
           widget.controller.setStoryEditingModeSelected =
               StoryEditingModes.shape;
-        }
       },
       onStickersClickListener: () {
-        if (widget.controller.editingModeSelected == StoryEditingModes.stickers) {
+        if (widget.controller.editingModeSelected == StoryEditingModes.stickers)
           widget.controller.setStoryEditingModeSelected =
               StoryEditingModes.none;
-        } else {
+        else
           widget.controller.setStoryEditingModeSelected =
               StoryEditingModes.stickers;
-        }
       },
       onUndoListener: () {
         widget.onUndoListener();

@@ -33,11 +33,11 @@ import 'vertical_line.dart';
 
 class ReplyMessageWidget extends StatelessWidget {
   const ReplyMessageWidget({
-    super.key,
+    Key? key,
     required this.message,
     this.repliedMessageConfig,
     this.onTap,
-  });
+  }) : super(key: key);
 
   /// Provides message instance of chat.
   final Message message;

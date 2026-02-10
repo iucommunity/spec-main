@@ -3,15 +3,20 @@ part of "verify_view.dart";
 mixin VerifyViewMixin on State<VerifyView> {
   late final TextEditingController pinController;
   late final FocusNode focusNode;
-  bool isPhoneValid = false;
   bool isUploading = false;
-  final defaultPinTheme = PinTheme(
-    width: 62,
-    height: 70,
-    textStyle: const TextStyle(fontSize: 48),
+
+  final _defaultPinTheme = PinTheme(
+    width: 50,
+    height: 56,
+    textStyle: const TextStyle(
+      fontSize: 24,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textPrimary,
+    ),
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: ColorConstants.inputBorder, width: 1.5),
+      color: AppColors.glassFill,
+      borderRadius: BorderRadius.circular(AppRadii.sm),
+      border: Border.all(color: AppColors.glassBorder, width: 1.5),
     ),
   );
 
@@ -20,19 +25,25 @@ mixin VerifyViewMixin on State<VerifyView> {
     super.initState();
     pinController = TextEditingController();
     focusNode = FocusNode();
-    AuthService.sendVerificationEmail(widget.email).onError((e, t) {});
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sendInitialCode());
+  }
+
+  Future<void> _sendInitialCode() async {
+    try {
+      await AuthService.sendVerificationEmail(widget.email);
+    } catch (e) {
+      print(e);
+    }
   }
 
   @override
   void dispose() {
-    super.dispose();
-
     pinController.dispose();
     focusNode.dispose();
+    super.dispose();
   }
 
   onResend() async {
-    print(AuthService.me?.emailVerified);
     AppHelper.setShowLoading(true);
     try {
       await AuthService.sendVerificationEmail(widget.email);
@@ -55,6 +66,10 @@ mixin VerifyViewMixin on State<VerifyView> {
     AppHelper.setShowLoading(true);
     try {
       if (await AuthService.verifyCode(pinController.text, widget.email)) {
+        // Refresh the local auth token so downstream Cloud Functions
+        // see the updated emailVerified claim.
+        await AuthService.me?.reload();
+        await AuthService.me?.getIdToken(true);
         context.go('/my_events');
       } else {
         AppHelper.showAlert(context: context, content: 'Verification failed');

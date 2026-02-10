@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
-import 'package:spectraven/common/components/round_gradient_button.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class DiscoverEventBar extends StatefulWidget {
   final Function(Map<String, String?>) onFilterChanged;
@@ -16,15 +15,11 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
   final List<String> _allLabels = [
     "Location Radius",
     'Date Range',
-    // 'Price Range',
-    // 'Availability',
-    // 'Audience',
-    // 'Host/Vendor'
   ];
 
   String? _openDropdown;
   final Map<String, String?> _selectedValues = {};
-  final Map<String, String?> _tempValues = {}; // Temporary values
+  final Map<String, String?> _tempValues = {};
   OverlayEntry? _overlayEntry;
   final LayerLink _layerLink = LayerLink();
 
@@ -48,8 +43,10 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
   }
 
   void _removeOverlay() {
-    _overlayEntry?.remove();
+    final entry = _overlayEntry;
     _overlayEntry = null;
+    entry?.remove();
+    entry?.dispose();
   }
 
   void _showOverlay(BuildContext context, String label) {
@@ -67,8 +64,7 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
           showWhenUnlinked: false,
           offset: Offset(0.0, size.height),
           child: Material(
-            color: Colors.transparent,
-            elevation: 4.0,
+            type: MaterialType.transparency,
             child: _buildDropdownContent(label),
           ),
         ),
@@ -106,18 +102,15 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
       onTap: () {
         setState(() {
           if (label == 'Availability') {
-            // Toggle Availability
             _selectedValues[label] = isActive ? null : 'Available';
             _applyFilters();
           } else if (isActive) {
-            // Deactivate the label
             _selectedValues[label] = null;
             _tempValues[label] = null;
             _openDropdown = null;
             _removeOverlay();
             _applyFilters();
           } else {
-            // Show dropdown for inactive label
             if (_openDropdown == label) {
               _openDropdown = null;
               _removeOverlay();
@@ -133,13 +126,14 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
         decoration: BoxDecoration(
           color: isActive
-              ? ColorConstants.primaryBlue
-              : ColorConstants.primaryBlue.withOpacity(0.1),
+              ? AppColors.primary
+              : AppColors.primary.withValues(alpha: 0.1),
           border: Border.all(
-            color: ColorConstants.primaryBlue,
-            width: 1,
+            color: isActive
+                ? AppColors.primary
+                : AppColors.glassBorder,
           ),
-          borderRadius: BorderRadius.circular(12.0),
+          borderRadius: BorderRadius.circular(AppRadii.sm),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -147,18 +141,21 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
             Text(
               _selectedValues[label] ?? label,
               style: TextStyle(
-                color: isActive ? Colors.white : ColorConstants.primaryBlue,
-                fontWeight: FontWeight.w400,
-                fontSize: 16,
+                color: isActive ? Colors.white : AppColors.textSecondary,
+                fontWeight: FontWeight.w500,
+                fontSize: 14,
               ),
             ),
-            if (label != 'Availability' && !isActive)
+            if (label != 'Availability' && !isActive) ...[
+              const SizedBox(width: 4),
               Icon(
                 _openDropdown == label
-                    ? Icons.arrow_drop_up
-                    : Icons.arrow_drop_down,
-                color: ColorConstants.primaryBlue,
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                color: AppColors.textSecondary,
+                size: 18,
               ),
+            ],
           ],
         ),
       ),
@@ -174,7 +171,7 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
       case 'Price Range':
         return _buildPriceRangeDropdown();
       default:
-        return Container(); // Placeholder for other dropdowns
+        return Container();
     }
   }
 
@@ -183,80 +180,78 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
         TextEditingController(text: _tempValues['Location Radius'] ?? '');
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ColorConstants.inputBorder),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
+        boxShadow: AppEffects.cardShadow,
       ),
-      child: Stack(
+      child: Column(
         children: [
-          Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: MyInput(
-                        placeholder: 'Enter distance',
-                        controller: controller,
-                        onChange: (value) {
-                          _tempValues['Location Radius'] = value;
-                        },
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.close,
-                        color: ColorConstants.icon,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          // Reset temp value to the selected value
-                          if (_selectedValues['Location Radius'] != null) {
-                            _tempValues['Location Radius'] =
-                                '${_selectedValues['Location Radius']}';
-                          } else {
-                            // Clear temp value
-                            _tempValues['Location Radius'] = null;
-                          }
-                          _openDropdown = null;
-                          _removeOverlay();
-                        });
-                      },
-                    ),
-                  ],
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Icon(Icons.location_on_outlined,
+                    color: AppColors.primary, size: 20),
+                const SizedBox(width: 8),
+                const Text('Distance (miles)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    )),
+                const Spacer(),
+                GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      if (_selectedValues['Location Radius'] != null) {
+                        _tempValues['Location Radius'] =
+                            '${_selectedValues['Location Radius']}';
+                      } else {
+                        _tempValues['Location Radius'] = null;
+                      }
+                      _openDropdown = null;
+                      _removeOverlay();
+                    });
+                  },
+                  child: const Icon(Icons.close_rounded,
+                      color: AppColors.textMuted, size: 20),
                 ),
-              ),
-              Container(
-                height: 1,
-                color: const Color(0xFF494949),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    RoundGradientButton(
-                      onPressed: () {
-                        setState(() {
-                          if (_tempValues['Location Radius'] != null &&
-                              _tempValues['Location Radius']!.isNotEmpty) {
-                            // Update selected value only if there's input
-                            _selectedValues['Location Radius'] =
-                                '${_tempValues['Location Radius']} miles';
-                          }
-                          _applyFilters();
-                          // Close dropdown
-                          _openDropdown = null;
-                          _removeOverlay();
-                        });
-                      },
-                      text: 'Show',
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
+          ),
+          Container(height: 1, color: AppColors.divider),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: MyInput(
+              placeholder: 'Enter distance',
+              controller: controller,
+              keyboardType: TextInputType.number,
+              onChange: (value) {
+                _tempValues['Location Radius'] = value;
+              },
+            ),
+          ),
+          Container(height: 1, color: AppColors.divider),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _buildShowButton(onPressed: () {
+                  setState(() {
+                    if (_tempValues['Location Radius'] != null &&
+                        _tempValues['Location Radius']!.isNotEmpty) {
+                      _selectedValues['Location Radius'] =
+                          '${_tempValues['Location Radius']} miles';
+                    }
+                    _applyFilters();
+                    _openDropdown = null;
+                    _removeOverlay();
+                  });
+                }),
+              ],
+            ),
           ),
         ],
       ),
@@ -275,82 +270,133 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
       builder: (BuildContext context, StateSetter setStateLocal) {
         return Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: ColorConstants.inputBorder),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            border: Border.all(color: AppColors.glassBorder),
+            boxShadow: AppEffects.cardShadow,
           ),
-          child: Stack(
+          child: Column(
             children: [
-              Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 0,
-                      vertical: 8,
+              // Header
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.calendar_today_rounded,
+                        color: AppColors.primary, size: 18),
+                    const SizedBox(width: 8),
+                    const Text('Select Range',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        )),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _tempValues['Date Range'] =
+                              _selectedValues['Date Range'];
+                          _openDropdown = null;
+                          _removeOverlay();
+                        });
+                      },
+                      child: const Icon(Icons.close_rounded,
+                          color: AppColors.textMuted, size: 20),
                     ),
-                    child: Column(
-                      children: options
-                          .map((option) => RadioListTile<String>(
-                                title: Text(
-                                  option,
-                                  style: const TextStyle(
-                                    color: ColorConstants.typo,
-                                  ),
-                                ),
-                                value: option,
-                                groupValue: _tempValues['Date Range'],
-                                activeColor: ColorConstants.primaryBlue,
-                                onChanged: (value) {
-                                  setStateLocal(() {
-                                    _tempValues['Date Range'] = value;
-                                  });
-                                },
-                              ))
-                          .toList(),
-                    ),
-                  ),
-                  Container(
-                    height: 1,
-                    color: ColorConstants.inputBorder,
-                  ),
-                  Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        RoundGradientButton(
-                          onPressed: () {
-                            setState(() {
-                              _selectedValues['Date Range'] =
-                                  _tempValues['Date Range'];
-                              _applyFilters();
-                              _openDropdown = null;
-                              _removeOverlay();
-                            });
-                          },
-                          text: 'Show',
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: IconButton(
-                  icon: Icon(
-                    Icons.close,
-                    color: ColorConstants.icon,
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _tempValues['Date Range'] = _selectedValues['Date Range'];
-                      _openDropdown = null;
-                      _removeOverlay();
-                    });
-                  },
+              Container(height: 1, color: AppColors.divider),
+              // Options
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Column(
+                  children: options.map((option) {
+                    final isSelected = _tempValues['Date Range'] == option;
+                    return GestureDetector(
+                      onTap: () {
+                        setStateLocal(() {
+                          _tempValues['Date Range'] = option;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 12),
+                        margin: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? AppColors.primary.withValues(alpha: 0.08)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(AppRadii.xs),
+                        ),
+                        child: Row(
+                          children: [
+                            // Custom radio
+                            Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.textMuted,
+                                  width: 2,
+                                ),
+                              ),
+                              child: isSelected
+                                  ? Center(
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              option,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: isSelected
+                                    ? AppColors.textPrimary
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              Container(height: 1, color: AppColors.divider),
+              // Show button
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _buildShowButton(onPressed: () {
+                      setState(() {
+                        _selectedValues['Date Range'] =
+                            _tempValues['Date Range'];
+                        _applyFilters();
+                        _openDropdown = null;
+                        _removeOverlay();
+                      });
+                    }),
+                  ],
                 ),
               ),
             ],
@@ -373,91 +419,157 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
       builder: (BuildContext context, StateSetter setStateLocal) {
         return Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: ColorConstants.inputBorder),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            border: Border.all(color: AppColors.glassBorder),
+            boxShadow: AppEffects.cardShadow,
           ),
-          child: Stack(
+          child: Column(
             children: [
-              Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 0,
-                      vertical: 8,
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.attach_money_rounded,
+                        color: AppColors.primary, size: 18),
+                    const SizedBox(width: 8),
+                    const Text('Select Range',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        )),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _tempValues['Price Range'] =
+                              _selectedValues['Price Range'];
+                          _openDropdown = null;
+                          _removeOverlay();
+                        });
+                      },
+                      child: const Icon(Icons.close_rounded,
+                          color: AppColors.textMuted, size: 20),
                     ),
-                    child: Column(
-                      children: [
-                        ...options
-                            .map((option) => RadioListTile<String>(
-                                  title: Text(
-                                    option,
-                                    style: const TextStyle(color: Colors.white),
-                                  ),
-                                  value: option,
-                                  groupValue: _tempValues['Price Range'],
-                                  activeColor: ColorConstants.primaryBlue,
-                                  onChanged: (value) {
-                                    setStateLocal(() {
-                                      _tempValues['Price Range'] = value;
-                                    });
-                                  },
-                                ))
-                            ,
-                      ],
-                    ),
-                  ),
-                  Container(
-                    height: 1,
-                    color: ColorConstants.inputBorder,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        RoundGradientButton(
-                          onPressed: () {
-                            setState(() {
-                              _selectedValues['Price Range'] =
-                                  _tempValues['Price Range'];
-                              _openDropdown = null;
-                              _applyFilters();
-                              _removeOverlay();
-                            });
-                          },
-                          text: 'Show',
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.close,
-                    color: Color(0xFF9BA2A6),
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _tempValues['Price Range'] =
-                          _selectedValues['Price Range'];
-                      _openDropdown = null;
-                      _removeOverlay();
-                    });
-                  },
+                  ],
                 ),
-              )
+              ),
+              Container(height: 1, color: AppColors.divider),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Column(
+                  children: options.map((option) {
+                    final isSelected = _tempValues['Price Range'] == option;
+                    return GestureDetector(
+                      onTap: () {
+                        setStateLocal(() {
+                          _tempValues['Price Range'] = option;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 12),
+                        margin: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? AppColors.primary.withValues(alpha: 0.08)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(AppRadii.xs),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.textMuted,
+                                  width: 2,
+                                ),
+                              ),
+                              child: isSelected
+                                  ? Center(
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              option,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: isSelected
+                                    ? AppColors.textPrimary
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              Container(height: 1, color: AppColors.divider),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _buildShowButton(onPressed: () {
+                      setState(() {
+                        _selectedValues['Price Range'] =
+                            _tempValues['Price Range'];
+                        _openDropdown = null;
+                        _applyFilters();
+                        _removeOverlay();
+                      });
+                    }),
+                  ],
+                ),
+              ),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildShowButton({required VoidCallback onPressed}) {
+    return GestureDetector(
+      onTap: onPressed,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+        decoration: BoxDecoration(
+          gradient: AppGradients.primary,
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          boxShadow: AppEffects.glowShadow,
+        ),
+        child: const Text(
+          'Show',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
     );
   }
 }

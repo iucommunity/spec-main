@@ -23,7 +23,7 @@ class VenueDropdown extends StatefulWidget {
 
 class _VenueDropdownState extends State<VenueDropdown> {
   List<CustomVenueModel> customVenues = [];
-  String? venueId;
+  String? venueId = null;
   StreamSubscription? subscription;
   final GlobalKey<CustomDropdownState> key = GlobalKey<CustomDropdownState>();
   @override

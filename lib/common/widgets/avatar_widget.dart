@@ -1,6 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class AvatarWidget extends StatelessWidget {
   const AvatarWidget(
@@ -10,21 +10,40 @@ class AvatarWidget extends StatelessWidget {
   final double radius;
   @override
   Widget build(BuildContext context) {
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: ColorConstants.primaryBlue,
-      backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty
-          ? CachedNetworkImageProvider(avatarUrl!)
-          : null,
-      child: avatarUrl == null || avatarUrl!.isEmpty
-          ? Text(
-              (name != null && name!.isNotEmpty) ? name![0].toUpperCase() : '?',
-              style: TextStyles.h4.copyWith(
-                fontSize: TextStyles.h4.fontSize! * radius / 24,
-                color: ColorConstants.white,
-              ),
-            )
-          : null,
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: AppColors.glassBorderBlue,
+          width: 2,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x304A7DFF),
+            blurRadius: 16,
+            spreadRadius: 0,
+          ),
+        ],
+      ),
+      child: CircleAvatar(
+        radius: radius,
+        backgroundColor: AppColors.secondary,
+        backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty
+            ? CachedNetworkImageProvider(avatarUrl!)
+            : null,
+        child: avatarUrl == null || avatarUrl!.isEmpty
+            ? Text(
+                (name != null && name!.isNotEmpty)
+                    ? name![0].toUpperCase()
+                    : '?',
+                style: TextStyle(
+                  fontSize: 16 * radius / 24,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              )
+            : null,
+      ),
     );
   }
 }

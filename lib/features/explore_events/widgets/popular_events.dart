@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/common/widgets/PaginatedFirestoreListHorizontal.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/features/explore_events/widgets/event_item.dart';
 import 'package:flutter/material.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class PopularEvents extends StatefulWidget {
   final VoidCallback onViewAll;
@@ -14,8 +14,6 @@ class PopularEvents extends StatefulWidget {
 }
 
 class _PopularEventsState extends State<PopularEvents> {
-  final String _currentLocation = "SF Bay Area";
-
   Query _buildQuery() {
     return FirebaseFirestore.instance
         .collection('events')
@@ -28,28 +26,52 @@ class _PopularEventsState extends State<PopularEvents> {
   Widget build(BuildContext context) {
     return Column(children: [
       Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16.0),
-          child:
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Expanded(
-                child: Text(
-                    softWrap: true,
-                    "Popular in $_currentLocation",
-                    style: TextStyles.h3)),
-            TextButton(
-                onPressed: widget.onViewAll,
-                child: const Text('View All',
+        padding: const EdgeInsets.symmetric(vertical: 16.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const Expanded(
+              child: Text(
+                'For You',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            GestureDetector(
+              onTap: widget.onViewAll,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'View All',
                     style: TextStyle(
-                        decoration: TextDecoration.underline,
-                        fontWeight: FontWeight.w300)))
-          ])),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
       PaginatedFirestoreListHorizontal<EventModel>(
         query: _buildQuery(),
         fromJson: (data, id) => EventModel.fromMap(data, id),
         noDataString: "No Popular Events",
         pageSize: 10,
         separator: const SizedBox(width: 16),
-        padding: EdgeInsets.all(8),
+        padding: const EdgeInsets.all(8),
         height: 270,
         itemBuilder: (event, index) {
           return EventUIItem(event: event);

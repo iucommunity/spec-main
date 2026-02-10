@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class RoundGradientButton extends StatelessWidget {
   final VoidCallback onPressed;
   final String text;
 
   const RoundGradientButton(
-      {super.key, required this.onPressed, required this.text});
+      {Key? key, required this.onPressed, required this.text})
+      : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -16,16 +17,18 @@ class RoundGradientButton extends StatelessWidget {
         width: 96,
         height: 44,
         decoration: BoxDecoration(
-          gradient: ColorConstants.gradient,
-          borderRadius: BorderRadius.circular(24),
+          gradient: AppGradients.primary,
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          boxShadow: AppEffects.glowShadow,
         ),
         child: Center(
-          child: SizedBox(
-            child: Text(
-              text,
-              style: const TextStyle(color: Colors.white, fontSize: 16),
-              textAlign: TextAlign.center,
-            ),
+          child: Text(
+            text,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600),
+            textAlign: TextAlign.center,
           ),
         ),
       ),

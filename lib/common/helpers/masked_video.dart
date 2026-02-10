@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 class MaskedVideo extends StatelessWidget {
   final ImageProvider image;
   final Widget child;
-  const MaskedVideo({super.key, required this.image, required this.child});
+  const MaskedVideo({required this.image, required this.child});
   @override
   Widget build(BuildContext context) => FutureBuilder<ui.Image>(
       future: loadImage(),

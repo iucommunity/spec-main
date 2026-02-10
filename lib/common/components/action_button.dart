@@ -1,5 +1,5 @@
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:flutter/material.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class ActionButton extends StatelessWidget {
   final String buttonText;
@@ -20,31 +20,36 @@ class ActionButton extends StatelessWidget {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: ColorConstants.primaryBlue),
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          side: const BorderSide(color: AppColors.primary),
         ),
         backgroundColor:
-            isActive ? ColorConstants.primaryBlue : Colors.transparent,
+            isActive ? AppColors.primary : Colors.transparent,
         shadowColor: Colors.transparent,
-        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
       ),
       onPressed: onPressed,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (icon != null) ...[
             Icon(
               icon,
               size: 18,
-              color: isActive ? Colors.white : ColorConstants.primaryBlue,
+              color: isActive ? Colors.white : AppColors.primary,
             ),
             const SizedBox(width: 8),
           ],
-          Text(
-            buttonText,
-            style: TextStyles.buttonSmall.copyWith(
-              color: isActive ? Colors.white : ColorConstants.primaryBlue,
+          Flexible(
+            child: Text(
+              buttonText,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: isActive ? Colors.white : AppColors.primary,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],

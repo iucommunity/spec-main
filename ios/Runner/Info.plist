@@ -2,6 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Spectraven needs access to your camera to record videos, take photos, and scan QR codes for events.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Spectraven needs access to your microphone to record audio during video capture and voice messages.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Spectraven needs access to your photo library to select photos for your profile and event covers.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Spectraven needs permission to save photos and videos to your photo library.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Spectraven needs access to your contacts to help you find and invite friends to events.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Spectraven needs your location to show nearby venues and events on the map.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Spectraven needs access to your calendar to add events to your schedule.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Spectraven needs permission to add events to your calendar.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -31,92 +47,19 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
-
-	
-	<key>io.flutter.embedded_views_preview</key>
-	<true/>
-
-	<key>NSContactsUsageDescription</key>
-    <string>We need to access your contact list to import contacts</string>
-	
-	<key>NSCameraUsageDescription</key>
-	<string>We need access to your camera to allow you to capture and upload photos.</string>
-
-	<key>NSMicrophoneUsageDescription</key>
-	<string>We need to access to your microphone to allow you to record audio</string>
-
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>We need access to your photo library to select and upload photos.</string>
-
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>wirexwallet</string>
-		<string>stasis</string>
-		<string>omni</string>
-		<string>strikex</string>
-		<string>bitcoincom</string>
-		<string>bnc</string>
-		<string>kryptogo</string>
-		<string>roninwallet</string>
-		<string>moonstake</string>
-		<string>ripio</string>
-		<string>frontier</string>
-		<string>qubic</string>
-		<string>dropp</string>
-		<string>safepalwallet</string>
-		<string>bee</string>
-		<string>shido</string>
-		<string>foxwallet</string>
-		<string>exodus</string>
-		<string>coolwallet</string>
-		<string>shinobi-wallet</string>
-		<string>halowallet</string>
-		<string>spotonchain</string>
-		<string>rainbow</string>
-		<string>obvious</string>
-		<string>robinhood-wallet</string>
-		<string>cbwallet</string>
-		<string>okto</string>
-		<string>bitkeep</string>
-		<string>bitizen</string>
-		<string>ape</string>
-		<string>uniswap</string>
-		<string>zerion</string>
-		<string>oasys-wallet</string>
-		<string>coinstats</string>
-		<string>ledgerlive</string>
-		<string>safe</string>
-		<string>okex</string>
-		<string>trust</string>
-		<string>thorwallet</string>
-		<string>krakenwallet</string>
-		<string>coinwallet</string>
-		<string>mewwallet</string>
-		<string>metamask</string>
-		<string>avacus</string>
-		<string>walletapp</string>
-		<string>wcflutterwallet</string>
-		<string>wcflutterwallet-internal</string>
-		<string>rn-web3wallet</string>
-		<string>rn-web3wallet-internal</string>
-	</array>
-	<key>CFBundleURLTypes</key>
-	<array>
-	<dict>
-		<key>CFBundleTypeRole</key>
-		<string>Editor</string>
-		<key>CFBundleURLName</key>
-		<string>com.spectraven.spectraven</string> <!-- Bundle ID of your app -->
-		<key>CFBundleURLSchemes</key>
-		<array>
-		<string>spectraven</string>
-		</array>
-	</dict>
-	</array>
 </dict>
 </plist>

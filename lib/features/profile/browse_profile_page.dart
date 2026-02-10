@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/action_button.dart';
@@ -7,7 +7,8 @@ import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/user_service.dart';
@@ -202,34 +203,39 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      navigationBar: const CupertinoNavigationBar(middle: Text("Profile")),
-      child: SafeArea(
-        child: FutureBuilder<ProfileData>(
-          future: _profileFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const LoadingOverlay();
-            }
-            if (snapshot.hasError || !snapshot.hasData) {
-              print(snapshot.error);
-              return const NoDataWidget();
-            }
+    return Container(
+      decoration: const BoxDecoration(gradient: AppGradients.background),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: const GlassAppBar(title: "Profile"),
+        body: SafeArea(
+          top: false,
+          child: FutureBuilder<ProfileData>(
+            future: _profileFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const LoadingOverlay();
+              }
+              if (snapshot.hasError || !snapshot.hasData) {
+                print(snapshot.error);
+                return const NoDataWidget();
+              }
 
-            final data = snapshot.data!;
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                spacing: 24,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildUserInfo(data),
-                  _buildEventStatistics(data),
-                  _buildRecentEvents(data.recentEvents),
-                ],
-              ),
-            );
-          },
+              final data = snapshot.data!;
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  spacing: 24,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildUserInfo(data),
+                    _buildEventStatistics(data),
+                    _buildRecentEvents(data.recentEvents),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -254,28 +260,42 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
         const SizedBox(height: 24),
         Text(
           "${user['first_name'] ?? ''} ${user['last_name'] ?? ''}",
-          style: TextStyles.h2.copyWith(color: ColorConstants.typo),
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 16),
-        _buildContactDetails(user),
+        if (_me == widget.userId) ...[
+          const SizedBox(height: 16),
+          _buildContactDetails(user),
+        ],
       ],
     );
   }
 
   Widget _buildFollowStatsRow(int followingCount) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _buildStatColumn(followingCount, 'Following'),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 24),
-          height: 40,
-          width: 1,
-          color: ColorConstants.neutral2,
-        ),
-        _buildStatColumn(_followersCount ?? 0, 'Followers'),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildStatColumn(followingCount, 'Following'),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 24),
+            height: 40,
+            width: 1,
+            color: AppColors.divider,
+          ),
+          _buildStatColumn(_followersCount ?? 0, 'Followers'),
+        ],
+      ),
     );
   }
 
@@ -283,9 +303,17 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
     return Column(
       children: [
         Text(count.toString(),
-            style: TextStyles.h3.copyWith(color: ColorConstants.typo)),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            )),
+        const SizedBox(height: 4),
         Text(label,
-            style: TextStyles.text.copyWith(color: ColorConstants.neutral2)),
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            )),
       ],
     );
   }
@@ -343,12 +371,15 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: ColorConstants.neutral2),
+        Icon(icon, size: 20, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
             text,
-            style: TextStyles.s14w400.copyWith(color: ColorConstants.neutral2),
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -361,22 +392,43 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        Text("Event Statistics", style: TextStyles.h4),
+        const Text("Event Statistics",
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            )),
         _buildStatItem('Events Organized', data.totalEvents.toString()),
-        _buildStatItem('Average Rating', data.averageRating.toStringAsFixed(1)),
+        _buildStatItem(
+            'Average Rating', data.averageRating.toStringAsFixed(1)),
       ],
     );
   }
 
   Widget _buildStatItem(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label,
-            style: TextStyles.text.copyWith(color: ColorConstants.neutral2)),
-        Text(value,
-            style: TextStyles.text.copyWith(color: ColorConstants.typo)),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.glassFillLight,
+        border: Border.all(color: AppColors.glassBorder),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label,
+              style: const TextStyle(
+                fontSize: 16,
+                color: AppColors.textSecondary,
+              )),
+          Text(value,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              )),
+        ],
+      ),
     );
   }
 
@@ -385,15 +437,23 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        Text("Recent Events", style: TextStyles.h4),
+        const Text("Recent Events",
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            )),
         if (events.isEmpty)
-          Text(
+          const Text(
             'No public events yet',
-            style: TextStyles.text.copyWith(color: ColorConstants.neutral2),
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
           )
         else
           ...events.map((event) => GestureDetector(
-                onTap: () => context.push('/browse_event/${event.id}'),
+                onTap: () => context.push('/explore_events/${event.id}'),
                 child: MyEventsEventItem(event: event),
               )),
       ],

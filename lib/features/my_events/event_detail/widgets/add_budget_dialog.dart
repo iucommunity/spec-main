@@ -1,12 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/expense_model.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class AddBudgetDialog extends StatefulWidget {
   final String eventId;
@@ -27,7 +27,11 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
       children: [
         const Text(
           "Add Expense",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
         ),
         const SizedBox(height: 12),
         MyInput(
@@ -42,9 +46,9 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
             FilteringTextInputFormatter.allow(RegExp(r'(^\d*\.?\d*)'))
           ],
           controller: _amountController,
-          prefixIcon: Icon(
-            CupertinoIcons.money_dollar,
-            color: ColorConstants.icon,
+          prefixIcon: const Icon(
+            Icons.attach_money,
+            color: AppColors.icon,
           ),
         ),
         const SizedBox(height: 20),

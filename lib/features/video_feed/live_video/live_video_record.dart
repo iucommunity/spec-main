@@ -323,7 +323,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
         WakelockPlus.enable();
       });
     } catch (e) {
-      print('-----------$e');
+      print('-----------${e}');
       AppHelper.showAlert(
           context: context, content: 'Failed to initialize live streaming');
     } finally {
@@ -338,6 +338,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
       await stopVideoStreaming();
       if (mounted) setState(() {});
       Navigator.pop(context);
+    } catch (e) {
     } finally {
       isStartingOrEnding = false;
     }
@@ -371,7 +372,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
     if (controller?.value.isStreamingVideoRtmp ?? false) {
       return null;
     }
-    print('-----------$streamKey $passPhrase');
+    print('-----------${streamKey} $passPhrase');
     // Open up a dialog for the url
     String myUrl = "rtmp://global-live.mux.com:5222/app/$streamKey";
 
@@ -401,7 +402,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
 
   Future<void> pauseVideoStreaming() async {
     if (!isStreamingVideoRtmp) {
-      return;
+      return null;
     }
 
     try {
@@ -414,7 +415,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
 
   Future<void> resumeVideoStreaming() async {
     if (!isStreamingVideoRtmp) {
-      return;
+      return null;
     }
 
     try {

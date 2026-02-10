@@ -1,14 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_list_view/flutter_list_view.dart';
 
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/chatview/chatview.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/chat_service.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/features/chat/models/theme.dart';
 import 'package:uuid/uuid.dart';
 
@@ -101,13 +101,15 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const CupertinoPageScaffold(
-        child: Center(child: CupertinoActivityIndicator()),
+      return AppScaffold(
+        body: const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
       );
     }
 
     return ScaffoldMessenger(
-        child: Scaffold(
+        child: AppScaffold(
             body: SafeArea(
       child: ChatView(
         roomId: widget.roomId,
@@ -130,6 +132,7 @@ class _ChatScreenState extends State<ChatScreen> {
           icon: Icon(
             Icons.keyboard_arrow_down_rounded,
             size: 30,
+            color: AppColors.textPrimary,
           ),
         ),
         chatViewState: ChatViewState.hasMessages,
@@ -145,25 +148,31 @@ class _ChatScreenState extends State<ChatScreen> {
             fontSize: 18,
           ),
           userStatus: "online",
-          userStatusTextStyle: const TextStyle(color: Colors.grey),
+          userStatusTextStyle:
+              const TextStyle(color: AppColors.textSecondary),
         ),
         chatBackgroundConfig: ChatBackgroundConfiguration(
           backgroundColor: theme.backgroundColor,
         ),
         sendMessageConfig: SendMessageConfiguration(
           allowRecordingVoice: false,
+          replyDialogColor: theme.replyDialogColor,
+          replyTitleColor: theme.replyTitleColor,
+          closeIconColor: theme.closeIconColor,
           defaultSendButtonColor: theme.sendButtonColor,
           textFieldBackgroundColor: theme.textFieldBackgroundColor,
           imagePickerIconsConfig: ImagePickerIconsConfiguration(
-              cameraIconColor: ColorConstants.icon,
-              galleryIconColor: ColorConstants.icon),
+              cameraIconColor: AppColors.icon,
+              galleryIconColor: AppColors.icon),
           textFieldConfig: TextFieldConfiguration(
+              hintStyle: TextStyle(color: AppColors.textMuted),
               textStyle: TextStyle(color: theme.textFieldTextColor),
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6)),
         ),
         chatBubbleConfig: ChatBubbleConfiguration(
           outgoingChatBubbleConfig: ChatBubble(
             color: theme.outgoingChatBubbleColor,
+            textStyle: const TextStyle(color: Colors.white),
           ),
           inComingChatBubbleConfig: ChatBubble(
             color: theme.inComingChatBubbleColor,

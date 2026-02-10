@@ -1,7 +1,6 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
-import 'package:gradient_borders/box_borders/gradient_box_border.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class MarketplaceDashboard extends StatefulWidget {
   const MarketplaceDashboard({super.key});
@@ -13,38 +12,43 @@ class MarketplaceDashboard extends StatefulWidget {
 class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
+    return Container(
+      color: AppColors.background,
       child: SafeArea(
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("Marketplace", style: TextStyles.h3),
-                const SizedBox(height: 16),
-                buildMarketPlaceItem(
+                const Text(
+                  "Marketplace",
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                _buildMarketPlaceItem(
                   "Catering",
                   "Discover a wide range of catering services for your events. From gourmet meals to casual buffets, find the perfect match for your occasion and dietary needs.",
-                  () {
-                    context.push('/marketplace/caterings');
-                  },
+                  Icons.restaurant_rounded,
+                  () => context.push('/marketplace/caterings'),
                 ),
                 const SizedBox(height: 16),
-                buildMarketPlaceItem(
+                _buildMarketPlaceItem(
                   "Decorations",
                   "Explore creative and elegant decoration options to transform your venue. Choose from themes, lighting, and custom setups to make your event unforgettable.",
-                  () {
-                    context.push('/marketplace/decorations');
-                  },
+                  Icons.palette_rounded,
+                  () => context.push('/marketplace/decorations'),
                 ),
                 const SizedBox(height: 16),
-                buildMarketPlaceItem(
+                _buildMarketPlaceItem(
                   "Venues",
                   "Browse our curated list of venues for weddings, parties, and corporate events. Filter by capacity, location, and amenities to find your ideal space.",
-                  () {
-                    context.push('/marketplace/venues');
-                  },
+                  Icons.location_city_rounded,
+                  () => context.push('/marketplace/venues'),
                 ),
               ],
             ),
@@ -54,31 +58,79 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
     );
   }
 
-  Widget buildMarketPlaceItem(
-      String title, String description, GestureTapCallback onTap) {
+  Widget _buildMarketPlaceItem(
+    String title,
+    String description,
+    IconData icon,
+    GestureTapCallback onTap,
+  ) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          border: const GradientBoxBorder(
-            gradient: LinearGradient(
-              colors: [
-                Color(0xFFFF1DA5),
-                Color(0xFF4D39E7),
-                Color(0xFF24F3F0),
-              ],
-            ),
-          ),
-          borderRadius: BorderRadius.circular(12),
+          color: AppColors.glassFillLight,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          border: Border.all(color: AppColors.glassBorderBlue),
+          boxShadow: AppEffects.cardShadow,
         ),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: TextStyles.h5),
-            const SizedBox(height: 8),
-            Text(description, style: TextStyles.text),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: AppGradients.primary,
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                boxShadow: AppEffects.glowShadow,
+              ),
+              child: Icon(icon, color: AppColors.textOnPrimary, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    description,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Text(
+                        'Browse',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

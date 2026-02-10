@@ -1,7 +1,7 @@
 // import 'package:algolia_helper_flutter/algolia_helper_flutter.dart';
 import 'package:algoliasearch/algoliasearch.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/algolia_search_client.dart';
@@ -11,6 +11,8 @@ import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/common/widgets/searchbar_widget.dart';
 import 'package:spectraven/core/models/catering_model.dart';
 import 'package:spectraven/common/helpers/hits_page.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/features/marketplace/catering/catering_item.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
@@ -81,13 +83,17 @@ class _MarketplaceCateringState extends State<MarketplaceCatering> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(
-          middle: Text("Catering"),
+    return AppScaffold(
+        appBar: AppBar(
+          title: const Text('Catering',
+              style: TextStyle(
+                  color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: AppColors.textPrimary),
         ),
-        child: SafeArea(
-            child: Padding(
-          padding: EdgeInsets.all(24),
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -158,6 +164,6 @@ class _MarketplaceCateringState extends State<MarketplaceCatering> {
               ),
             ],
           ),
-        )));
+        ));
   }
 }

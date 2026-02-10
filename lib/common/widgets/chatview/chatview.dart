@@ -20,7 +20,7 @@
  * SOFTWARE.
  */
 
-library;
+library chatview;
 
 export 'src/widgets/chat_view.dart';
 export 'src/models/models.dart';

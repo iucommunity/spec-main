@@ -17,16 +17,15 @@ import 'package:spectraven/common/widgets/event_widget/venue_select_mode.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/common/widgets/qr_scanner.dart';
 import 'package:spectraven/common/widgets/slide_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/blockchain_service.dart';
 import 'package:spectraven/core/services/event_service.dart';
-
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/event_budget_widget.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/event_guest_widget.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/ticket_sales_widget.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:reown_appkit/reown_appkit.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/venue_dropdown.dart';
@@ -40,7 +39,7 @@ class MyEventDetailPage extends StatefulWidget {
 
 class _MyEventDetailPageState extends State<MyEventDetailPage> {
   late Stream<DocumentSnapshot> stream;
-  EventModel? _currentEvent; // keep latest event for navbar delete
+  EventModel? _currentEvent;
   bool isEditable = false;
 
   @override
@@ -54,26 +53,37 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-          middle: const Text("Event Detail"),
-          trailing: isEditable
-              ? IconButton(
-                  onPressed: () {
-                    if (_currentEvent != null) {
-                      onDelete(_currentEvent!);
-                    } else {
-                      AppHelper.showAlert(
-                          context: context, content: 'Event not loaded yet');
-                    }
-                  },
-                  icon: Icon(
-                    IconlyLight.delete,
-                    size: 24,
-                  ),
-                )
-              : null),
-      child: SafeArea(
+    return AppScaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        title: const Text(
+          'Event Detail',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        iconTheme: const IconThemeData(color: AppColors.textPrimary),
+        actions: [
+          if (isEditable)
+            IconButton(
+              onPressed: () {
+                if (_currentEvent != null) {
+                  onDelete(_currentEvent!);
+                } else {
+                  AppHelper.showAlert(
+                      context: context, content: 'Event not loaded yet');
+                }
+              },
+              icon: const Icon(IconlyLight.delete, size: 24),
+            ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
         child: StreamBuilder<DocumentSnapshot>(
           stream: stream,
           builder: (context, snapshot) {
@@ -85,7 +95,6 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
               snapshot.data!.data() as Map<String, dynamic>,
               widget.eventId,
             );
-            // store latest event for navbar delete action (no setState to avoid rebuild loops)
             _currentEvent = event;
 
             isEditable = event.userId == AuthService.me!.uid &&
@@ -102,101 +111,128 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                   spacing: 24,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Image slide with edit button overlay
+                    // ── Image slider ──
                     if (event.imageUrls.isNotEmpty)
-                      Stack(
-                        children: [
-                          SlideWidget(imageUrls: event.imageUrls),
-                          if (isEditable)
-                            Positioned(
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                        child: Stack(
+                          children: [
+                            SlideWidget(imageUrls: event.imageUrls),
+                            if (isEditable)
+                              Positioned(
                                 right: 8,
                                 top: 8,
                                 child: IconButton(
-                                    style: IconButton.styleFrom(
-                                      backgroundColor:
-                                          Colors.black.withAlpha(100),
-                                    ),
-                                    onPressed: () => onEditImages(event),
-                                    icon: Icon(
-                                      IconlyLight.edit,
-                                      color: Colors.white,
-                                    )))
-                        ],
+                                  style: IconButton.styleFrom(
+                                    backgroundColor:
+                                        Colors.black.withValues(alpha: 0.4),
+                                  ),
+                                  onPressed: () => onEditImages(event),
+                                  icon: const Icon(
+                                    IconlyLight.edit,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    // Title with edit button
+
+                    // ── Title ──
                     RichText(
                         text: TextSpan(children: [
                       TextSpan(
-                          text: event.name,
-                          style: TextStyles.h2
-                              .copyWith(color: ColorConstants.typo)),
+                        text: event.name,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
                       if (isEditable)
                         WidgetSpan(
                             child: _buildEditButton(
-                                onTap: () => onEditTitle(event)))
+                                onTap: () => onEditTitle(event))),
                     ])),
-                    // Date/time and venue block
+
+                    // ── Date/time & venue ──
                     Column(
                       spacing: 8,
                       children: [
-                        // Date/time row with edit
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Icon(IconlyLight.calendar,
-                                size: 20, color: ColorConstants.neutral2),
+                                size: 20, color: AppColors.textSecondary),
                             const SizedBox(width: 8),
                             Expanded(
                               child: RichText(
                                   text: TextSpan(children: [
                                 TextSpan(
-                                    text: formatDateTimeRange(
-                                        event.start, event.end),
-                                    style: TextStyles.s14w400.copyWith(
-                                        color: ColorConstants.neutral2)),
+                                  text: formatDateTimeRange(
+                                      event.start, event.end),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                                 if (isEditable)
                                   WidgetSpan(
                                       alignment: PlaceholderAlignment.middle,
                                       child: _buildEditButton(
-                                          onTap: () => onEditDateTime(event)))
+                                          onTap: () => onEditDateTime(event))),
                               ])),
                             ),
                           ],
                         ),
-                        // Venue row with edit
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Icon(IconlyLight.location,
-                                size: 20, color: ColorConstants.neutral2),
+                                size: 20, color: AppColors.textSecondary),
                             const SizedBox(width: 8),
                             Expanded(child: _buildVenue(event, isEditable)),
                           ],
-                        )
+                        ),
                       ],
                     ),
-                    // Description with edit
+
+                    // ── Description ──
                     Column(
                         spacing: 8,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("About Event", style: TextStyles.h4),
+                          const Text(
+                            'About Event',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
                           RichText(
                               text: TextSpan(children: [
                             TextSpan(
-                                text: event.description,
-                                style: TextStyles.text
-                                    .copyWith(color: ColorConstants.typo)),
+                              text: event.description,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: AppColors.textSecondary,
+                                height: 1.5,
+                              ),
+                            ),
                             if (isEditable)
                               WidgetSpan(
                                   child: _buildEditButton(
-                                      onTap: () => onEditDescription(event)))
-                          ]))
+                                      onTap: () => onEditDescription(event))),
+                          ])),
                         ]),
-                    EventTasksWidget(
-                      event: event,
-                      isEditable: isEditable,
-                    ),
+
+                    // ── Sections ──
+                    if (event.status == 'editable')
+                      EventTasksWidget(
+                        event: event,
+                        isEditable: isEditable,
+                      ),
                     EventBudgetWidget(
                       event: event,
                       isEditable: isEditable,
@@ -218,13 +254,12 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
   Widget _buildEditButton({required VoidCallback onTap}) {
     return GestureDetector(
         onTap: onTap,
-        child: Padding(
+        child: const Padding(
             padding: EdgeInsets.only(left: 8),
             child: Icon(
               IconlyLight.edit,
-              // Icons.edit_outlined,
               size: 20,
-              color: ColorConstants.primaryBlue,
+              color: AppColors.primary,
             )));
   }
 
@@ -233,16 +268,24 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(children: [
-          Text(event.venueTitle ?? "Venue Not Set",
-              style:
-                  TextStyles.s14w400.copyWith(color: ColorConstants.neutral2)),
+          Text(
+            event.venueTitle ?? "Venue Not Set",
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
+          ),
           if (isEditable && event.venueId == null)
             _buildEditButton(onTap: () => _showVenueSelection()),
         ]),
         if (event.fullAddress != null)
-          Text(event.fullAddress!,
-              style:
-                  TextStyles.s14w400.copyWith(color: ColorConstants.neutral3)),
+          Text(
+            event.fullAddress!,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textMuted,
+            ),
+          ),
         if (isEditable && event.venueId != null)
           _buildEditButton(onTap: () => _showVenueSelection()),
       ],
@@ -319,27 +362,27 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     } else {
       AppHelper.setShowLoading(true);
       try {
-        String? walletAddress = ReownHelper().getWalletAddress();
-        if (walletAddress == null) {
+        String? wallet_address = ReownHelper().getWalletAddress();
+        if (wallet_address == null) {
           AppHelper.showAlert(context: context, content: 'Connect your wallet');
           return;
         }
         final result = await BlockchainService.generateTransactionParams(
-            event.contractAddress!, walletAddress, 'cancel', {});
+            event.contractAddress!, wallet_address, 'cancel', {});
         AppHelper.setShowLoading(false);
         final sig = await ReownHelper().appKitModal.request(
             topic: ReownHelper().appKitModal.session!.topic ?? '',
             chainId: 'eip155:${result.data['domain']['chainId']}',
             request: SessionRequestParams(
                 method: 'eth_signTypedData_v4',
-                params: [walletAddress, jsonEncode(result.data)]));
+                params: [wallet_address, jsonEncode(result.data)]));
 
         AppHelper.setShowLoading(true);
         final splitted1 = AppHelper().splitSignature(sig);
         await BlockchainService.relayTransaction(
             result.data['message']['functionSignature'],
             event.contractAddress!,
-            walletAddress,
+            wallet_address,
             splitted1);
         Navigator.pop(context);
       } on FirebaseFunctionsException catch (e) {
@@ -355,14 +398,18 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
   }
 
   void _showQrScanner(EventModel event) {
-    showCupertinoModalPopup(
+    showModalBottomSheet(
       context: context,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
+      ),
       builder: (_) => QrScanner(eventId: event.id),
     );
   }
 
-  // MARK: - Edit handlers (placeholders)
-  // Replace these with real implementations (popups/navigations/etc.)
+  // MARK: - Edit handlers
 
   void onEditTitle(EventModel event) {
     AppHelper.setShowLoading(true);
@@ -379,6 +426,7 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 12),
@@ -441,6 +489,7 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 12),
@@ -503,14 +552,14 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
         if (event.visibility == 'private') {
           await EventService.updateEventDateTime(widget.eventId, start, end);
         } else {
-          String? walletAddress = ReownHelper().getWalletAddress();
-          if (walletAddress == null) {
+          String? wallet_address = ReownHelper().getWalletAddress();
+          if (wallet_address == null) {
             AppHelper.showAlert(
                 context: context, content: 'Connect your walllet');
           }
           try {
             final result = await BlockchainService.generateTransactionParams(
-                event.contractAddress!, walletAddress!, 'updateTime', {
+                event!.contractAddress!, wallet_address!, 'updateTime', {
               'start': start.seconds * 1000,
               'end': end.seconds * 1000,
             });
@@ -520,14 +569,14 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                 chainId: 'eip155:${result.data['domain']['chainId']}',
                 request: SessionRequestParams(
                     method: 'eth_signTypedData_v4',
-                    params: [walletAddress, jsonEncode(result.data)]));
+                    params: [wallet_address, jsonEncode(result.data)]));
 
             AppHelper.setShowLoading(true);
             final splitted1 = AppHelper().splitSignature(sig);
             await BlockchainService.relayTransaction(
                 result.data['message']['functionSignature'],
-                event.contractAddress!,
-                walletAddress,
+                event!.contractAddress!,
+                wallet_address,
                 splitted1);
             Navigator.pop(context);
             AppHelper.setShowLoading(false);

@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/features/invitations/invitation_card.dart';
 
@@ -30,61 +32,85 @@ class _InvitationsPageState extends State<InvitationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      navigationBar: const CupertinoNavigationBar(
-        middle: Text('Invitations'),
+    return AppScaffold(
+      appBar: AppBar(
+        title: const Text('Invitations',
+            style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w600)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: AppColors.textPrimary),
       ),
-      child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: SizedBox(
-                width: double.infinity,
-                child: CupertinoSlidingSegmentedControl<int>(
-                  groupValue: _selectedSegment,
-                  onValueChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedSegment = value;
-                      });
-                    }
-                  },
-                  children: const {
-                    0: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text('Received'),
-                    ),
-                    1: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text('Accepted'),
-                    ),
-                  },
-                ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppColors.glassFill,
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                border: Border.all(color: AppColors.glassBorder),
+              ),
+              child: Row(
+                children: [
+                  _buildTab('Received', 0),
+                  _buildTab('Accepted', 1),
+                ],
               ),
             ),
-            Expanded(
-              child: FirestoreListView.separated(
-                query: _selectedSegment == 0 ? receivedQuery : acceptedQuery,
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                loadingBuilder: (context) => const LoadingOverlay(),
-                errorBuilder: (context, obj, trace) => const NoDataWidget(
-                  text: 'No Invitations',
-                ),
-                emptyBuilder: (context) => const NoDataWidget(
-                  text: 'No Invitations',
-                ),
-                itemBuilder: (context, snapshot) {
-                  final data = snapshot.data();
-                  return InvitationCard(
-                    event: data['event'] as Map<String, dynamic>,
-                    status: data['attending_status'] as String? ?? 'Pending',
-                  );
-                },
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: FirestoreListView.separated(
+              query: _selectedSegment == 0 ? receivedQuery : acceptedQuery,
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              loadingBuilder: (context) => const LoadingOverlay(),
+              errorBuilder: (context, obj, trace) => const NoDataWidget(
+                text: 'No Invitations',
               ),
+              emptyBuilder: (context) => const NoDataWidget(
+                text: 'No Invitations',
+              ),
+              itemBuilder: (context, snapshot) {
+                final data = snapshot.data();
+                return InvitationCard(
+                  event: data['event'] as Map<String, dynamic>,
+                  status: data['attending_status'] as String? ?? 'Pending',
+                );
+              },
+              separatorBuilder: (context, index) =>
+                  const SizedBox(height: 12),
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTab(String label, int index) {
+    final isSelected = _selectedSegment == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedSegment = index),
+        child: AnimatedContainer(
+          duration: AppDurations.fast,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadii.xs),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+              color: isSelected ? Colors.white : AppColors.textSecondary,
+            ),
+          ),
         ),
       ),
     );

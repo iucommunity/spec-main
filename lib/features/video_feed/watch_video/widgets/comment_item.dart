@@ -1,4 +1,5 @@
 import 'package:spectraven/common/widgets/avatar_widget.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/models/comment_model.dart';
 import 'package:flutter/material.dart';
 import 'package:timeago/timeago.dart' as timeago;
@@ -26,10 +27,11 @@ class CommentItem extends StatelessWidget {
                       style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          height: 1.4)),
+                          height: 1.4,
+                          color: AppColors.textPrimary)),
                   Text(timeago.format(comment.createdAt.toDate()),
                       style: const TextStyle(
-                          color: Color(0xFF9BA2A6),
+                          color: AppColors.textMuted,
                           fontSize: 13,
                           fontWeight: FontWeight.w400,
                           height: 1.3)),
@@ -39,7 +41,8 @@ class CommentItem extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w400,
-                        height: 1.4))
+                        height: 1.4,
+                        color: AppColors.textSecondary))
               ]))
         ]));
   }

@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/models/task_model.dart';
 import 'package:flutter/material.dart';
@@ -26,29 +26,27 @@ class _EventTasksWidgetState extends State<EventTasksWidget> {
 
   @override
   Widget build(BuildContext context) {
-    // Sort tasks: undone first, done last
     final sortedTasks = [...widget.event.tasks]
       ..sort((a, b) => (a.isDone ? 1 : 0).compareTo(b.isDone ? 1 : 0));
 
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 3,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildTasksHeader(),
-            if (showTasks && sortedTasks.isNotEmpty)
-              Column(
-                children: sortedTasks
-                    .map((task) => _buildSimpleTaskItem(task))
-                    .toList(),
-              ),
-          ],
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildTasksHeader(),
+          if (showTasks && sortedTasks.isNotEmpty)
+            Column(
+              children: sortedTasks
+                  .map((task) => _buildSimpleTaskItem(task))
+                  .toList(),
+            ),
+        ],
       ),
     );
   }
@@ -56,11 +54,18 @@ class _EventTasksWidgetState extends State<EventTasksWidget> {
   Widget _buildTasksHeader() {
     return Row(
       children: [
-        Text("Tasks", style: TextStyles.h5),
+        const Text(
+          'Tasks',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
         const Spacer(),
         if (widget.isEditable)
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add, color: AppColors.primary),
             iconSize: 24,
             visualDensity: VisualDensity.compact,
             onPressed: () {
@@ -73,6 +78,7 @@ class _EventTasksWidgetState extends State<EventTasksWidget> {
         IconButton(
           icon: Icon(
             showTasks ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+            color: AppColors.textSecondary,
           ),
           iconSize: 24,
           visualDensity: VisualDensity.compact,
@@ -89,16 +95,14 @@ class _EventTasksWidgetState extends State<EventTasksWidget> {
           visualDensity: VisualDensity.compact,
           icon: Icon(
             task.isDone ? Icons.check_box : Icons.check_box_outline_blank,
-            color: task.isDone ? Colors.green : Colors.grey,
+            color: task.isDone ? AppColors.success : AppColors.textMuted,
           ),
           onPressed: () async {
             try {
-              // Toggle locally
               setState(() {
                 task.isDone = !task.isDone;
               });
 
-              // Push update to Firestore
               await FirebaseFirestore.instance
                   .collection('events')
                   .doc(widget.event.id)
@@ -106,7 +110,6 @@ class _EventTasksWidgetState extends State<EventTasksWidget> {
                 'tasks': widget.event.tasks.map((t) => t.toMap()).toList(),
               });
             } catch (e) {
-              // Revert if Firestore fails
               setState(() {
                 task.isDone = !task.isDone;
               });
@@ -122,11 +125,12 @@ class _EventTasksWidgetState extends State<EventTasksWidget> {
           child: Text(
             task.name,
             overflow: TextOverflow.ellipsis,
-            style: TextStyles.text.copyWith(
+            style: TextStyle(
+              fontSize: 14,
               decoration: task.isDone
                   ? TextDecoration.lineThrough
                   : TextDecoration.none,
-              color: task.isDone ? ColorConstants.neutral3 : null,
+              color: task.isDone ? AppColors.textMuted : AppColors.textPrimary,
             ),
           ),
         ),
@@ -149,7 +153,7 @@ class _EventTasksWidgetState extends State<EventTasksWidget> {
                 );
               }
             },
-            icon: Icon(IconlyLight.delete))
+            icon: const Icon(IconlyLight.delete, color: AppColors.error))
       ],
     );
   }

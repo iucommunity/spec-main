@@ -1,5 +1,5 @@
 /// A widget based custom info window for google_maps_flutter package.
-library;
+library custom_info_window;
 
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -42,13 +42,16 @@ class CustomInfoWindow extends StatefulWidget {
   /// Width of [CustomInfoWindow].
   final double width;
 
-  const CustomInfoWindow({super.key, 
+  const CustomInfoWindow({
     required this.controller,
     this.offset = 50,
     this.height = 50,
     this.width = 100,
-  })  : assert(offset != null),
+  })  : assert(controller != null),
+        assert(offset != null),
+        assert(height != null),
         assert(height >= 0),
+        assert(width != null),
         assert(width >= 0);
 
   @override
@@ -95,6 +98,8 @@ class _CustomInfoWindowState extends State<CustomInfoWindow> {
 
   /// Assign the [Widget] and [Marker]'s [LatLng].
   void _addInfoWindow(Widget child, LatLng latLng) {
+    assert(child != null);
+    assert(latLng != null);
     _child = child;
     _latLng = latLng;
     _updateInfoWindow();
@@ -125,10 +130,10 @@ class _CustomInfoWindowState extends State<CustomInfoWindow> {
                 _latLng == null)
             ? false
             : true,
-        child: SizedBox(
+        child: Container(
+          child: _child,
           height: widget.height,
           width: widget.width,
-          child: _child,
         ),
       ),
     );

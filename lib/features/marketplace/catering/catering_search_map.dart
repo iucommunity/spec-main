@@ -50,10 +50,10 @@ class _CateringSearchMapState extends State<CateringSearchMap>
         }
 
         final caterings = <CateringModel>[];
-        for (var doc in snapshot.data!.docs) {
+        snapshot.data!.docs.forEach((doc) {
           caterings.add(CateringModel.fromMap(
               doc.data() as Map<String, dynamic>, doc.id));
-        }
+        });
 
         return Stack(
           children: [

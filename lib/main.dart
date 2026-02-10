@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_size/flutter_keyboard_size.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/theme.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/utils/localization/localization_manager.dart';
 import 'package:spectraven/firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:spectraven/core/utils/router/router_manager.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
@@ -107,24 +107,15 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ReownAppKitModalTheme(
+        isDarkMode: true,
         child: KeyboardSizeProvider(
             child: IconTheme(
-                data: CupertinoIconThemeData(color: ColorConstants.icon),
-                child: CupertinoApp.router(
+                data: const IconThemeData(color: AppColors.icon),
+                child: MaterialApp.router(
                     localizationsDelegates: context.localizationDelegates,
                     supportedLocales: context.supportedLocales,
                     locale: context.locale,
-                    theme: CupertinoThemeData(
-                        scaffoldBackgroundColor: ColorConstants.backgroundColor,
-                        primaryColor: ColorConstants.primaryBlue,
-                        barBackgroundColor: Colors.transparent,
-                        textTheme: CupertinoTextThemeData(
-                          textStyle: TextStyle(color: ColorConstants.typo),
-                          navActionTextStyle:
-                              TextStyle(color: ColorConstants.typo),
-                          navTitleTextStyle: TextStyles.h4
-                              .copyWith(color: ColorConstants.typo),
-                        )),
+                    theme: AppTheme.materialTheme,
                     title: 'SpectraVen',
                     debugShowCheckedModeBanner: false,
                     routerConfig: routerConfig,

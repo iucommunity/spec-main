@@ -38,7 +38,7 @@ import 'send_message_widget.dart';
 
 class ChatView extends StatefulWidget {
   const ChatView({
-    super.key,
+    Key? key,
     required this.chatController,
     this.onSendTap,
     this.profileCircleConfig,
@@ -69,7 +69,8 @@ class ChatView extends StatefulWidget {
   })  : chatBackgroundConfig =
             chatBackgroundConfig ?? const ChatBackgroundConfiguration(),
         chatViewStateConfig =
-            chatViewStateConfig ?? const ChatViewStateConfiguration();
+            chatViewStateConfig ?? const ChatViewStateConfiguration(),
+        super(key: key);
 
   /// Provides configuration related to user profile circle avatar.
   final ProfileCircleConfiguration? profileCircleConfig;

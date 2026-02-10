@@ -99,18 +99,25 @@ class _VideoViewerState extends State<VideoViewer> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return controller == null || !controller!.value.isInitialized
         ? const LoadingOverlay()
-        : Center(
-            child: GestureDetector(
-                onTap: () {
-                  if (widget.showLive) return;
-                  if (controller!.value.isPlaying) {
-                    controller!.pause();
-                  } else {
-                    controller!.play();
-                  }
-                },
-                child: AspectRatio(
-                    aspectRatio: controller!.value.aspectRatio,
-                    child: VideoPlayer(controller!))));
+        : GestureDetector(
+            onTap: () {
+              if (widget.showLive) return;
+              if (controller!.value.isPlaying) {
+                controller!.pause();
+              } else {
+                controller!.play();
+              }
+            },
+            child: SizedBox.expand(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: controller!.value.size.width,
+                  height: controller!.value.size.height,
+                  child: VideoPlayer(controller!),
+                ),
+              ),
+            ),
+          );
   }
 }

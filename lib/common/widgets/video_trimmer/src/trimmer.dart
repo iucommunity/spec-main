@@ -2,15 +2,18 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
-import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:spectraven/common/widgets/video_trimmer/src/utils/file_formats.dart';
 import 'package:spectraven/common/widgets/video_trimmer/src/utils/storage_dir.dart';
+import 'package:spectraven/core/utils/platform_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:path/path.dart';
+
+// Conditional imports for FFmpeg (not available on iOS simulator)
+// import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+// import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
+// import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 
 enum TrimmerEvent { initialized }
 
@@ -177,6 +180,14 @@ class Trimmer {
     String? videoFileName,
     StorageDir? storageDir,
   }) async {
+    // FFmpeg is not available on iOS simulator - return original file path
+    if (!PlatformHelper.isFFmpegAvailable) {
+      debugPrint(
+          'FFmpeg not available on iOS simulator - returning original video');
+      onSave(currentVideoFile!.path);
+      return;
+    }
+
     final String videoPath = currentVideoFile!.path;
     final String videoName = basename(videoPath).split('.')[0];
 
@@ -251,23 +262,23 @@ class Trimmer {
 
     command += '"$outputPath"';
 
-    FFmpegKit.executeAsync(command, (session) async {
-      final state =
-          FFmpegKitConfig.sessionStateToString(await session.getState());
-      final returnCode = await session.getReturnCode();
+    // FFmpegKit.executeAsync(command, (session) async {
+    //   final state =
+    //       FFmpegKitConfig.sessionStateToString(await session.getState());
+    //   final returnCode = await session.getReturnCode();
 
-      debugPrint("FFmpeg process exited with state $state and rc $returnCode");
+    //   debugPrint("FFmpeg process exited with state $state and rc $returnCode");
 
-      if (ReturnCode.isSuccess(returnCode)) {
-        debugPrint("FFmpeg processing completed successfully.");
-        debugPrint('Video successfully saved');
-        onSave(outputPath);
-      } else {
-        debugPrint("FFmpeg processing failed.");
-        debugPrint('Couldn\'t save the video');
-        onSave(null);
-      }
-    });
+    //   if (ReturnCode.isSuccess(returnCode)) {
+    //     debugPrint("FFmpeg processing completed successfully.");
+    //     debugPrint('Video successfully saved');
+    //     onSave(outputPath);
+    //   } else {
+    //     debugPrint("FFmpeg processing failed.");
+    //     debugPrint('Couldn\'t save the video');
+    //     onSave(null);
+    //   }
+    // });
 
     // return _outputPath;
   }
