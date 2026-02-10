@@ -143,7 +143,8 @@ class MyProfilePageState extends State<MyProfilePage> {
                     Center(
                       child: GestureDetector(
                         onTap: () {
-                          context.push('/browse_profile/${AuthService.me!.uid}');
+                          context
+                              .push('/browse_profile/${AuthService.me!.uid}');
                         },
                         child: Container(
                           width: double.infinity,
@@ -156,7 +157,8 @@ class MyProfilePageState extends State<MyProfilePage> {
                           child: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(IconlyLight.show, size: 20, color: Colors.white),
+                              Icon(IconlyLight.show,
+                                  size: 20, color: Colors.white),
                               SizedBox(width: 10),
                               Text(
                                 'View Public Profile',
