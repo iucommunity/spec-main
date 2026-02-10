@@ -26,11 +26,10 @@ class ActionButton extends StatelessWidget {
         backgroundColor:
             isActive ? AppColors.primary : Colors.transparent,
         shadowColor: Colors.transparent,
-        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
       ),
       onPressed: onPressed,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (icon != null) ...[
@@ -41,12 +40,16 @@ class ActionButton extends StatelessWidget {
             ),
             const SizedBox(width: 8),
           ],
-          Text(
-            buttonText,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: isActive ? Colors.white : AppColors.primary,
+          Flexible(
+            child: Text(
+              buttonText,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: isActive ? Colors.white : AppColors.primary,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
