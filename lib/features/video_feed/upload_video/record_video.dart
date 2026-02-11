@@ -92,6 +92,7 @@ class _RecordVideoState extends State<RecordVideo>
   void disposeInternal() {
     _flashModeControlRowAnimationController.dispose();
     _exposureModeControlRowAnimationController.dispose();
+    _focusModeControlRowAnimationController.dispose();
     if (controller != null) controller!.dispose();
   }
 
@@ -101,6 +102,10 @@ class _RecordVideoState extends State<RecordVideo>
     WidgetsBinding.instance.addObserver(this);
     getCameras().then((data) {
       cameras = data;
+      if (cameras.isEmpty) {
+        showInSnackBar('No camera found on this device.');
+        return;
+      }
       currentCameraIndex = 0;
       onNewCameraSelected(cameras[currentCameraIndex]);
     }).onError((e, s) {
@@ -126,8 +131,11 @@ class _RecordVideoState extends State<RecordVideo>
 
     if (state == AppLifecycleState.inactive) {
       cameraController.dispose();
+      controller = null;
     } else if (state == AppLifecycleState.resumed) {
-      _initializeCameraController(cameraController.description);
+      if (cameras.isNotEmpty) {
+        _initializeCameraController(cameras[currentCameraIndex]);
+      }
     }
   }
 
@@ -409,7 +417,6 @@ class _RecordVideoState extends State<RecordVideo>
       cameraDescription,
       ResolutionPreset.medium,
       enableAudio: enableAudio,
-      imageFormatGroup: ImageFormatGroup.jpeg,
     );
 
     controller = cameraController;
