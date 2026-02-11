@@ -188,7 +188,7 @@ class _ViewGuestsPageState extends State<ViewGuestsPage> {
   }
 
   Future<void> _onSendInvite() async {
-    AppHelper.showPopup(context, const ContactSelect(),
+    AppHelper.showPopup(context, ContactSelect(excludeEventId: widget.eventId),
         onPop: (contacts) async {
       if (contacts == null) return;
       AppHelper.setShowLoading(true);
