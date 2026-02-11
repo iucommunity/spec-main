@@ -32,9 +32,9 @@ class _VideoViewerState extends State<VideoViewer> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    super.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    controller!.dispose();
+    controller?.dispose();
+    super.dispose();
   }
 
   @override

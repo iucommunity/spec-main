@@ -250,11 +250,24 @@ class _VideoItemPageState extends State<VideoItemPage> {
 
   void _onTapCamera() {
     AppHelper.showPopup(context, _buildVideoFeedOption(), onPop: (result) {
-      if (result == 'live') {
-        context.push('/live_record_setting');
-      } else if (result == 'record') {
-        context.push('/record_video');
-      }
+      if (result == null) return;
+      // Pause the video feed before navigating so the media codec
+      // is released and the camera can access hardware resources.
+      setState(() => isHidden = true);
+      // Delay navigation to the next frame so the popup's Navigator
+      // transition finishes and the lock is released.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (result == 'live') {
+          context.push('/live_record_setting').then((_) {
+            if (mounted) setState(() => isHidden = false);
+          });
+        } else if (result == 'record') {
+          context.push('/record_video').then((_) {
+            if (mounted) setState(() => isHidden = false);
+          });
+        }
+      });
     });
   }
 
