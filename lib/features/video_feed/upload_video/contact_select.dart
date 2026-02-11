@@ -74,7 +74,9 @@ class _ContactSelectState extends State<ContactSelect> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Material(
+      color: Colors.transparent,
+      child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         // Header
@@ -247,6 +249,7 @@ class _ContactSelectState extends State<ContactSelect> {
                 },
         ),
       ],
+    ),
     );
   }
 }
