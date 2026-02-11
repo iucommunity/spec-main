@@ -5,8 +5,8 @@ import 'dart:developer';
 import 'dart:io';
 import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:spectraven/core/utils/platform_helper.dart';
+import 'package:spectraven/design/tokens.dart';
 
 // Conditional imports for FFmpeg (not available on iOS simulator)
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
@@ -14,7 +14,6 @@ import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 
 import 'package:go_router/go_router.dart';
-import 'package:iconly/iconly.dart';
 
 import 'package:spectraven/common/widgets/story_editor/src/const/const.dart';
 import 'package:spectraven/common/widgets/story_editor/src/const/filters.dart';
@@ -23,7 +22,6 @@ import 'package:spectraven/common/widgets/story_editor/src/utils/utils.dart';
 import 'package:spectraven/common/widgets/story_editor/src/views/main_control_views/filters_view.dart';
 import 'package:spectraven/common/widgets/story_editor/src/views/main_control_views/trimmer_view.dart';
 import 'package:spectraven/common/widgets/video_trimmer/src/trimmer.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 
 import 'package:spectraven/features/video_feed/upload_video/export_result.dart';
 import 'package:flutter/material.dart';
@@ -101,25 +99,39 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
     return Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [0.5, 1, 2, 3, 4].map((val) {
+          final isActive = speed == val;
           return GestureDetector(
               onTap: () {
                 setState(() {
                   speed = val.toDouble();
                   _trimmer.setPlaybackSpeed(speed);
-                  // controller. video.setPlaybackSpeed(speed);
                 });
               },
-              child: Container(
+              child: AnimatedContainer(
+                  duration: AppDurations.fast,
                   width: 48,
                   height: 48,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: speed == val
-                          ? ColorConstants.primaryBlue
-                          : Colors.transparent),
+                    shape: BoxShape.circle,
+                    gradient: isActive ? AppGradients.primary : null,
+                    color: isActive ? null : Colors.transparent,
+                    border: isActive
+                        ? null
+                        : Border.all(
+                            color: AppColors.glassBorder, width: 1),
+                    boxShadow: isActive ? AppEffects.glowShadow : null,
+                  ),
                   child: Text("${val}x",
-                      style: TextStyles.h4.copyWith(color: Colors.white))));
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight:
+                            isActive ? FontWeight.w700 : FontWeight.w500,
+                        color: isActive
+                            ? Colors.white
+                            : AppColors.textSecondary,
+                        decoration: TextDecoration.none,
+                      ))));
         }).toList());
   }
 
@@ -163,10 +175,6 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
   void onCompleted(String path) {
     _isExporting.value = false;
     if (!mounted) return;
-    // showDialog(
-    //   context: context,
-    //   builder: (_) => VideoResultPopup(video: File(path)),
-    // );
     context.push('/post_video', extra: {'videoPath': path});
   }
 
@@ -330,45 +338,11 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return ScaffoldMessenger(
-        child: CupertinoPageScaffold(
-            navigationBar: CupertinoNavigationBar(
-                middle: const Text("Edit Video"),
-                trailing: GestureDetector(
-                    onTap: _exportVideo,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF4A7DFF), Color(0xFF6FA0FF)],
-                        ),
-                        borderRadius: BorderRadius.circular(100),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x404A7DFF),
-                            blurRadius: 12,
-                          ),
-                        ],
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Continue',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          SizedBox(width: 4),
-                          Icon(Icons.arrow_forward_rounded,
-                              color: Colors.white, size: 18),
-                        ],
-                      ),
-                    ))),
-            child: SafeArea(
+    return Container(
+        decoration: const BoxDecoration(gradient: AppGradients.background),
+        child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: SafeArea(
                 child: ValueListenableBuilder(
                     valueListenable: stickersList,
                     builder: (context, stickerListValue, child) {
@@ -380,12 +354,32 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
                                 widget.controller.editingModeNotifier,
                             builder: (BuildContext context,
                                 StoryEditingModes mode, Widget? child) {
-                              return Column(spacing: 8, children: [
+                              return Column(children: [
+                                // ── Top bar: back + title ──
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
+                                  child: Row(children: [
+                                    IconButton(
+                                      onPressed: () =>
+                                          Navigator.of(context).pop(),
+                                      icon: const Icon(
+                                          Icons.arrow_back_ios_new_rounded,
+                                          color: AppColors.textPrimary,
+                                          size: 20),
+                                    ),
+                                    const Spacer(),
+                                    const Spacer(),
+                                  ]),
+                                ),
+
+                                // ── Video preview area ──
                                 Expanded(
                                     child: Stack(children: [
                                   Align(
                                       alignment: Alignment.bottomCenter,
                                       child: Material(
+                                          color: Colors.transparent,
                                           child: TrimmerView(
                                               key: key,
                                               selectedFilter: selectedFilter,
@@ -399,6 +393,8 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
                                                   StoryEditingModes.trim,
                                               onTrimCompleted: (file) async {},
                                               file: widget.video))),
+
+                                  // ── Right-side tool icons ──
                                   if (widget.controller.editingModeSelected !=
                                       StoryEditingModes.text)
                                     Align(
@@ -455,6 +451,8 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
                                             selectedFilter: selectedFilter,
                                             video: widget.video,
                                             controller: widget.controller)),
+
+                                  // ── Bottom panels (filters / speed / shape / stickers) ──
                                   if (widget.controller.editingModeSelected !=
                                           StoryEditingModes.none &&
                                       widget.controller.editingModeSelected !=
@@ -468,17 +466,28 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
                                         child: ClipRRect(
                                             borderRadius:
                                                 const BorderRadius.vertical(
-                                              top: Radius.circular(24),
+                                              top: Radius.circular(
+                                                  AppRadii.xl),
                                             ),
                                             child: BackdropFilter(
                                                 filter: ImageFilter.blur(
-                                                    sigmaX: 25, sigmaY: 25),
+                                                    sigmaX: AppEffects
+                                                        .activeBlurSigma,
+                                                    sigmaY: AppEffects
+                                                        .activeBlurSigma),
                                                 child: Container(
                                                     padding:
                                                         const EdgeInsets.all(
                                                             20),
-                                                    color:
-                                                        const Color(0x8C232323),
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                          AppColors.glassFill,
+                                                      border: Border(
+                                                          top: BorderSide(
+                                                              color: AppColors
+                                                                  .glassBorder,
+                                                              width: 1)),
+                                                    ),
                                                     child: widget.controller
                                                                 .editingModeSelected ==
                                                             StoryEditingModes
@@ -524,29 +533,135 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
                                                                           });
                                                                         })
                                                                     : const SizedBox())))),
+
+                                  // ── Export progress overlay ──
                                   ValueListenableBuilder(
                                       valueListenable: _isExporting,
-                                      builder: (_, bool export,
+                                      builder: (_, bool isExporting,
                                               Widget? child) =>
-                                          AnimatedSize(
-                                            duration: kThemeAnimationDuration,
-                                            child: export ? child : null,
-                                          ),
-                                      child: AlertDialog(
-                                        backgroundColor:
-                                            const Color(0xff161616),
-                                        title: ValueListenableBuilder(
-                                          valueListenable: _exportingProgress,
-                                          builder: (_, double value, __) =>
-                                              Text(
-                                            "Exporting video ${(value * 100).ceil()}%",
-                                            style: const TextStyle(
-                                                fontSize: 12,
-                                                color: Colors.white),
-                                          ),
+                                          isExporting
+                                              ? Positioned.fill(
+                                                  child: ClipRRect(
+                                                  child: BackdropFilter(
+                                                      filter: ImageFilter.blur(
+                                                          sigmaX: 8,
+                                                          sigmaY: 8),
+                                                      child: Container(
+                                                          color: AppColors
+                                                              .background
+                                                              .withValues(
+                                                                  alpha: 0.6),
+                                                          alignment:
+                                                              Alignment.center,
+                                                          child: Container(
+                                                              padding:
+                                                                  const EdgeInsets
+                                                                      .all(
+                                                                      AppSpacing
+                                                                          .xxxl),
+                                                              decoration:
+                                                                  BoxDecoration(
+                                                                color: AppColors
+                                                                    .glassFillLight,
+                                                                borderRadius:
+                                                                    AppRadii
+                                                                        .cardBorder,
+                                                                border: Border.all(
+                                                                    color: AppColors
+                                                                        .glassBorder),
+                                                              ),
+                                                              child: Column(
+                                                                mainAxisSize:
+                                                                    MainAxisSize
+                                                                        .min,
+                                                                children: [
+                                                                  ValueListenableBuilder(
+                                                                    valueListenable:
+                                                                        _exportingProgress,
+                                                                    builder: (_,
+                                                                            double
+                                                                                value,
+                                                                            __) =>
+                                                                        Column(
+                                                                      mainAxisSize:
+                                                                          MainAxisSize
+                                                                              .min,
+                                                                      children: [
+                                                                        SizedBox(
+                                                                          width:
+                                                                              48,
+                                                                          height:
+                                                                              48,
+                                                                          child: CircularProgressIndicator(
+                                                                              value: value > 0 ? value : null,
+                                                                              strokeWidth: 3,
+                                                                              valueColor: const AlwaysStoppedAnimation(AppColors.primary),
+                                                                              backgroundColor: AppColors.glassBorder),
+                                                                        ),
+                                                                        const SizedBox(
+                                                                            height:
+                                                                                AppSpacing.lg),
+                                                                        Text(
+                                                                          'Exporting ${(value * 100).ceil()}%',
+                                                                          style:
+                                                                              const TextStyle(
+                                                                            fontSize:
+                                                                                14,
+                                                                            fontWeight:
+                                                                                FontWeight.w500,
+                                                                            color:
+                                                                                AppColors.textSecondary,
+                                                                          ),
+                                                                        ),
+                                                                      ],
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              )))),
+                                                ))
+                                              : const SizedBox.shrink()),
+                                ])),
+
+                                // ── Bottom Continue button ──
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      20, 12, 20, 8),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    height: 52,
+                                    child: GestureDetector(
+                                      onTap: _exportVideo,
+                                      child: Container(
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          gradient: AppGradients.primary,
+                                          borderRadius: AppRadii.pillBorder,
+                                          boxShadow: AppEffects.glowShadow,
                                         ),
-                                      ))
-                                ]))
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'Continue',
+                                              style: TextStyle(
+                                                color: AppColors.textOnPrimary,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            SizedBox(width: 8),
+                                            Icon(
+                                                Icons
+                                                    .arrow_forward_rounded,
+                                                color:
+                                                    AppColors.textOnPrimary,
+                                                size: 20),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ]);
                             },
                           );
