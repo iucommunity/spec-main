@@ -2,14 +2,17 @@ import 'dart:ui';
 
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
-import 'package:spectraven/common/components/action_button.dart';
-import 'package:spectraven/common/components/new/my_input.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
+import 'package:spectraven/common/components/new/my_input.dart';
 
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/services/video_service.dart';
 import 'package:spectraven/core/models/contact_model.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
+import 'package:spectraven/design/widgets/glass_card.dart';
+import 'package:spectraven/design/widgets/primary_cta_button.dart';
 
 import 'package:spectraven/features/video_feed/upload_video/event_select_modal/event_select_modal.dart';
 import 'package:spectraven/features/video_feed/upload_video/my_upchunk.dart';
@@ -32,6 +35,8 @@ class PostVideoState extends State<PostVideo> {
   Map setting = {'privacyOption': 0, 'allowedUsers': <ContactModel>[]};
   double progress = 0;
   EventModel? attachedEvent;
+  bool isPosting = false;
+
   @override
   void initState() {
     super.initState();
@@ -40,19 +45,17 @@ class PostVideoState extends State<PostVideo> {
 
   @override
   void dispose() {
-    super.dispose();
     descriptionController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(
-          middle: const Text("Post Video"),
-        ),
-        child: SafeArea(
+    return AppScaffold(
+        appBar: const GlassAppBar(title: 'Post Video'),
+        body: SafeArea(
             child: Padding(
-                padding: EdgeInsetsGeometry.all(24),
+                padding: AppSpacing.screenPadding,
                 child: Stack(children: [
                   Column(children: [
                     Expanded(
@@ -67,104 +70,157 @@ class PostVideoState extends State<PostVideo> {
                         controller: descriptionController,
                         keyboardType: TextInputType.multiline,
                       ),
-                      const Divider(height: 48),
-                      GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onTap: () async {
-                            if (FocusScope.of(context).hasFocus) {
-                              FocusScope.of(context).unfocus();
-                            } else {
-                              AppHelper.showPopup(
-                                  context, const EventSelectModal(),
-                                  onPop: (data) {
-                                if (mounted) {
+                      const SizedBox(height: AppSpacing.xxl),
+                      Divider(color: AppColors.divider, height: 1),
+                      const SizedBox(height: AppSpacing.xxl),
+                      _buildOptionRow(
+                        icon: IconlyLight.paper_negative,
+                        label: attachedEvent == null
+                            ? 'Attach Event'
+                            : 'Attached (${attachedEvent!.name})',
+                        onTap: () {
+                          if (FocusScope.of(context).hasFocus) {
+                            FocusScope.of(context).unfocus();
+                          } else {
+                            AppHelper.showPopup(
+                                context, const EventSelectModal(),
+                                onPop: (data) {
+                              if (mounted) {
+                                setState(() {
+                                  attachedEvent = data;
+                                });
+                              }
+                            });
+                          }
+                        },
+                        trailing: attachedEvent != null
+                            ? GestureDetector(
+                                onTap: () {
                                   setState(() {
-                                    attachedEvent = data;
+                                    attachedEvent = null;
                                   });
-                                }
-                              });
-                            }
-                          },
-                          child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Row(spacing: 10, children: [
-                                Icon(IconlyLight.paper_negative),
-                                Text(
-                                    attachedEvent == null
-                                        ? "Attach Event"
-                                        : "Attached(${attachedEvent!.name})",
-                                    style: TextStyles.field),
-                                if (attachedEvent != null)
-                                  GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          setState(() {
-                                            attachedEvent = null;
-                                          });
-                                        });
-                                      },
-                                      child: const Icon(Icons.close,
-                                          color: Colors.white))
-                              ]))),
-                      const SizedBox(height: 8),
-                      Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Row(spacing: 10, children: [
-                            Icon(IconlyLight.document),
-                            Text("Allow Comments", style: TextStyles.field),
-                            const Spacer(),
-                            SizedBox(
-                                height: 24,
-                                child: CupertinoSwitch(
-                                    activeTrackColor:
-                                        ColorConstants.primaryBlue,
-                                    value: allowComments,
-                                    onChanged: (val) {
-                                      setState(() {
-                                        allowComments = val;
-                                      });
-                                    }))
-                          ])),
-                      const SizedBox(height: 8),
-                      GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onTap: () async {
-                            if (FocusScope.of(context).hasFocus) {
-                              FocusScope.of(context).unfocus();
-                            } else {
-                              context.push('/post_video/privacy_setting',
-                                  extra: {'setting': setting});
-                            }
-                          },
-                          child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  spacing: 10,
-                                  children: [
-                                    Icon(IconlyLight.lock),
-                                    Text("Privacy Settings",
-                                        style: TextStyles.field),
-                                    const Spacer(),
-                                    const Icon(Icons.keyboard_arrow_right,
-                                        color: Color(0xffEAECED))
-                                  ]))),
-                      const SizedBox(height: 8),
+                                },
+                                child: const Icon(Icons.close_rounded,
+                                    color: AppColors.textMuted, size: 20))
+                            : const Icon(Icons.keyboard_arrow_right_rounded,
+                                color: AppColors.textMuted, size: 22),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _buildOptionRow(
+                        icon: IconlyLight.chat,
+                        label: 'Allow Comments',
+                        trailing: SizedBox(
+                            height: 24,
+                            child: CupertinoSwitch(
+                                activeTrackColor: AppColors.primary,
+                                value: allowComments,
+                                onChanged: (val) {
+                                  setState(() {
+                                    allowComments = val;
+                                  });
+                                })),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _buildOptionRow(
+                        icon: IconlyLight.lock,
+                        label: 'Privacy Settings',
+                        onTap: () {
+                          if (FocusScope.of(context).hasFocus) {
+                            FocusScope.of(context).unfocus();
+                          } else {
+                            context.push('/post_video/privacy_setting',
+                                extra: {'setting': setting});
+                          }
+                        },
+                        trailing: const Icon(Icons.keyboard_arrow_right_rounded,
+                            color: AppColors.textMuted, size: 22),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
                     ]))),
                     SizedBox(
                         width: double.infinity,
-                        child:
-                            ActionButton(buttonText: 'Post', onPressed: onPost))
+                        child: PrimaryCTAButton(
+                          text: 'Post',
+                          isLoading: isPosting,
+                          onPressed: onPost,
+                        ))
                   ]),
                   if (showUploadProgress)
                     Center(
-                        child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                            child: CircularPercentIndicator(
-                                progressColor: ColorConstants.primaryBlue,
-                                percent: progress / 100,
-                                radius: 30)))
+                        child: ClipRRect(
+                            borderRadius: AppRadii.cardBorder,
+                            child: BackdropFilter(
+                                filter:
+                                    ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                                child: Container(
+                                    padding: const EdgeInsets.all(
+                                        AppSpacing.xxxl),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.glassFill,
+                                      borderRadius: AppRadii.cardBorder,
+                                      border: Border.all(
+                                          color: AppColors.glassBorder),
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        CircularPercentIndicator(
+                                          progressColor: AppColors.primary,
+                                          backgroundColor:
+                                              AppColors.glassBorder,
+                                          percent: progress / 100,
+                                          radius: 30,
+                                          lineWidth: 4,
+                                          center: Text(
+                                            '${progress.toInt()}%',
+                                            style: const TextStyle(
+                                              color: AppColors.textPrimary,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(
+                                            height: AppSpacing.lg),
+                                        const Text(
+                                          'Uploading...',
+                                          style: TextStyle(
+                                            color: AppColors.textSecondary,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ],
+                                    )))))
                 ]))));
+  }
+
+  Widget _buildOptionRow({
+    required IconData icon,
+    required String label,
+    VoidCallback? onTap,
+    Widget? trailing,
+  }) {
+    return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: onTap,
+        child: GlassCardLite(
+            borderRadius: AppRadii.md,
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(children: [
+              Icon(icon, size: 20, color: AppColors.icon),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Text(label,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis)),
+              if (trailing != null) trailing,
+            ])));
   }
 
   onPost() async {

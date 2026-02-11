@@ -334,8 +334,40 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
         child: CupertinoPageScaffold(
             navigationBar: CupertinoNavigationBar(
                 middle: const Text("Edit Video"),
-                trailing: IconButton(
-                    onPressed: _exportVideo, icon: Icon(Icons.save_alt))),
+                trailing: GestureDetector(
+                    onTap: _exportVideo,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF4A7DFF), Color(0xFF6FA0FF)],
+                        ),
+                        borderRadius: BorderRadius.circular(100),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x404A7DFF),
+                            blurRadius: 12,
+                          ),
+                        ],
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Continue',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          SizedBox(width: 4),
+                          Icon(Icons.arrow_forward_rounded,
+                              color: Colors.white, size: 18),
+                        ],
+                      ),
+                    ))),
             child: SafeArea(
                 child: ValueListenableBuilder(
                     valueListenable: stickersList,

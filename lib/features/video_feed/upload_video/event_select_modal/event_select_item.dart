@@ -1,8 +1,8 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:flutter/material.dart';
 
 class EventSelectItem extends StatelessWidget {
@@ -13,54 +13,73 @@ class EventSelectItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card.outlined(
-      color: ColorConstants.backgroundColor,
-      surfaceTintColor: selected ? ColorConstants.primaryPurple : null,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 5,
-      child: Padding(
-          padding: EdgeInsetsGeometry.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(event.name,
-                  style: TextStyles.h3
-                      .copyWith(color: ColorConstants.primaryBlue)),
-              const SizedBox(
-                height: 16,
-              ),
-              Row(spacing: 6, children: [
-                Icon(
-                  IconlyLight.calendar,
-                  size: 16,
-                  color: ColorConstants.hint,
-                ),
+    return GlassCardLite(
+      borderRadius: AppRadii.md,
+      padding: const EdgeInsets.all(16),
+      shadows: selected ? AppEffects.glowShadow : null,
+      child: Container(
+        decoration: selected
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                border: Border.all(color: AppColors.primary, width: 1.5),
+              )
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
                 Expanded(
-                    child: Text(formatDateTimeRange(event.start, event.end),
-                        style: TextStyles.labelSmall
-                            .copyWith(color: ColorConstants.hint))),
-              ]),
-              const SizedBox(
-                height: 4,
+                  child: Text(event.name,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: selected
+                            ? AppColors.primary
+                            : AppColors.textPrimary,
+                      )),
+                ),
+                if (selected)
+                  const Icon(Icons.check_circle_rounded,
+                      color: AppColors.primary, size: 20),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(spacing: 6, children: [
+              const Icon(
+                IconlyLight.calendar,
+                size: 15,
+                color: AppColors.textMuted,
               ),
-              Row(
-                  spacing: 6,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      IconlyLight.location,
-                      size: 16,
-                      color: ColorConstants.hint,
+              Expanded(
+                  child: Text(formatDateTimeRange(event.start, event.end),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ))),
+            ]),
+            const SizedBox(height: 4),
+            Row(
+                spacing: 6,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    IconlyLight.location,
+                    size: 15,
+                    color: AppColors.textMuted,
+                  ),
+                  Expanded(
+                      child: Text(
+                    event.venueTitle ?? 'Not Set',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
                     ),
-                    Expanded(
-                        child: Text(
-                      event.venueTitle ?? 'Not Set',
-                      style: TextStyles.labelSmall
-                          .copyWith(color: ColorConstants.hint),
-                    ))
-                  ])
-            ],
-          )),
+                  ))
+                ])
+          ],
+        ),
+      ),
     );
   }
 }
