@@ -89,7 +89,7 @@ class EventGuestWidgetState extends State<EventGuestWidget> {
         borderRadius: BorderRadius.circular(AppRadii.md),
         border: Border.all(color: AppColors.glassBorder),
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -107,56 +107,100 @@ class EventGuestWidgetState extends State<EventGuestWidget> {
               ),
               if (editable)
                 GestureDetector(
-                    onTap: onManageGuests,
-                    child: const Row(children: [
-                      Text(
-                        'Manage',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.primary,
+                  onTap: onManageGuests,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: AppRadii.pillBorder,
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Manage',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.primary,
+                          ),
                         ),
-                      ),
-                      SizedBox(width: 4),
-                      Icon(
-                        Icons.arrow_circle_right_outlined,
-                        color: AppColors.primary,
-                        size: 18,
-                      ),
-                    ])),
+                        SizedBox(width: 4),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          color: AppColors.primary,
+                          size: 14,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 16),
-          _buildStatRow('Total Invites', totalInvites),
-          const SizedBox(height: 4),
-          _buildStatRow('Attending', acceptedCount),
-          _buildStatRow('Not Attending', declinedCount),
-          _buildStatRow('Pending', pendingCount),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: [
+              _buildStatPill(
+                totalInvites.toString(),
+                'Total',
+                AppColors.primary,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              _buildStatPill(
+                acceptedCount.toString(),
+                'Attending',
+                AppColors.success,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              _buildStatPill(
+                pendingCount.toString(),
+                'Pending',
+                AppColors.warning,
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildStatRow(String label, int count) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppColors.textSecondary,
+  Widget _buildStatPill(String count, String label, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          border: Border.all(color: color.withValues(alpha: 0.15)),
+        ),
+        child: Column(
+          children: [
+            Text(
+              count,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
-          ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
         ),
-        Text(
-          count.toString(),
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.primary,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
