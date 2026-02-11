@@ -274,7 +274,7 @@ class _VideoItemPageState extends State<VideoItemPage> {
   Widget _buildVideoFeedOption() {
     return Column(children: [
       GestureDetector(
-        onTap: () => Navigator.of(context).pop('record'),
+        onTap: () => Navigator.of(context, rootNavigator: true).pop('record'),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 16),
@@ -301,7 +301,7 @@ class _VideoItemPageState extends State<VideoItemPage> {
       ),
       const SizedBox(height: 14),
       GestureDetector(
-        onTap: () => Navigator.of(context).pop('live'),
+        onTap: () => Navigator.of(context, rootNavigator: true).pop('live'),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 16),
