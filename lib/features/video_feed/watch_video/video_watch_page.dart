@@ -84,6 +84,29 @@ class _VideoWatchPageState extends State<VideoWatchPage>
                     ? const MyVideoPage()
                     : LiveVideoPage(initialVideoId: widget.initialVideoId),
 
+        // Bottom-right add video FAB
+        Positioned(
+          bottom: 24 + MediaQuery.of(context).padding.bottom,
+          right: 16,
+          child: GestureDetector(
+            onTap: onTapCamera,
+            child: Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                gradient: AppGradients.primary,
+                shape: BoxShape.circle,
+                boxShadow: AppEffects.glowShadow,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.2),
+                ),
+              ),
+              child: const Icon(Icons.add_rounded,
+                  color: Colors.white, size: 28),
+            ),
+          ),
+        ),
+
         // Top-right menu toggle
         Positioned(
           top: topPad + 12,
@@ -205,72 +228,75 @@ class _VideoWatchPageState extends State<VideoWatchPage>
   }
 
   Widget _buildVideoFeedOption() {
-    return Builder(
-      builder: (context1) => Column(children: [
-        // Record a Video button
-        GestureDetector(
-          onTap: () => context.pop('record'),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            decoration: BoxDecoration(
-              gradient: AppGradients.primary,
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              boxShadow: AppEffects.glowShadow,
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(IconlyLight.video, color: Colors.white, size: 20),
-                SizedBox(width: 10),
-                Text('Record a Video',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                      letterSpacing: 0.3,
-                    )),
-              ],
-            ),
+    return Column(children: [
+      // Record a Video button
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () =>
+            Navigator.of(context, rootNavigator: true).pop('record'),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            gradient: AppGradients.primary,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            boxShadow: AppEffects.glowShadow,
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(IconlyLight.video, color: Colors.white, size: 20),
+              SizedBox(width: 10),
+              Text('Record a Video',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    letterSpacing: 0.3,
+                  )),
+            ],
           ),
         ),
-        const SizedBox(height: 14),
-        // Live Video button
-        GestureDetector(
-          onTap: () => context.pop('live'),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            decoration: BoxDecoration(
-              color: AppColors.glassFill,
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.error,
-                  ),
+      ),
+      const SizedBox(height: 14),
+      // Live Video button
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () =>
+            Navigator.of(context, rootNavigator: true).pop('live'),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            color: AppColors.glassFill,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            border:
+                Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.error,
                 ),
-                const SizedBox(width: 10),
-                const Text('Go Live',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                      letterSpacing: 0.3,
-                    )),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              const Text('Go Live',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                    letterSpacing: 0.3,
+                  )),
+            ],
           ),
         ),
-      ]),
-    );
+      ),
+    ]);
   }
 
   onTapCamera() {
