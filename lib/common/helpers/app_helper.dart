@@ -3,8 +3,10 @@ import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/core/models/user_model.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -197,24 +199,28 @@ class AppHelper {
         }
         return NavigationDecision.navigate;
       }));
-    return await showDialog(
+    final result = await showDialog(
         context: context,
         builder: (dcontext) {
           dialogContext = dcontext;
           return Scaffold(
-            // appBar: AppBar(
-            //   leading: IconButton(
-            //     color: Colors.white,
-            //     icon: const Icon(Icons.close),
-            //     onPressed: () => Navigator.of(dialogContext).pop(),
-            //   ),0
-            //   backgroundColor: Color(0xff161616),
-            //   title: Text('Create your account',
-            //       style: TextStyle(color: Colors.white)),
-            // ),
             body: WebViewWidget(controller: controller),
           );
         });
+    // Refresh cached user data so other pages see the updated
+    // stripe_account_id and onboardingFinished values.
+    if (result == true) {
+      try {
+        final snapshot = await FirebaseService.userCollection
+            .doc(AuthService.me!.uid)
+            .get();
+        if (snapshot.exists && snapshot.data() != null) {
+          AuthService.meDetail =
+              UserModel.fromJson(snapshot.data()!, snapshot.id);
+        }
+      } catch (_) {}
+    }
+    return result;
   }
 
   static void showAccountPage(BuildContext context) async {

@@ -77,35 +77,12 @@ class _VideoWatchPageState extends State<VideoWatchPage>
       body: Stack(children: [
         // Video feed
         selected == 0
-            ? const TrendingVideoPage()
+            ? TrendingVideoPage(onTapCamera: onTapCamera)
             : selected == 1
-                ? const FollowingVideoPage()
+                ? FollowingVideoPage(onTapCamera: onTapCamera)
                 : selected == 2
-                    ? const MyVideoPage()
+                    ? MyVideoPage(onTapCamera: onTapCamera)
                     : LiveVideoPage(initialVideoId: widget.initialVideoId),
-
-        // Bottom-right add video FAB
-        Positioned(
-          bottom: 24 + MediaQuery.of(context).padding.bottom,
-          right: 16,
-          child: GestureDetector(
-            onTap: onTapCamera,
-            child: Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                gradient: AppGradients.primary,
-                shape: BoxShape.circle,
-                boxShadow: AppEffects.glowShadow,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.2),
-                ),
-              ),
-              child: const Icon(Icons.add_rounded,
-                  color: Colors.white, size: 28),
-            ),
-          ),
-        ),
 
         // Top-right menu toggle
         Positioned(

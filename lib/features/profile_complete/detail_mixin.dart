@@ -95,6 +95,17 @@ mixin DetailMixin on State<ProfileCompletePage> {
         coordinates['latitude'] as double,
         coordinates['longitude'] as double,
       );
+      // Fetch the newly created user doc and cache it so that
+      // Edit Profile (and other pages) can read AuthService.meDetail.
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(AuthService.me!.uid)
+          .get();
+      if (snapshot.exists && snapshot.data() != null) {
+        AuthService.meDetail =
+            UserModel.fromJson(snapshot.data()!, snapshot.id);
+      }
+      if (!mounted) return;
       context.go('/my_events');
     } catch (e) {
       print('createProfile error: $e');

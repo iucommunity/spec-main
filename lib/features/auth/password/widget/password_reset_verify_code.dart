@@ -1,6 +1,6 @@
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:pinput/pinput.dart';
 part 'password_reset_verify_code_mixin.dart';
@@ -26,69 +26,78 @@ class _VerifyCodeState extends State<PasswordResetVerifyCode>
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
             children: [
               Text(
                 'We\'ve sent a verification code to ${widget.email}',
                 textAlign: TextAlign.center,
-                style: TextStyles.s13w400,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 48),
               Material(
+                  color: Colors.transparent,
                   child: Pinput(
-                controller: widget.pinController,
-                defaultPinTheme: defaultPinTheme,
-                separatorBuilder: (index) => const SizedBox(width: 8),
-                hapticFeedbackType: HapticFeedbackType.lightImpact,
-                onCompleted: (pin) {
-                  debugPrint('onCompleted: $pin');
-                },
-                onChanged: (value) {
-                  debugPrint('onChanged: $value');
-                },
-                cursor: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 9),
-                      width: 22,
-                      height: 1,
-                      color: ColorConstants.hint,
+                    controller: widget.pinController,
+                    defaultPinTheme: defaultPinTheme,
+                    separatorBuilder: (index) => const SizedBox(width: 8),
+                    hapticFeedbackType: HapticFeedbackType.lightImpact,
+                    onCompleted: (pin) {
+                      debugPrint('onCompleted: $pin');
+                    },
+                    onChanged: (value) {
+                      debugPrint('onChanged: $value');
+                    },
+                    cursor: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 9),
+                          width: 22,
+                          height: 1,
+                          color: AppColors.primary,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                focusedPinTheme: defaultPinTheme.copyWith(
-                  decoration: defaultPinTheme.decoration!.copyWith(
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                        color: ColorConstants.primaryBlue, width: 1.5),
-                  ),
-                ),
-                submittedPinTheme: defaultPinTheme.copyWith(
-                  decoration: defaultPinTheme.decoration!.copyWith(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: ColorConstants.primaryBlue, width: 1.5),
-                  ),
-                ),
-                errorPinTheme: defaultPinTheme.copyBorderWith(
-                  border: Border.all(color: Colors.redAccent),
-                ),
-              )),
-              const SizedBox(height: 48),
+                    focusedPinTheme: defaultPinTheme.copyWith(
+                      decoration: defaultPinTheme.decoration!.copyWith(
+                        borderRadius: BorderRadius.circular(AppRadii.xs),
+                        border:
+                            Border.all(color: AppColors.primary, width: 1.5),
+                      ),
+                    ),
+                    submittedPinTheme: defaultPinTheme.copyWith(
+                      decoration: defaultPinTheme.decoration!.copyWith(
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                        border:
+                            Border.all(color: AppColors.primary, width: 1.5),
+                      ),
+                    ),
+                    errorPinTheme: defaultPinTheme.copyBorderWith(
+                      border: Border.all(color: AppColors.error),
+                    ),
+                  )),
+              const SizedBox(height: 32),
               Align(
                   alignment: Alignment.centerRight,
                   child: GestureDetector(
                       onTap: onResend,
                       child: const Text(
-                        'Resend',
-                        style: TextStyle(color: ColorConstants.primaryBlue),
+                        'Resend Code',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.primary,
+                        ),
                       ))),
             ],
           ),
         ),
-        const SizedBox(height: 80),
+        const SizedBox(height: 40),
       ],
     );
   }

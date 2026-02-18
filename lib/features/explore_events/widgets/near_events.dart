@@ -19,12 +19,13 @@ class NearEvents extends StatefulWidget {
 class _NearEventsState extends State<NearEvents> {
   int _selectedIndex = 0;
 
+  // Display labels shown in the chips UI
   final List<String> _labels = [
-    "Live Music & Concerts",
+    'Music & Concerts',
     'Sports & Fitness',
     'Arts & Exhibitions',
-    'Food & Drink Festivals',
-    'Workshops & Networking'
+    'Food & Drink',
+    'Workshops & Networking',
   ];
 
   Query _buildQuery() {
@@ -45,6 +46,7 @@ class _NearEventsState extends State<NearEvents> {
         .collection('events')
         .where('visibility', isEqualTo: "public")
         .where('status', isEqualTo: 'editable')
+        .where('category', isEqualTo: _labels[_selectedIndex])
         .where('latitude', isGreaterThanOrEqualTo: latMin)
         .where('latitude', isLessThanOrEqualTo: latMax)
         .where('longitude', isGreaterThanOrEqualTo: lonMin)
@@ -95,7 +97,7 @@ class _NearEventsState extends State<NearEvents> {
   Widget _buildEventCard(EventModel event) {
     return GestureDetector(
         onTap: () {
-          context.push('/browse_event/${event.id}');
+          context.push('/explore_events/${event.id}');
         },
         child: FullImageEventWidget(event: event));
   }
