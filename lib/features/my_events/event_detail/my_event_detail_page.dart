@@ -260,11 +260,19 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
       future: FirebaseFirestore.instance
           .collection('videos')
           .where('event_id', isEqualTo: eventId)
+          .where(Filter.or(
+            Filter('who_can_see', isEqualTo: 'everyone'),
+            Filter('user.id', isEqualTo: AuthService.me!.uid),
+            Filter('allowed_users', arrayContains: AuthService.me!.uid),
+          ))
           .limit(1)
           .get(),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) return const SizedBox.shrink();
-        final hasVideo = snapshot.data!.docs.isNotEmpty;
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox.shrink();
+        }
+        final hasVideo =
+            snapshot.hasData && snapshot.data!.docs.isNotEmpty;
         if (hasVideo) {
           return GestureDetector(
             onTap: () {
@@ -278,13 +286,13 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                 Icon(
                   Icons.check_circle_rounded,
                   color: AppColors.success,
-                  size: 18,
+                  size: 20,
                 ),
                 SizedBox(width: 8),
                 Text(
                   'Attached Video',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 17,
                     fontWeight: FontWeight.w500,
                     color: AppColors.success,
                   ),
@@ -298,15 +306,15 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
             children: [
               Icon(
                 Icons.videocam_off_outlined,
-                color: AppColors.textMuted,
-                size: 18,
+                color: AppColors.textSecondary,
+                size: 20,
               ),
               SizedBox(width: 8),
               Text(
                 'No video attached',
                 style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textMuted,
+                  fontSize: 17,
+                  color: AppColors.textSecondary,
                 ),
               ),
             ],

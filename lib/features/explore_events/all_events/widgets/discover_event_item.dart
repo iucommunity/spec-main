@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/features/video_feed/attached_videos.dart';
@@ -27,16 +28,25 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
   }
 
   void _checkAttachedVideos() async {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('videos')
-        .where('event_id', isEqualTo: widget.event.id)
-        .limit(1)
-        .get();
-    if (mounted) {
-      setState(() {
-        _hasVideo = snapshot.docs.isNotEmpty;
-        _loaded = true;
-      });
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('videos')
+          .where('event_id', isEqualTo: widget.event.id)
+          .where(Filter.or(
+            Filter('who_can_see', isEqualTo: 'everyone'),
+            Filter('user.id', isEqualTo: AuthService.me!.uid),
+            Filter('allowed_users', arrayContains: AuthService.me!.uid),
+          ))
+          .limit(1)
+          .get();
+      if (mounted) {
+        setState(() {
+          _hasVideo = snapshot.docs.isNotEmpty;
+          _loaded = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loaded = true);
     }
   }
 
@@ -232,13 +242,13 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
               Icon(
                 Icons.check_circle_rounded,
                 color: AppColors.success,
-                size: 16,
+                size: 18,
               ),
               SizedBox(width: 6),
               Text(
                 'Attached Video',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 16,
                   fontWeight: FontWeight.w500,
                   color: AppColors.success,
                 ),
@@ -253,8 +263,8 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
         child: Text(
           'No video attached',
           style: TextStyle(
-            fontSize: 13,
-            color: AppColors.textMuted,
+            fontSize: 16,
+            color: AppColors.textSecondary,
           ),
         ),
       );

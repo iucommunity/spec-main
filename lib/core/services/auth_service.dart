@@ -43,6 +43,14 @@ class AuthService {
     final GoogleSignInAuthentication googleAuth =
         await googleUser.authentication;
 
+    if (googleAuth.idToken == null) {
+      throw Exception(
+        'Google Sign-In returned no ID token. '
+        'Verify that the serverClientId (Web client) is correctly configured '
+        'in Google Cloud Console and that Google Sign-In is enabled in Firebase Authentication.',
+      );
+    }
+
     final OAuthCredential credential = GoogleAuthProvider.credential(
       accessToken: googleAuth.accessToken,
       idToken: googleAuth.idToken,

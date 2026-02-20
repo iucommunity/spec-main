@@ -118,12 +118,25 @@ class SSOButtons extends StatelessWidget {
       user = await AuthService.signInWithGoogle();
       AppHelper.setShowLoading(false);
       if (user != null) {
-        context.go('/my_events');
+        if (context.mounted) context.go('/my_events');
+      }
+    } on FirebaseAuthException catch (e) {
+      AppHelper.setShowLoading(false);
+      if (context.mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: e.message ?? 'Failed to login with Google',
+        );
       }
     } catch (e) {
-      print(e);
+      debugPrint('Google sign-in error: $e');
       AppHelper.setShowLoading(false);
-      AppHelper.showAlert(context: context, content: 'Failed to login');
+      if (context.mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: '$e',
+        );
+      }
     }
   }
 
