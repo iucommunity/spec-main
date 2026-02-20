@@ -267,6 +267,26 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
           ),
           textAlign: TextAlign.center,
         ),
+        if (_me != widget.userId &&
+            _locationLabel(user).isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(IconlyLight.location,
+                    size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 6),
+                Text(
+                  _locationLabel(user),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (_me == widget.userId) ...[
           const SizedBox(height: 16),
           _buildContactDetails(user),
@@ -363,6 +383,14 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
           _buildInfoRow(IconlyLight.location, user['full_address']),
       ],
     );
+  }
+
+  String _locationLabel(Map<String, dynamic> user) {
+    final city = user['city'] as String? ?? '';
+    final state = user['state'] as String? ?? '';
+    if (city.isNotEmpty && state.isNotEmpty) return '$city, $state';
+    if (city.isNotEmpty) return city;
+    return state;
   }
 
   Widget _buildInfoRow(IconData icon, String text) {

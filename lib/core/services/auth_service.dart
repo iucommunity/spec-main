@@ -4,12 +4,18 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:spectraven/core/models/user_model.dart';
 
 class AuthService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
-  static final GoogleSignIn _googleSignIn = GoogleSignIn();
+  static final GoogleSignIn _googleSignIn = GoogleSignIn(
+    clientId: defaultTargetPlatform == TargetPlatform.iOS
+        ? '1039792030799-atv1q12o3cq100asbjnlaplukqlg1jkg.apps.googleusercontent.com'
+        : null,
+    serverClientId: '1039792030799-d02qhcmt17d50ndi49kd8upg92i2vmpn.apps.googleusercontent.com',
+  );
   static UserModel? meDetail;
   static User? get me => _auth.currentUser;
   static Future<User> signInWithEmailPassword(

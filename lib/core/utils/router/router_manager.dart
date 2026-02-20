@@ -226,7 +226,12 @@ final class RouterManager {
           path: '/menu',
           builder: (context, state) => RightMenuPage(),
         ),
-        GoRoute(path: '/contacts', builder: (context, state) => ContactsPage()),
+        GoRoute(
+          path: '/contacts',
+          builder: (context, state) => ContactsPage(
+            initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
+          ),
+        ),
         GoRoute(
           parentNavigatorKey: rootNavigatorKey,
           path: '/users',
@@ -240,7 +245,9 @@ final class RouterManager {
         GoRoute(
           parentNavigatorKey: rootNavigatorKey,
           path: '/invitations',
-          builder: (context, state) => InvitationsPage(),
+          builder: (context, state) => InvitationsPage(
+            initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
+          ),
         ),
         GoRoute(
           path: '/billing',

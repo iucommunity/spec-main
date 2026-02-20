@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:preload_page_view/preload_page_view.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class SlideWidget extends StatefulWidget {
   final List<String> imageUrls;
@@ -57,19 +58,47 @@ class _SlideWidgetState extends State<SlideWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(children: [
-      SizedBox(
-        height: 250,
-        child: PreloadPageView(
-            controller: _pageController,
-            preloadPagesCount: widget.imageUrls.length,
-            onPageChanged: (int page) {
-              setState(() {
-                _currentPage = page;
-              });
-            },
-            children: widget.imageUrls.map((url) => _buildImage(url)).toList()),
-      ),
-    ]);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadii.lg),
+      child: Stack(children: [
+        SizedBox(
+          height: 250,
+          child: PreloadPageView(
+              controller: _pageController,
+              preloadPagesCount: widget.imageUrls.length,
+              onPageChanged: (int page) {
+                setState(() {
+                  _currentPage = page;
+                });
+              },
+              children:
+                  widget.imageUrls.map((url) => _buildImage(url)).toList()),
+        ),
+        if (widget.imageUrls.length > 1)
+          Positioned(
+            bottom: 12,
+            left: 0,
+            right: 0,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(widget.imageUrls.length, (i) {
+                final isActive = i == _currentPage;
+                return AnimatedContainer(
+                  duration: AppDurations.fast,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: isActive ? 20 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(3),
+                    color: isActive
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.4),
+                  ),
+                );
+              }),
+            ),
+          ),
+      ]),
+    );
   }
 }

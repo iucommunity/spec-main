@@ -5,18 +5,20 @@ import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
+import 'package:spectraven/design/widgets/segmented_tabs.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/features/invitations/invitation_card.dart';
 
 class InvitationsPage extends StatefulWidget {
-  const InvitationsPage({super.key});
+  final int initialTab;
+  const InvitationsPage({super.key, this.initialTab = 0});
 
   @override
   _InvitationsPageState createState() => _InvitationsPageState();
 }
 
 class _InvitationsPageState extends State<InvitationsPage> {
-  int _selectedSegment = 0;
+  late int _selectedSegment = widget.initialTab;
 
   final receivedQuery = FirebaseFirestore.instance
       .collectionGroup('invitations')
@@ -47,19 +49,10 @@ class _InvitationsPageState extends State<InvitationsPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppColors.glassFill,
-                borderRadius: BorderRadius.circular(AppRadii.sm),
-                border: Border.all(color: AppColors.glassBorder),
-              ),
-              child: Row(
-                children: [
-                  _buildTab('Received', 0),
-                  _buildTab('Accepted', 1),
-                ],
-              ),
+            child: SegmentedTabs(
+              tabs: const ['Received', 'Accepted'],
+              currentIndex: _selectedSegment,
+              onTabSelected: (index) => setState(() => _selectedSegment = index),
             ),
           ),
           const SizedBox(height: 16),
@@ -90,29 +83,4 @@ class _InvitationsPageState extends State<InvitationsPage> {
     );
   }
 
-  Widget _buildTab(String label, int index) {
-    final isSelected = _selectedSegment == index;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedSegment = index),
-        child: AnimatedContainer(
-          duration: AppDurations.fast,
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadii.xs),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-              color: isSelected ? Colors.white : AppColors.textSecondary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

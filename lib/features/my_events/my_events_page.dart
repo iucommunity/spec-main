@@ -123,9 +123,7 @@ class _MyEventsPageState extends State<MyEventsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-        color: AppColors.background,
-        child: SafeArea(
+    return SafeArea(
           child: Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Column(
@@ -198,6 +196,6 @@ class _MyEventsPageState extends State<MyEventsPage> {
           ),
         ],
       ),
-    )));
+    ));
   }
 }

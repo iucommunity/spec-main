@@ -11,6 +11,7 @@ import 'package:spectraven/core/services/video_service.dart';
 
 import 'package:spectraven/features/video_feed/watch_video/widgets/comment_sheet.dart';
 import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
+import 'package:spectraven/features/video_feed/watch_video/video_watch_page.dart';
 import 'package:flutter/material.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -34,10 +35,18 @@ class _VideoItemPageState extends State<VideoItemPage> {
   bool following = true;
   bool doFollowing = true;
   bool isHidden = false;
+  bool _isTabActive = VideoWatchPage.tabActive.value;
+
+  void _onTabActiveChanged() {
+    if (mounted) {
+      setState(() => _isTabActive = VideoWatchPage.tabActive.value);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    VideoWatchPage.tabActive.addListener(_onTabActiveChanged);
 
     FirebaseFirestore.instance
         .collection('videos')
@@ -70,6 +79,12 @@ class _VideoItemPageState extends State<VideoItemPage> {
   }
 
   @override
+  void dispose() {
+    VideoWatchPage.tabActive.removeListener(_onTabActiveChanged);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final bottomPad = MediaQuery.of(context).padding.bottom;
     return Container(
@@ -90,7 +105,7 @@ class _VideoItemPageState extends State<VideoItemPage> {
                   : widget.video.playbackId!,
               videoId: widget.video.id,
               showLive: widget.showLive,
-              shouldPlay: isHidden ? false : widget.play,
+              shouldPlay: (isHidden || !_isTabActive) ? false : widget.play,
             ),
           ),
         ),

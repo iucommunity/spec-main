@@ -39,8 +39,10 @@ class ChatContactsState extends State<ChatContacts> {
   Widget build(BuildContext context) {
     final myId = AuthService.me!.uid;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    return Container(
+      decoration: const BoxDecoration(gradient: AppGradients.background),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
@@ -119,6 +121,7 @@ class ChatContactsState extends State<ChatContacts> {
             height: 1,
           ),
         ),
+      ),
       ),
     );
   }

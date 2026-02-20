@@ -10,6 +10,10 @@ import 'package:spectraven/features/video_feed/watch_video/pages/trending_video_
 import 'package:flutter/material.dart';
 
 class VideoWatchPage extends StatefulWidget {
+  /// Notifies video players whether the video tab is currently visible.
+  /// Set by [MainWrapper] whenever the active tab changes.
+  static final ValueNotifier<bool> tabActive = ValueNotifier(true);
+
   final int? initialIndex;
   final String? initialVideoId;
   const VideoWatchPage({super.key, this.initialIndex, this.initialVideoId});

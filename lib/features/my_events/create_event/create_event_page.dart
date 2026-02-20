@@ -32,10 +32,12 @@ class _CreateEventPageState extends State<CreateEventPage>
     with CreateEventPageMixin {
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-      child: Scaffold(
-        backgroundColor: AppColors.background,
+    return Container(
+      decoration: const BoxDecoration(gradient: AppGradients.background),
+      child: GestureDetector(
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: AppColors.surface,
           surfaceTintColor: Colors.transparent,
@@ -501,6 +503,7 @@ class _CreateEventPageState extends State<CreateEventPage>
             ],
           ),
         ),
+      ),
       ),
     );
   }

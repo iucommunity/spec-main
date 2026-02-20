@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/services/auth_service.dart';
@@ -71,13 +72,31 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
+  String? _routeForMessage(String message) {
+    final lower = message.toLowerCase();
+    if (lower.contains('invited to')) {
+      return '/invitations?tab=0';
+    }
+    if (lower.contains('contact request') && lower.contains('sent')) {
+      return '/contacts?tab=1';
+    }
+    if (lower.contains('contact request') && lower.contains('accepted')) {
+      return '/contacts?tab=0';
+    }
+    return null;
+  }
+
   Widget _buildNotificationTile(QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     final bool isUnread = data['read'] == false;
     final String message = data['message'] ?? '';
     final iconData = _iconForMessage(message);
+    final route = _routeForMessage(message);
 
-    return Container(
+    return GestureDetector(
+      onTap: route != null ? () => context.push(route) : null,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isUnread ? AppColors.glassFillLight : AppColors.glassFill,
@@ -157,6 +176,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           ),
         ],
       ),
+    ),
     );
   }
 

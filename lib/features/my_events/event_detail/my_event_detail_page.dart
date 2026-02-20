@@ -29,6 +29,7 @@ import 'package:spectraven/features/my_events/event_detail/widgets/ticket_sales_
 import 'package:flutter/material.dart';
 import 'package:reown_appkit/reown_appkit.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/venue_dropdown.dart';
+import 'package:spectraven/features/video_feed/attached_videos.dart';
 
 class MyEventDetailPage extends StatefulWidget {
   final String eventId;
@@ -227,6 +228,9 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                           ])),
                         ]),
 
+                    // ── Attached Video ──
+                    _buildAttachedVideoRow(event.id),
+
                     // ── Sections ──
                     if (event.status == 'editable')
                       EventTasksWidget(
@@ -248,6 +252,67 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
           },
         ),
       ),
+    );
+  }
+
+  Widget _buildAttachedVideoRow(String eventId) {
+    return FutureBuilder<QuerySnapshot>(
+      future: FirebaseFirestore.instance
+          .collection('videos')
+          .where('event_id', isEqualTo: eventId)
+          .limit(1)
+          .get(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox.shrink();
+        final hasVideo = snapshot.data!.docs.isNotEmpty;
+        if (hasVideo) {
+          return GestureDetector(
+            onTap: () {
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => AttachedVideos(eventId: eventId),
+              ));
+            },
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.check_circle_rounded,
+                  color: AppColors.success,
+                  size: 18,
+                ),
+                SizedBox(width: 8),
+                Text(
+                  'Attached Video',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.success,
+                  ),
+                ),
+              ],
+            ),
+          );
+        } else {
+          return const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.videocam_off_outlined,
+                color: AppColors.textMuted,
+                size: 18,
+              ),
+              SizedBox(width: 8),
+              Text(
+                'No video attached',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          );
+        }
+      },
     );
   }
 

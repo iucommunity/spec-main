@@ -22,9 +22,7 @@ class _ExploreEventsPageState extends State<ExploreEventsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.background,
-      child: SafeArea(
+    return SafeArea(
         child: RefreshIndicator.adaptive(
           color: AppColors.primary,
           onRefresh: _handleRefresh,
@@ -43,7 +41,6 @@ class _ExploreEventsPageState extends State<ExploreEventsPage> {
             ),
           ),
         ),
-      ),
     );
   }
 }

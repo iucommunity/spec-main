@@ -1,14 +1,44 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/features/video_feed/attached_videos.dart';
 
-class DiscoverEventItem extends StatelessWidget {
+class DiscoverEventItem extends StatefulWidget {
   final EventModel event;
   const DiscoverEventItem({super.key, required this.event});
+
+  @override
+  State<DiscoverEventItem> createState() => _DiscoverEventItemState();
+}
+
+class _DiscoverEventItemState extends State<DiscoverEventItem> {
+  bool _hasVideo = false;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAttachedVideos();
+  }
+
+  void _checkAttachedVideos() async {
+    final snapshot = await FirebaseFirestore.instance
+        .collection('videos')
+        .where('event_id', isEqualTo: widget.event.id)
+        .limit(1)
+        .get();
+    if (mounted) {
+      setState(() {
+        _hasVideo = snapshot.docs.isNotEmpty;
+        _loaded = true;
+      });
+    }
+  }
 
   String getFormattedDate(DateTime datetime) {
     return DateFormat('E, d MMM yyyy').format(datetime);
@@ -42,8 +72,9 @@ class DiscoverEventItem extends StatelessWidget {
                 child: SizedBox(
                   width: double.infinity,
                   child: CachedNetworkImage(
-                    imageUrl:
-                        event.imageUrls.isEmpty ? '' : event.imageUrls[0],
+                    imageUrl: widget.event.imageUrls.isEmpty
+                        ? ''
+                        : widget.event.imageUrls[0],
                     height: 220,
                     fit: BoxFit.cover,
                     placeholder: (_, __) =>
@@ -74,8 +105,8 @@ class DiscoverEventItem extends StatelessWidget {
                 bottom: 12,
                 right: 12,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      vertical: 6, horizontal: 8),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
                   decoration: BoxDecoration(
                     color: AppColors.glassFill,
                     borderRadius: BorderRadius.circular(AppRadii.xs),
@@ -84,7 +115,7 @@ class DiscoverEventItem extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
-                        event.start.day.toString(),
+                        widget.event.start.day.toString(),
                         style: const TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 28,
@@ -98,7 +129,7 @@ class DiscoverEventItem extends StatelessWidget {
                             AppGradients.primary.createShader(bounds),
                         child: Text(
                           DateFormat('MMM')
-                              .format(event.start)
+                              .format(widget.event.start)
                               .toUpperCase(),
                           style: const TextStyle(
                             color: Colors.white,
@@ -122,7 +153,7 @@ class DiscoverEventItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  event.name,
+                  widget.event.name,
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
@@ -138,7 +169,8 @@ class DiscoverEventItem extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        formatDateTimeRange(event.start, event.end),
+                        formatDateTimeRange(
+                            widget.event.start, widget.event.end),
                         style: const TextStyle(
                             fontSize: 13, color: AppColors.textSecondary),
                       ),
@@ -158,17 +190,15 @@ class DiscoverEventItem extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            event.venueTitle ?? 'Not Set',
+                            widget.event.venueTitle ?? 'Not Set',
                             style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary),
+                                fontSize: 13, color: AppColors.textSecondary),
                           ),
-                          if (event.fullAddress != null)
+                          if (widget.event.fullAddress != null)
                             Text(
-                              event.fullAddress!,
+                              widget.event.fullAddress!,
                               style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textMuted),
+                                  fontSize: 12, color: AppColors.textMuted),
                             ),
                         ],
                       ),
@@ -176,28 +206,58 @@ class DiscoverEventItem extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: GestureDetector(
-                    onTap: () {
-                      // Navigate to attached videos
-                    },
-                    child: const Text(
-                      "See Attached Videos",
-                      style: TextStyle(
-                        decoration: TextDecoration.underline,
-                        decorationColor: AppColors.primary,
-                        color: AppColors.primary,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ),
+                // Attached video row
+                if (_loaded) _buildVideoRow(),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _buildVideoRow() {
+    if (_hasVideo) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: GestureDetector(
+          onTap: () {
+            Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => AttachedVideos(eventId: widget.event.id),
+            ));
+          },
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.success,
+                size: 16,
+              ),
+              SizedBox(width: 6),
+              Text(
+                'Attached Video',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.success,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      return const Align(
+        alignment: Alignment.centerRight,
+        child: Text(
+          'No video attached',
+          style: TextStyle(
+            fontSize: 13,
+            color: AppColors.textMuted,
+          ),
+        ),
+      );
+    }
   }
 }

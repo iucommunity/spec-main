@@ -7,6 +7,7 @@ import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/user_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
+import 'package:spectraven/design/widgets/segmented_tabs.dart';
 import 'package:spectraven/features/contacts/contact_item.dart';
 import 'package:iconly/iconly.dart';
 
@@ -17,7 +18,8 @@ enum ContactListType {
 }
 
 class ContactsPage extends StatefulWidget {
-  const ContactsPage({super.key});
+  final int initialTab;
+  const ContactsPage({super.key, this.initialTab = 0});
 
   @override
   State<ContactsPage> createState() => _ContactsPageState();
@@ -26,7 +28,7 @@ class ContactsPage extends StatefulWidget {
 class _ContactsPageState extends State<ContactsPage> {
   final String currentUserId = AuthService.me!.uid;
 
-  int selectedTab = 0;
+  late int selectedTab = widget.initialTab;
 
   late final Query<Map<String, dynamic>> contactsQuery;
   late final Query<Map<String, dynamic>> requestsReceivedQuery;
@@ -83,20 +85,10 @@ class _ContactsPageState extends State<ContactsPage> {
         child: Column(
           children: [
             // Tab bar
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppColors.glassFill,
-                borderRadius: BorderRadius.circular(AppRadii.sm),
-                border: Border.all(color: AppColors.glassBorder),
-              ),
-              child: Row(
-                children: [
-                  _buildTab('Contacts', 0),
-                  _buildTab('Received', 1),
-                  _buildTab('Sent', 2),
-                ],
-              ),
+            SegmentedTabs(
+              tabs: const ['Contacts', 'Received', 'Sent'],
+              currentIndex: selectedTab,
+              onTabSelected: (index) => setState(() => selectedTab = index),
             ),
             const SizedBox(height: 16),
             Expanded(
@@ -124,32 +116,6 @@ class _ContactsPageState extends State<ContactsPage> {
     );
   }
 
-  Widget _buildTab(String label, int index) {
-    final isSelected = selectedTab == index;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => selectedTab = index),
-        child: AnimatedContainer(
-          duration: AppDurations.fast,
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadii.xs),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-              color:
-                  isSelected ? Colors.white : AppColors.textSecondary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// ---------------------------------------------------------------------------

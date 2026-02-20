@@ -12,9 +12,7 @@ class MarketplaceDashboard extends StatefulWidget {
 class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.background,
-      child: SafeArea(
+    return SafeArea(
         child: SingleChildScrollView(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -54,7 +52,6 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
             ),
           ),
         ),
-      ),
     );
   }
 

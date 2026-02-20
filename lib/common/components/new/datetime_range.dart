@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:omni_datetime_picker/omni_datetime_picker.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class DateTimeRangeSelector extends StatefulWidget {
   final String label;
@@ -57,8 +57,17 @@ class _DateTimeRangeSelectorState extends State<DateTimeRangeSelector> {
       children: [
         if (widget.label.isNotEmpty)
           Wrap(children: [
-            Text(widget.label, style: TextStyles.label),
-            if (widget.optional) Text(" (OPTIONAL)", style: TextStyles.label)
+            Text(widget.label,
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary)),
+            if (widget.optional)
+              const Text(" (OPTIONAL)",
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary)),
           ]),
         CupertinoTextField(
           controller: controller,
@@ -67,37 +76,37 @@ class _DateTimeRangeSelectorState extends State<DateTimeRangeSelector> {
                 context: context,
                 startFirstDate: DateTime.now(),
                 endFirstDate: DateTime.now());
-                
+
             if (picked != null) {
               widget.onChange!(picked[0], picked[1]);
               controller.text = formatDateTimeRange(picked[0], picked[1]);
             }
           },
-          style: TextStyles.field,
+          style: const TextStyle(
+              fontSize: 14, color: AppColors.textPrimary, height: 1.5),
           placeholder: widget.placeholder,
           readOnly: true,
-          placeholderStyle:
-              TextStyles.field.copyWith(color: ColorConstants.hint),
-          prefix: Padding(
+          placeholderStyle: const TextStyle(
+              fontSize: 14, color: AppColors.textMuted, height: 1.5),
+          prefix: const Padding(
               padding: EdgeInsets.only(left: 8),
               child: Icon(
                 CupertinoIcons.calendar,
-                color: ColorConstants.icon,
+                color: AppColors.textMuted,
               )),
-          suffix: Padding(
+          suffix: const Padding(
               padding: EdgeInsets.only(right: 8),
               child: Icon(
                 Icons.keyboard_arrow_down,
-                color: ColorConstants.icon,
+                color: AppColors.textMuted,
               )),
           padding: const EdgeInsets.symmetric(
             horizontal: 8,
             vertical: 12,
           ),
           decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border:
-                  Border.all(color: ColorConstants.inputBorder, width: 1.5)),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+              border: Border.all(color: AppColors.glassBorder)),
         )
       ],
     );
