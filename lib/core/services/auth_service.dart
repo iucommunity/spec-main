@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:spectraven/core/models/user_model.dart';
 
@@ -13,7 +14,9 @@ class AuthService {
   static final GoogleSignIn _googleSignIn = GoogleSignIn(
     clientId: defaultTargetPlatform == TargetPlatform.iOS
         ? '1039792030799-atv1q12o3cq100asbjnlaplukqlg1jkg.apps.googleusercontent.com'
-        : null,
+        : defaultTargetPlatform == TargetPlatform.android
+            ? '1039792030799-tu5ng7h75qeectg47tqme6mmjtofpvpc.apps.googleusercontent.com'
+            : null,
     serverClientId: '1039792030799-d02qhcmt17d50ndi49kd8upg92i2vmpn.apps.googleusercontent.com',
   );
   static UserModel? meDetail;
@@ -38,26 +41,43 @@ class AuthService {
   }
 
   static Future<User?> signInWithGoogle() async {
-    final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-    if (googleUser == null) return null;
-    final GoogleSignInAuthentication googleAuth =
-        await googleUser.authentication;
+    try {
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      if (googleUser == null) return null;
+      
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
 
-    if (googleAuth.idToken == null) {
-      throw Exception(
-        'Google Sign-In returned no ID token. '
-        'Verify that the serverClientId (Web client) is correctly configured '
-        'in Google Cloud Console and that Google Sign-In is enabled in Firebase Authentication.',
+      if (googleAuth.idToken == null) {
+        throw Exception(
+          'Google Sign-In returned no ID token. '
+          'Verify that the serverClientId (Web client) is correctly configured '
+          'in Google Cloud Console and that Google Sign-In is enabled in Firebase Authentication.',
+        );
+      }
+
+      final OAuthCredential credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
       );
+
+      UserCredential result = await _auth.signInWithCredential(credential);
+      return result.user!;
+    } on PlatformException catch (e) {
+      // Handle platform-specific errors (e.g., Android error code 10)
+      if (e.code == 'sign_in_failed') {
+        throw Exception(
+          'Google Sign-In failed. Please ensure:\n'
+          '1. SHA-1 fingerprint is correctly configured in Firebase Console\n'
+          '2. Google Sign-In is enabled in Firebase Authentication\n'
+          '3. OAuth client IDs are correctly configured\n'
+          'Error details: ${e.message ?? e.toString()}',
+        );
+      }
+      rethrow;
+    } catch (e) {
+      rethrow;
     }
-
-    final OAuthCredential credential = GoogleAuthProvider.credential(
-      accessToken: googleAuth.accessToken,
-      idToken: googleAuth.idToken,
-    );
-
-    UserCredential result = await _auth.signInWithCredential(credential);
-    return result.user!;
   }
 
   // Sign in with Facebook

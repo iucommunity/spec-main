@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:spectraven/common/components/new/sso_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
@@ -120,6 +121,15 @@ class SSOButtons extends StatelessWidget {
       if (user != null) {
         if (context.mounted) context.go('/my_events');
       }
+    } on PlatformException catch (e) {
+      AppHelper.setShowLoading(false);
+      debugPrint('Google sign-in PlatformException: ${e.code} - ${e.message}');
+      if (context.mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: e.message ?? 'Google Sign-In failed. Please try again.',
+        );
+      }
     } on FirebaseAuthException catch (e) {
       AppHelper.setShowLoading(false);
       if (context.mounted) {
@@ -132,9 +142,15 @@ class SSOButtons extends StatelessWidget {
       debugPrint('Google sign-in error: $e');
       AppHelper.setShowLoading(false);
       if (context.mounted) {
+        String errorMessage = 'Failed to login with Google';
+        if (e.toString().contains('SHA-1')) {
+          errorMessage = 'Configuration error: Please verify SHA-1 fingerprint in Firebase Console';
+        } else if (e.toString().isNotEmpty) {
+          errorMessage = e.toString();
+        }
         AppHelper.showAlert(
           context: context,
-          content: '$e',
+          content: errorMessage,
         );
       }
     }
