@@ -383,25 +383,6 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
   }
 
   onStripePay() async {
-    String? walletAddress = ReownHelper().getWalletAddress();
-    if (walletAddress == null) {
-      final result = await AppHelper.showAlert(
-        context: context,
-        content:
-            'You need to connect your wallet to purchase NFT tickets.\nDo you want to connect now?',
-        barrierDismissible: false,
-      );
-      if (result == "OK") {
-        await ReownHelper()
-            .appKitModal
-            .openModalView(const ReownAppKitModalMainWalletsPage());
-        setState(() {
-          AuthService.meDetail!.walletAddress =
-              ReownHelper().getWalletAddress() ?? '';
-        });
-      }
-      return;
-    }
     String newDocId = FirebaseFirestore.instance
         .collection('users')
         .doc(AuthService.me!.uid)

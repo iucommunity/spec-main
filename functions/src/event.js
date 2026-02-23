@@ -1,6 +1,6 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
 const {withAuth} = require("./common/middleware");
-const {PLATFORM_WALLET_PRIVATE_KEY, db, admin} = require("./common/firebase");
+const {PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY, db, admin} = require("./common/firebase");
 const {handleCreateEvent} = require("./services/event");
 const {
   VenueNotFound,
@@ -14,12 +14,13 @@ const {Timestamp} = require("firebase-admin/firestore");
 const {logger} = require("firebase-functions");
 
 const createEvent = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
     withAuth(async (request) => {
       return handleCreateEvent({
         userId: request.auth.uid,
         eventData: request.data,
         privateKey: PLATFORM_WALLET_PRIVATE_KEY.value(),
+        encryptionKey: WALLET_ENCRYPTION_KEY.value(),
       });
     }),
 );

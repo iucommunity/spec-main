@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:go_router/go_router.dart';
@@ -10,7 +8,6 @@ import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/common/helpers/reown_helper.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/event_task_widget.dart';
 import 'package:spectraven/common/widgets/event_widget/venue_select_mode.dart';
@@ -19,7 +16,6 @@ import 'package:spectraven/common/widgets/qr_scanner.dart';
 import 'package:spectraven/common/widgets/slide_widget.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
-import 'package:spectraven/core/services/blockchain_service.dart';
 import 'package:spectraven/core/services/event_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
@@ -27,7 +23,6 @@ import 'package:spectraven/features/my_events/event_detail/widgets/event_budget_
 import 'package:spectraven/features/my_events/event_detail/widgets/event_guest_widget.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/ticket_sales_widget.dart';
 import 'package:flutter/material.dart';
-import 'package:reown_appkit/reown_appkit.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/venue_dropdown.dart';
 import 'package:spectraven/features/video_feed/attached_videos.dart';
 
@@ -414,7 +409,7 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
           context: context,
           barrierDismissible: false,
           content:
-              'This event is on-chain. Canceling requires wallet confirmation.');
+              'This event is on-chain. Are you sure you want to cancel?');
       if (result == "Cancel") return;
     }
     if (event.visibility == 'private') {
@@ -435,34 +430,16 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     } else {
       AppHelper.setShowLoading(true);
       try {
-        String? wallet_address = ReownHelper().getWalletAddress();
-        if (wallet_address == null) {
-          AppHelper.showAlert(context: context, content: 'Connect your wallet');
-          return;
-        }
-        final result = await BlockchainService.generateTransactionParams(
-            event.contractAddress!, wallet_address, 'cancel', {});
-        AppHelper.setShowLoading(false);
-        final sig = await ReownHelper().appKitModal.request(
-            topic: ReownHelper().appKitModal.session!.topic ?? '',
-            chainId: 'eip155:${result.data['domain']['chainId']}',
-            request: SessionRequestParams(
-                method: 'eth_signTypedData_v4',
-                params: [wallet_address, jsonEncode(result.data)]));
-
-        AppHelper.setShowLoading(true);
-        final splitted1 = AppHelper().splitSignature(sig);
-        await BlockchainService.relayTransaction(
-            result.data['message']['functionSignature'],
-            event.contractAddress!,
-            wallet_address,
-            splitted1);
+        await FirebaseFunctions.instance
+            .httpsCallable('cancelEventDirect')
+            .call({
+          'contractAddress': event.contractAddress,
+          'eventId': event.id,
+        });
         Navigator.pop(context);
       } on FirebaseFunctionsException catch (e) {
         AppHelper.showAlert(context: context, content: e.message);
       } catch (e) {
-        if (e is ReownAppKitModalException) return;
-        print(e);
         AppHelper.showAlert(context: context, content: 'Failed to cancel');
       } finally {
         AppHelper.setShowLoading(false);
@@ -655,39 +632,20 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
       if (event.visibility == 'private') {
         await EventService.updateEventDateTime(widget.eventId, start, end);
       } else {
-        String? wallet_address = ReownHelper().getWalletAddress();
-        if (wallet_address == null) {
-          AppHelper.showAlert(
-              context: context, content: 'Connect your walllet');
-        }
         try {
-          final result = await BlockchainService.generateTransactionParams(
-              event!.contractAddress!, wallet_address!, 'updateTime', {
+          await FirebaseFunctions.instance
+              .httpsCallable('updateTimeDirect')
+              .call({
+            'contractAddress': event.contractAddress,
+            'eventId': widget.eventId,
             'start': start.seconds * 1000,
             'end': end.seconds * 1000,
           });
-          AppHelper.setShowLoading(false);
-          final sig = await ReownHelper().appKitModal.request(
-              topic: ReownHelper().appKitModal.session!.topic ?? '',
-              chainId: 'eip155:${result.data['domain']['chainId']}',
-              request: SessionRequestParams(
-                  method: 'eth_signTypedData_v4',
-                  params: [wallet_address, jsonEncode(result.data)]));
-
-          AppHelper.setShowLoading(true);
-          final splitted1 = AppHelper().splitSignature(sig);
-          await BlockchainService.relayTransaction(
-              result.data['message']['functionSignature'],
-              event!.contractAddress!,
-              wallet_address,
-              splitted1);
-          Navigator.pop(context);
-          AppHelper.setShowLoading(false);
         } on FirebaseFunctionsException catch (e) {
           AppHelper.showAlert(context: context, content: e.message);
         } catch (e) {
-          if (e is ReownAppKitModalException) return;
-          AppHelper.showAlert(context: context, content: 'Failed to refund');
+          AppHelper.showAlert(
+              context: context, content: 'Failed to update time');
         }
       }
     } catch (e) {

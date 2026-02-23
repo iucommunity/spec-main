@@ -4,33 +4,32 @@ const {
   db,
   STRIPE_SECRET_KEY,
   PLATFORM_WALLET_PRIVATE_KEY,
+  WALLET_ENCRYPTION_KEY,
   admin,
 } = require("./common/firebase");
 const {
   EventNotFound,
   UserNotFound,
-  WalletNotConnected,
   PermissionDenied,
   InvalidArgumentError,
   NotPublicEvent,
 } = require("./common/errors");
+const {ensureVirtualWallet} = require("./services/wallet");
 const {Stripe} = require("stripe");
 
 const fs = require("fs");
 const {ethers} = require("ethers");
 const {logger} = require("firebase-functions");
 const createPaymentIntent = onCall(
-    {secrets: [STRIPE_SECRET_KEY]},
+    {secrets: [STRIPE_SECRET_KEY, WALLET_ENCRYPTION_KEY]},
 
     withAuth(async (request) => {
       const {eventId, ticketId, quantity, newDocId} = request.data;
-      const [eventDoc, userdoc] = await db.getAll(
-          db.collection("events").doc(eventId),
-          db.collection("users").doc(request.auth.uid),
-      );
+      const eventDoc = await db.collection("events").doc(eventId).get();
       if (!eventDoc.exists) throw new EventNotFound();
-      if (!userdoc.exists) throw new UserNotFound();
-      if (!userdoc.data().wallet_address) throw new WalletNotConnected();
+      const walletAddress = await ensureVirtualWallet(
+          request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
+      );
       const eventData = eventDoc.data();
       if (eventData.visibility == "private" || eventData.pay_type == "USDC") {
         throw new HttpsError("invalid-argument");
@@ -64,7 +63,7 @@ const createPaymentIntent = onCall(
           userId: request.auth.uid,
           price: eventData.tickets[ticketId].price,
           contractAddress: eventData.contract_address,
-          walletAddress: userdoc.data().wallet_address,
+          walletAddress: walletAddress,
           ticketId,
           quantity,
           eventId,
@@ -161,7 +160,7 @@ const refundTicket = onCall(
 );
 
 const reserveTicket = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
     withAuth(async (request) => {
       const {eventId, ticketId, quantity} = request.data;
       const eventDoc = await admin
@@ -172,14 +171,9 @@ const reserveTicket = onCall(
       if (!eventDoc.exists) throw new EventNotFound();
       const eventData = eventDoc.data();
       if (eventData.visibility === "private") throw new NotPublicEvent();
-      const userDoc = await admin
-          .firestore()
-          .collection("users")
-          .doc(request.auth.uid)
-          .get();
-      if (!userDoc.exists) throw new UserNotFound();
-      const user = userDoc.data();
-      if (!user.wallet_address) throw new WalletNotConnected();
+      const walletAddress = await ensureVirtualWallet(
+          request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
+      );
 
       const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
       const relayerWallet = new ethers.Wallet(
@@ -196,7 +190,7 @@ const reserveTicket = onCall(
       );
       try {
         const tx = await contract.reserveTicket(
-            user.wallet_address,
+            walletAddress,
             ticketId,
             quantity,
         );
@@ -208,7 +202,7 @@ const reserveTicket = onCall(
     }),
 );
 const releaseReservedTicket = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
     withAuth(async (request) => {
       const {eventId} = request.data;
       const eventDoc = await admin
@@ -218,6 +212,9 @@ const releaseReservedTicket = onCall(
           .get();
       if (!eventDoc.exists) throw new EventNotFound();
       const eventData = eventDoc.data();
+      const walletAddress = await ensureVirtualWallet(
+          request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
+      );
       const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
       const relayerWallet = new ethers.Wallet(
           PLATFORM_WALLET_PRIVATE_KEY.value(),
@@ -232,11 +229,7 @@ const releaseReservedTicket = onCall(
           relayerWallet,
       );
 
-      const tx = await contract.releaseReserved(
-          (
-            await admin.firestore().collection("users").doc(request.auth.uid).get()
-          ).data().wallet_address,
-      );
+      const tx = await contract.releaseReserved(walletAddress);
       await tx.wait();
     }),
 );

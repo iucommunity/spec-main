@@ -3,8 +3,10 @@ const {withAuth} = require("./common/middleware");
 const {
   PLATFORM_WALLET_PRIVATE_KEY,
   STRIPE_SECRET_KEY,
+  WALLET_ENCRYPTION_KEY,
   db,
 } = require("./common/firebase");
+const {getVirtualWalletSigner} = require("./services/wallet");
 const fs = require("fs");
 const {ethers} = require("ethers");
 const {Timestamp} = require("firebase-admin/firestore");
@@ -189,8 +191,147 @@ const generateTransactionParams = onCall(async (req) => {
   };
 });
 
+const cancelEventDirect = onCall(
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
+    withAuth(async (request) => {
+      const {contractAddress, eventId} = request.data;
+
+      const eventDoc = await db.collection("events").doc(eventId).get();
+      if (!eventDoc.exists) throw new HttpsError("not-found", "Event not found");
+      if (eventDoc.data().user_id !== request.auth.uid) {
+        throw new HttpsError("permission-denied", "Not the event owner");
+      }
+      if (eventDoc.data().status !== "editable") {
+        throw new HttpsError("failed-precondition", "Event cannot be cancelled");
+      }
+
+      const virtualSigner = await getVirtualWalletSigner(
+          request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
+      );
+
+      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+      const relayerWallet = new ethers.Wallet(
+          PLATFORM_WALLET_PRIVATE_KEY.value(), provider,
+      );
+      const ABI = JSON.parse(
+          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
+      ).abi;
+      const contract = new ethers.Contract(contractAddress, ABI, relayerWallet);
+
+      const functionSignature = contract.interface.encodeFunctionData("cancelEvent");
+      const nonce = await contract.getNonce(virtualSigner.address);
+
+      const domain = {
+        name: await contract.name(),
+        version: await contract.version(),
+        verifyingContract: contractAddress,
+        chainId: parseInt(process.env.CHAIN_ID),
+      };
+      const types = {
+        MetaTransaction: [
+          {name: "nonce", type: "uint256"},
+          {name: "from", type: "address"},
+          {name: "functionSignature", type: "bytes"},
+        ],
+      };
+      const message = {
+        nonce: nonce.toString(),
+        from: virtualSigner.address,
+        functionSignature,
+      };
+
+      const signature = await virtualSigner.signTypedData(domain, types, message);
+      const {r, s, v} = ethers.Signature.from(signature);
+
+      try {
+        const tx = await contract.executeMetaTransaction(
+            virtualSigner.address, functionSignature, r, s, v,
+        );
+        await tx.wait();
+      } catch (e) {
+        logger.error(e);
+        throw new HttpsError("aborted", e.reason ?? "Failed to cancel event");
+      }
+
+      await eventDoc.ref.update("status", "cancelled");
+    }),
+);
+
+const updateTimeDirect = onCall(
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
+    withAuth(async (request) => {
+      const {contractAddress, eventId, start, end} = request.data;
+
+      const eventDoc = await db.collection("events").doc(eventId).get();
+      if (!eventDoc.exists) throw new HttpsError("not-found", "Event not found");
+      if (eventDoc.data().user_id !== request.auth.uid) {
+        throw new HttpsError("permission-denied", "Not the event owner");
+      }
+      if (eventDoc.data().status !== "editable") {
+        throw new HttpsError("failed-precondition", "Event is not editable");
+      }
+
+      const virtualSigner = await getVirtualWalletSigner(
+          request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
+      );
+
+      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+      const relayerWallet = new ethers.Wallet(
+          PLATFORM_WALLET_PRIVATE_KEY.value(), provider,
+      );
+      const ABI = JSON.parse(
+          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
+      ).abi;
+      const contract = new ethers.Contract(contractAddress, ABI, relayerWallet);
+
+      const functionSignature = contract.interface.encodeFunctionData(
+          "updateTime", [start, end],
+      );
+      const nonce = await contract.getNonce(virtualSigner.address);
+
+      const domain = {
+        name: await contract.name(),
+        version: await contract.version(),
+        verifyingContract: contractAddress,
+        chainId: parseInt(process.env.CHAIN_ID),
+      };
+      const types = {
+        MetaTransaction: [
+          {name: "nonce", type: "uint256"},
+          {name: "from", type: "address"},
+          {name: "functionSignature", type: "bytes"},
+        ],
+      };
+      const message = {
+        nonce: nonce.toString(),
+        from: virtualSigner.address,
+        functionSignature,
+      };
+
+      const signature = await virtualSigner.signTypedData(domain, types, message);
+      const {r, s, v} = ethers.Signature.from(signature);
+
+      try {
+        const tx = await contract.executeMetaTransaction(
+            virtualSigner.address, functionSignature, r, s, v,
+        );
+        await tx.wait();
+      } catch (e) {
+        logger.error(e);
+        throw new HttpsError("aborted", e.reason ?? "Failed to update time");
+      }
+
+      await eventDoc.ref.update({
+        start: Timestamp.fromMillis(Number(start)),
+        end: Timestamp.fromMillis(Number(end)),
+      });
+    }),
+);
+
 module.exports = {
   relayTransaction,
   generatePermitParams,
   generateTransactionParams,
+  cancelEventDirect,
+  updateTimeDirect,
 };

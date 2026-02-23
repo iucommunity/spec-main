@@ -210,12 +210,15 @@ const AlchemyWebhook = onRequest(async (req, res) => {
             .where("contract_address", "==", contractAddress)
             .get()
       ).docs[0];
-      const userDoc = (
-        await db
-            .collection("users")
-            .where("wallet_address", "==", parsed.args[0])
-            .get()
-      ).docs[0];
+      // Look up user by virtual_wallet_address (fiat) or wallet_address (USDC)
+      const {Filter} = require("firebase-admin/firestore");
+      const userDocs = await db.collection("users")
+          .where(Filter.or(
+              Filter.where("virtual_wallet_address", "==", parsed.args[0]),
+              Filter.where("wallet_address", "==", parsed.args[0]),
+          ))
+          .get();
+      const userDoc = userDocs.docs[0];
       if (eventDoc == undefined || userDoc == undefined) continue;
       if (
         parsed.name === "TicketPurchased" ||

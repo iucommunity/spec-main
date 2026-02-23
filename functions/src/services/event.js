@@ -3,8 +3,8 @@ const {ethers} = require("ethers");
 const {
   UserNotFound,
   VenueNotFound,
-  WalletNotConnected,
 } = require("../common/errors");
+const {ensureVirtualWallet} = require("./wallet");
 const {HttpsError} = require("firebase-functions/v2/https");
 const fs = require("fs");
 const pLimit = require("@common.js/p-limit");
@@ -16,6 +16,7 @@ async function handleCreateEvent({
   userId,
   eventData,
   privateKey,
+  encryptionKey,
   selectedContacts = null,
 }) {
   let {event_id, ...event} = eventData;
@@ -37,10 +38,7 @@ async function handleCreateEvent({
   }
 
   if (event.visibility === "public" && event.pay_type !== "Free") {
-    const userDoc = await db.collection("users").doc(userId).get();
-    if (!userDoc.exists) throw new UserNotFound();
-    const walletAddress = userDoc.data().wallet_address;
-    if (!walletAddress) throw new WalletNotConnected();
+    const walletAddress = await ensureVirtualWallet(userId, encryptionKey);
 
     try {
       const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
