@@ -611,61 +611,90 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
   }
 
   void onEditDateTime(EventModel event) async {
-    final picked = await showOmniDateTimeRangePicker(
-        context: context,
-        startFirstDate: DateTime.now(),
-        endFirstDate: DateTime.now(),
-        startInitialDate: event.start,
-        endInitialDate: event.end);
-    if (picked != null) {
-      final start = Timestamp.fromDate(picked[0]),
-          end = Timestamp.fromDate(picked[1]);
-      AppHelper.setShowLoading(true);
-      try {
-        if (event.visibility == 'private') {
-          await EventService.updateEventDateTime(widget.eventId, start, end);
-        } else {
-          String? wallet_address = ReownHelper().getWalletAddress();
-          if (wallet_address == null) {
-            AppHelper.showAlert(
-                context: context, content: 'Connect your walllet');
-          }
-          try {
-            final result = await BlockchainService.generateTransactionParams(
-                event!.contractAddress!, wallet_address!, 'updateTime', {
-              'start': start.seconds * 1000,
-              'end': end.seconds * 1000,
-            });
-            AppHelper.setShowLoading(false);
-            final sig = await ReownHelper().appKitModal.request(
-                topic: ReownHelper().appKitModal.session!.topic ?? '',
-                chainId: 'eip155:${result.data['domain']['chainId']}',
-                request: SessionRequestParams(
-                    method: 'eth_signTypedData_v4',
-                    params: [wallet_address, jsonEncode(result.data)]));
+    // Step 1: Pick start date/time
+    final pickedStart = await showOmniDateTimePicker(
+      context: context,
+      title: const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Text('Select Start Date & Time',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      ),
+      firstDate: DateTime.now(),
+      initialDate: event.start,
+    );
+    if (pickedStart == null || !mounted) return;
 
-            AppHelper.setShowLoading(true);
-            final splitted1 = AppHelper().splitSignature(sig);
-            await BlockchainService.relayTransaction(
-                result.data['message']['functionSignature'],
-                event!.contractAddress!,
-                wallet_address,
-                splitted1);
-            Navigator.pop(context);
-            AppHelper.setShowLoading(false);
-          } on FirebaseFunctionsException catch (e) {
-            AppHelper.showAlert(context: context, content: e.message);
-          } catch (e) {
-            if (e is ReownAppKitModalException) return;
-            AppHelper.showAlert(context: context, content: 'Failed to refund');
-          }
+    // Step 2: Pick end date/time (only dates >= start are selectable)
+    DateTime endInitial = event.end.isAfter(pickedStart)
+        ? event.end
+        : pickedStart.add(const Duration(minutes: 15));
+    var pickedEnd = await showOmniDateTimePicker(
+      context: context,
+      title: const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Text('Select End Date & Time',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      ),
+      firstDate: pickedStart,
+      initialDate: endInitial,
+    );
+    if (pickedEnd == null || !mounted) return;
+
+    // If same day and end time <= start time, bump to start + 15 min
+    if (pickedEnd.year == pickedStart.year &&
+        pickedEnd.month == pickedStart.month &&
+        pickedEnd.day == pickedStart.day &&
+        !pickedEnd.isAfter(pickedStart)) {
+      pickedEnd = pickedStart.add(const Duration(minutes: 15));
+    }
+
+    final start = Timestamp.fromDate(pickedStart);
+    final end = Timestamp.fromDate(pickedEnd);
+    AppHelper.setShowLoading(true);
+    try {
+      if (event.visibility == 'private') {
+        await EventService.updateEventDateTime(widget.eventId, start, end);
+      } else {
+        String? wallet_address = ReownHelper().getWalletAddress();
+        if (wallet_address == null) {
+          AppHelper.showAlert(
+              context: context, content: 'Connect your walllet');
         }
-      } catch (e) {
-        AppHelper.showAlert(
-            context: context, content: 'Failed to update event title');
-      } finally {
-        AppHelper.setShowLoading(false);
+        try {
+          final result = await BlockchainService.generateTransactionParams(
+              event!.contractAddress!, wallet_address!, 'updateTime', {
+            'start': start.seconds * 1000,
+            'end': end.seconds * 1000,
+          });
+          AppHelper.setShowLoading(false);
+          final sig = await ReownHelper().appKitModal.request(
+              topic: ReownHelper().appKitModal.session!.topic ?? '',
+              chainId: 'eip155:${result.data['domain']['chainId']}',
+              request: SessionRequestParams(
+                  method: 'eth_signTypedData_v4',
+                  params: [wallet_address, jsonEncode(result.data)]));
+
+          AppHelper.setShowLoading(true);
+          final splitted1 = AppHelper().splitSignature(sig);
+          await BlockchainService.relayTransaction(
+              result.data['message']['functionSignature'],
+              event!.contractAddress!,
+              wallet_address,
+              splitted1);
+          Navigator.pop(context);
+          AppHelper.setShowLoading(false);
+        } on FirebaseFunctionsException catch (e) {
+          AppHelper.showAlert(context: context, content: e.message);
+        } catch (e) {
+          if (e is ReownAppKitModalException) return;
+          AppHelper.showAlert(context: context, content: 'Failed to refund');
+        }
       }
+    } catch (e) {
+      AppHelper.showAlert(
+          context: context, content: 'Failed to update event title');
+    } finally {
+      AppHelper.setShowLoading(false);
     }
   }
 

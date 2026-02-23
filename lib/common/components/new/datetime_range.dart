@@ -72,15 +72,45 @@ class _DateTimeRangeSelectorState extends State<DateTimeRangeSelector> {
         CupertinoTextField(
           controller: controller,
           onTap: () async {
-            final picked = await showOmniDateTimeRangePicker(
-                context: context,
-                startFirstDate: DateTime.now(),
-                endFirstDate: DateTime.now());
+            // Step 1: Pick start date/time
+            final start = await showOmniDateTimePicker(
+              context: context,
+              title: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('Select Start Date & Time',
+                    style: TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600)),
+              ),
+              firstDate: DateTime.now(),
+              initialDate: DateTime.now(),
+            );
+            if (start == null || !context.mounted) return;
 
-            if (picked != null) {
-              widget.onChange!(picked[0], picked[1]);
-              controller.text = formatDateTimeRange(picked[0], picked[1]);
+            // Step 2: Pick end date/time (only dates >= start are selectable)
+            DateTime endInitial = start.add(const Duration(minutes: 15));
+            var end = await showOmniDateTimePicker(
+              context: context,
+              title: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('Select End Date & Time',
+                    style: TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600)),
+              ),
+              firstDate: start,
+              initialDate: endInitial,
+            );
+            if (end == null || !context.mounted) return;
+
+            // If same day and end time <= start time, bump to start + 15 min
+            if (end.year == start.year &&
+                end.month == start.month &&
+                end.day == start.day &&
+                !end.isAfter(start)) {
+              end = start.add(const Duration(minutes: 15));
             }
+
+            widget.onChange!(start, end);
+            controller.text = formatDateTimeRange(start, end);
           },
           style: const TextStyle(
               fontSize: 14, color: AppColors.textPrimary, height: 1.5),

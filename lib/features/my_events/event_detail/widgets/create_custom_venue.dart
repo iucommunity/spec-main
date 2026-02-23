@@ -10,6 +10,7 @@ import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/models/custom_venue_model.dart';
 import 'package:spectraven/core/services/custom_venue_service.dart';
 import 'package:spectraven/core/services/location_service.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:flutter/material.dart';
 
 class CustomVenueInfoWidget extends StatefulWidget {
@@ -67,7 +68,10 @@ class _CustomVenueInfoWidgetState extends State<CustomVenueInfoWidget> {
               child: Text(
                 'Custom Venue',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary),
               )),
           Positioned(
               right: 0,
@@ -78,8 +82,8 @@ class _CustomVenueInfoWidgetState extends State<CustomVenueInfoWidget> {
                 },
                 icon: const Icon(
                   Icons.close,
-                  size: 24,
-                  color: Color(0xFF9BA2A6),
+                  size: 22,
+                  color: AppColors.textMuted,
                 ),
               )),
         ],
