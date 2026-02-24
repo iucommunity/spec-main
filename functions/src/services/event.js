@@ -1,7 +1,6 @@
 const {Timestamp} = require("firebase-admin/firestore");
 const {ethers} = require("ethers");
 const {
-  UserNotFound,
   VenueNotFound,
 } = require("../common/errors");
 const {ensureVirtualWallet} = require("./wallet");
