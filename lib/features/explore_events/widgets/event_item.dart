@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
+import 'package:spectraven/common/widgets/event_attendees_widget.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/design/tokens.dart';
 
@@ -154,6 +155,8 @@ class EventUIItem extends StatelessWidget {
                     ),
                   ],
                 ),
+                const SizedBox(height: 4),
+                EventAttendeesWidget(eventId: event.id, avatarRadius: 12),
               ],
             ),
           ),

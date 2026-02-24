@@ -7,6 +7,7 @@ import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
+import 'package:spectraven/common/widgets/event_attendees_widget.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/common/widgets/slide_widget.dart';
 import 'package:spectraven/core/models/event_model.dart';
@@ -81,6 +82,12 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
+                          ),
+                          // Attendees
+                          EventAttendeesWidget(
+                            eventId: widget.eventId,
+                            showViewAll: true,
+                            avatarRadius: 16,
                           ),
                           // Date/time and venue block
                           Column(

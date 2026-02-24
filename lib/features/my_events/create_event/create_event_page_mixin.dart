@@ -37,6 +37,8 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
   final TextEditingController priceController = TextEditingController();
 
   final TextEditingController ticketCountController = TextEditingController();
+  final TextEditingController ticketDescriptionController =
+      TextEditingController();
   final List<Ticket> _tickets = [];
 
   void _addTicket() {
@@ -45,11 +47,15 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
     final String price = priceController.text;
     if (ticketCount.isEmpty || price.isEmpty) return;
     setState(() {
-      _tickets.add(
-          Ticket(price: double.parse(price), quantity: int.parse(ticketCount)));
+      _tickets.add(Ticket(
+        price: double.parse(price),
+        quantity: int.parse(ticketCount),
+        description: ticketDescriptionController.text.trim(),
+      ));
     });
     ticketCountController.clear();
     priceController.clear();
+    ticketDescriptionController.clear();
   }
 
   determinePayType() {

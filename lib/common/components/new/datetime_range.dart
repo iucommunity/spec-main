@@ -72,34 +72,31 @@ class _DateTimeRangeSelectorState extends State<DateTimeRangeSelector> {
         CupertinoTextField(
           controller: controller,
           onTap: () async {
-            // Step 1: Pick start date/time
-            final start = await showOmniDateTimePicker(
+            final now = DateTime.now();
+            final result = await showOmniDateTimeRangePicker(
               context: context,
-              title: const Padding(
+              startInitialDate: now,
+              startFirstDate: now,
+              endInitialDate: now.add(const Duration(hours: 1)),
+              endFirstDate: now,
+              isForceEndDateAfterStartDate: true,
+              startWidget: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('Select Start Date & Time',
+                child: Text('Start Date & Time',
                     style: TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w600)),
               ),
-              firstDate: DateTime.now(),
-              initialDate: DateTime.now(),
+              endWidget: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('End Date & Time',
+                    style: TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600)),
+              ),
             );
-            if (start == null || !context.mounted) return;
+            if (result == null || result.length < 2 || !context.mounted) return;
 
-            // Step 2: Pick end date/time (only dates >= start are selectable)
-            DateTime endInitial = start.add(const Duration(minutes: 15));
-            var end = await showOmniDateTimePicker(
-              context: context,
-              title: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('Select End Date & Time',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600)),
-              ),
-              firstDate: start,
-              initialDate: endInitial,
-            );
-            if (end == null || !context.mounted) return;
+            var start = result[0];
+            var end = result[1];
 
             // If same day and end time <= start time, bump to start + 15 min
             if (end.year == start.year &&

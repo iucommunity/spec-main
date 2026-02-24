@@ -435,12 +435,17 @@ class _CreateEventPageState extends State<CreateEventPage>
                                 ),
                               ],
                             ),
+                            MyInput(
+                              label: 'Description',
+                              controller: ticketDescriptionController,
+                              placeholder: "What's included with this ticket?",
+                            ),
 
                             // Tickets list
                             if (_tickets.isNotEmpty)
                               ConstrainedBox(
                                 constraints:
-                                    const BoxConstraints(maxHeight: 200),
+                                    const BoxConstraints(maxHeight: 250),
                                 child: ListView.separated(
                                   shrinkWrap: true,
                                   itemCount: _tickets.length,
@@ -459,14 +464,38 @@ class _CreateEventPageState extends State<CreateEventPage>
                                             color: AppColors.glassBorder),
                                       ),
                                       child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Expanded(
-                                            child: Text(
-                                              '#${index + 1}  ${AppHelper.priceToStringByType(ticket.price!, payType!)}  ×  ${ticket.quantity}',
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                color: AppColors.textPrimary,
-                                              ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  '#${index + 1}  ${AppHelper.priceToStringByType(ticket.price!, payType!)}  ×  ${ticket.quantity}',
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                  ),
+                                                ),
+                                                if (ticket
+                                                    .description.isNotEmpty)
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                            top: 4),
+                                                    child: Text(
+                                                      ticket.description,
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        color: AppColors
+                                                            .textMuted,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
                                             ),
                                           ),
                                           GestureDetector(

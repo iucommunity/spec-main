@@ -183,6 +183,17 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
                                         ),
                                       ),
                                     ),
+                                    if (entry.value.description.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Text(
+                                          entry.value.description,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
                                     const SizedBox(height: 4),
                                     Text(
                                       "Sales end on ${DateFormat('dd MMM yyyy').format(widget.event.start)}",

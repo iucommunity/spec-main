@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
+import 'package:spectraven/common/widgets/event_attendees_widget.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:flutter/material.dart';
@@ -215,6 +216,9 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 10),
+                EventAttendeesWidget(
+                    eventId: widget.event.id, avatarRadius: 12),
                 const SizedBox(height: 10),
                 // Attached video row
                 if (_loaded) _buildVideoRow(),

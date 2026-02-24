@@ -8,6 +8,7 @@ import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
+import 'package:spectraven/common/widgets/event_attendees_widget.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/event_task_widget.dart';
 import 'package:spectraven/common/widgets/event_widget/venue_select_mode.dart';
@@ -150,6 +151,13 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                             child: _buildEditButton(
                                 onTap: () => onEditTitle(event))),
                     ])),
+
+                    // ── Attendees ──
+                    EventAttendeesWidget(
+                      eventId: widget.eventId,
+                      showViewAll: true,
+                      avatarRadius: 16,
+                    ),
 
                     // ── Date/time & venue ──
                     Column(
@@ -588,34 +596,29 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
   }
 
   void onEditDateTime(EventModel event) async {
-    // Step 1: Pick start date/time
-    final pickedStart = await showOmniDateTimePicker(
+    final now = DateTime.now();
+    final result = await showOmniDateTimeRangePicker(
       context: context,
-      title: const Padding(
+      startInitialDate: event.start.isAfter(now) ? event.start : now,
+      startFirstDate: now,
+      endInitialDate: event.end.isAfter(now) ? event.end : now.add(const Duration(hours: 1)),
+      endFirstDate: now,
+      isForceEndDateAfterStartDate: true,
+      startWidget: const Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
-        child: Text('Select Start Date & Time',
+        child: Text('Start Date & Time',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       ),
-      firstDate: DateTime.now(),
-      initialDate: event.start,
+      endWidget: const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Text('End Date & Time',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      ),
     );
-    if (pickedStart == null || !mounted) return;
+    if (result == null || result.length < 2 || !mounted) return;
 
-    // Step 2: Pick end date/time (only dates >= start are selectable)
-    DateTime endInitial = event.end.isAfter(pickedStart)
-        ? event.end
-        : pickedStart.add(const Duration(minutes: 15));
-    var pickedEnd = await showOmniDateTimePicker(
-      context: context,
-      title: const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: Text('Select End Date & Time',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-      ),
-      firstDate: pickedStart,
-      initialDate: endInitial,
-    );
-    if (pickedEnd == null || !mounted) return;
+    var pickedStart = result[0];
+    var pickedEnd = result[1];
 
     // If same day and end time <= start time, bump to start + 15 min
     if (pickedEnd.year == pickedStart.year &&

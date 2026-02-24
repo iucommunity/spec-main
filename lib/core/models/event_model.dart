@@ -130,18 +130,25 @@ class EventModel {
 class Ticket {
   double? price;
   int quantity;
+  String description;
   Ticket({
     required this.price,
     required this.quantity,
+    this.description = '',
   });
   Map<String, dynamic> toMap() {
     return {
       'price': price,
       'quantity': quantity,
+      'description': description,
     };
   }
 
   factory Ticket.fromMap(Map<String, dynamic> map) {
-    return Ticket(price: map['price']?.toDouble(), quantity: map['quantity']);
+    return Ticket(
+      price: map['price']?.toDouble(),
+      quantity: map['quantity'],
+      description: map['description'] ?? '',
+    );
   }
 }
