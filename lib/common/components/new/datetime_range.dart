@@ -6,13 +6,11 @@ import 'package:spectraven/design/tokens.dart';
 
 class DateTimeRangeSelector extends StatefulWidget {
   final String label;
-  final String placeholder;
   final bool optional;
   final Function(DateTime start, DateTime end)? onChange;
   const DateTimeRangeSelector(
       {super.key,
       this.label = "",
-      this.placeholder = "",
       this.onChange,
       this.optional = false});
 
@@ -48,7 +46,84 @@ String formatDateTimeRange(DateTime start, DateTime end) {
 }
 
 class _DateTimeRangeSelectorState extends State<DateTimeRangeSelector> {
-  TextEditingController controller = TextEditingController();
+  final TextEditingController _startController = TextEditingController();
+  final TextEditingController _endController = TextEditingController();
+  DateTime? _start;
+  DateTime? _end;
+
+  static final DateFormat _displayFormat = DateFormat('MMM d, yyyy h:mm a');
+
+  Future<void> _pickStart() async {
+    final now = DateTime.now();
+    final minTime = now.add(const Duration(minutes: 5));
+
+    final picked = await showOmniDateTimePicker(
+      context: context,
+      initialDate: _start ?? minTime,
+      firstDate: now,
+    );
+    if (picked == null || !mounted) return;
+
+    // Enforce: if today, time must be at least now + 5 min
+    var start = picked;
+    if (_isSameDay(start, now) && start.isBefore(minTime)) {
+      start = minTime;
+    }
+
+    setState(() {
+      _start = start;
+      _startController.text = _displayFormat.format(start);
+    });
+
+    // If end is before start + 15 min, reset it
+    if (_end != null && _end!.isBefore(start.add(const Duration(minutes: 15)))) {
+      final newEnd = start.add(const Duration(minutes: 15));
+      setState(() {
+        _end = newEnd;
+        _endController.text = _displayFormat.format(newEnd);
+      });
+    }
+
+    _notifyChange();
+  }
+
+  Future<void> _pickEnd() async {
+    final now = DateTime.now();
+    final minEnd = _start != null
+        ? _start!.add(const Duration(minutes: 15))
+        : now.add(const Duration(minutes: 20));
+
+    final picked = await showOmniDateTimePicker(
+      context: context,
+      initialDate: _end ?? minEnd,
+      firstDate: _start ?? now,
+    );
+    if (picked == null || !mounted) return;
+
+    // Enforce: end must be at least start + 15 min
+    var end = picked;
+    if (end.isBefore(minEnd)) {
+      end = minEnd;
+    }
+
+    setState(() {
+      _end = end;
+      _endController.text = _displayFormat.format(end);
+    });
+
+    _notifyChange();
+  }
+
+  void _notifyChange() {
+    if (_start != null && _end != null && widget.onChange != null) {
+      widget.onChange!(_start!, _end!);
+    }
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -69,73 +144,55 @@ class _DateTimeRangeSelectorState extends State<DateTimeRangeSelector> {
                       fontWeight: FontWeight.w500,
                       color: AppColors.textSecondary)),
           ]),
-        CupertinoTextField(
-          controller: controller,
-          onTap: () async {
-            final now = DateTime.now();
-            final result = await showOmniDateTimeRangePicker(
-              context: context,
-              startInitialDate: now,
-              startFirstDate: now,
-              endInitialDate: now.add(const Duration(hours: 1)),
-              endFirstDate: now,
-              isForceEndDateAfterStartDate: true,
-              startWidget: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('Start Date & Time',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600)),
-              ),
-              endWidget: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('End Date & Time',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600)),
-              ),
-            );
-            if (result == null || result.length < 2 || !context.mounted) return;
-
-            var start = result[0];
-            var end = result[1];
-
-            // If same day and end time <= start time, bump to start + 15 min
-            if (end.year == start.year &&
-                end.month == start.month &&
-                end.day == start.day &&
-                !end.isAfter(start)) {
-              end = start.add(const Duration(minutes: 15));
-            }
-
-            widget.onChange!(start, end);
-            controller.text = formatDateTimeRange(start, end);
-          },
-          style: const TextStyle(
-              fontSize: 14, color: AppColors.textPrimary, height: 1.5),
-          placeholder: widget.placeholder,
-          readOnly: true,
-          placeholderStyle: const TextStyle(
-              fontSize: 14, color: AppColors.textMuted, height: 1.5),
-          prefix: const Padding(
-              padding: EdgeInsets.only(left: 8),
-              child: Icon(
-                CupertinoIcons.calendar,
-                color: AppColors.textMuted,
-              )),
-          suffix: const Padding(
-              padding: EdgeInsets.only(right: 8),
-              child: Icon(
-                Icons.keyboard_arrow_down,
-                color: AppColors.textMuted,
-              )),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: 12,
-          ),
-          decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadii.sm),
-              border: Border.all(color: AppColors.glassBorder)),
-        )
+        // Start date/time picker
+        _buildPickerField(
+          controller: _startController,
+          placeholder: 'Start Date & Time',
+          onTap: _pickStart,
+        ),
+        // End date/time picker
+        _buildPickerField(
+          controller: _endController,
+          placeholder: 'End Date & Time',
+          onTap: _pickEnd,
+        ),
       ],
+    );
+  }
+
+  Widget _buildPickerField({
+    required TextEditingController controller,
+    required String placeholder,
+    required VoidCallback onTap,
+  }) {
+    return CupertinoTextField(
+      controller: controller,
+      onTap: onTap,
+      style: const TextStyle(
+          fontSize: 14, color: AppColors.textPrimary, height: 1.5),
+      placeholder: placeholder,
+      readOnly: true,
+      placeholderStyle: const TextStyle(
+          fontSize: 14, color: AppColors.textMuted, height: 1.5),
+      prefix: const Padding(
+          padding: EdgeInsets.only(left: 8),
+          child: Icon(
+            CupertinoIcons.calendar,
+            color: AppColors.textMuted,
+          )),
+      suffix: const Padding(
+          padding: EdgeInsets.only(right: 8),
+          child: Icon(
+            Icons.keyboard_arrow_down,
+            color: AppColors.textMuted,
+          )),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 12,
+      ),
+      decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          border: Border.all(color: AppColors.glassBorder)),
     );
   }
 }

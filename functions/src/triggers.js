@@ -118,20 +118,65 @@ const onEventReviewed = onDocumentCreated(
 const onTicketCreated = onDocumentCreated(
     "users/{userId}/tickets/{ticketId}",
     async (e) => {
-      const event = await db
-          .collection("events")
-          .doc(e.data.data().event.id)
-          .get();
+      const ticketData = e.data.data();
+      const buyerId = e.params.userId;
+      const eventRef = db.collection("events").doc(ticketData.event.id);
+      const eventDoc = await eventRef.get();
+      const eventData = eventDoc.data();
+
+      // Fetch buyer info for attendee data
+      const buyerDoc = await db.collection("users").doc(buyerId).get();
+      const buyerData = buyerDoc.exists ? buyerDoc.data() : {};
+
+      // Update attendee count + recent attendees on event doc
+      const currentAttendees = eventData.recent_attendees || [];
+      const eventUpdates = {
+        attendee_count: FieldValue.increment(ticketData.quantity),
+      };
+      if (currentAttendees.length < 4 &&
+          !currentAttendees.some((a) => a.id === buyerId)) {
+        eventUpdates.recent_attendees = FieldValue.arrayUnion([{
+          id: buyerId,
+          avatar_url: buyerData.avatar_url || "",
+          first_name: buyerData.first_name || "",
+        }]);
+      }
+      await eventRef.update(eventUpdates);
+
+      // Create structured notification for event organizer
       await db
           .collection("users")
-          .doc(event.data().user_id)
+          .doc(eventData.user_id)
           .collection("notifications")
           .add({
             created_at: FieldValue.serverTimestamp(),
             read: false,
-            message: `${e.data.data().quantity} tickets has been purchased for ${e.data.data().event.name
-            }`,
+            type: "ticket_purchase",
+            message: `${ticketData.quantity} tickets has been purchased for ${ticketData.event.name}`,
+            data: {
+              buyer_id: buyerId,
+              buyer_first_name: buyerData.first_name || "",
+              buyer_last_name: buyerData.last_name || "",
+              buyer_avatar_url: buyerData.avatar_url || "",
+              event_id: ticketData.event.id,
+              event_name: ticketData.event.name,
+              quantity: ticketData.quantity,
+              ticket_id: ticketData.ticket_id,
+              price: ticketData.price,
+              is_fiat: ticketData.is_fiat ?? true,
+            },
           });
+    },
+);
+const onTicketDeleted = onDocumentDeleted(
+    "users/{userId}/tickets/{ticketId}",
+    async (e) => {
+      const data = e.data.data();
+      if (data && data.event && data.event.id) {
+        await db.collection("events").doc(data.event.id).update({
+          attendee_count: FieldValue.increment(-(data.quantity || 0)),
+        });
+      }
     },
 );
 const onEventUpdate = onDocumentUpdated(
@@ -207,6 +252,11 @@ const onEventUpdate = onDocumentUpdated(
                   created_at: admin.firestore.FieldValue.serverTimestamp(),
                   message: message,
                   read: false,
+                  type: "event_cancelled",
+                  data: {
+                    event_id: eventId,
+                    event_name: after.name,
+                  },
                 },
             );
           });
@@ -355,6 +405,7 @@ module.exports = {
   onEventUpdate,
   onEventReviewed,
   onTicketCreated,
+  onTicketDeleted,
   onVideoDelete,
   onVenueWrite,
   onDecorationsWrite,

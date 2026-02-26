@@ -151,6 +151,36 @@ const refundTicket = onCall(
             },
         );
         batch.delete(ticketDoc.ref);
+
+        // Notify event organizer about the refund
+        const eventDoc = await db.collection("events").doc(ticketData.event.id).get();
+        if (eventDoc.exists) {
+          const buyerDoc = await db.collection("users").doc(request.auth.uid).get();
+          const buyerData = buyerDoc.exists ? buyerDoc.data() : {};
+          batch.set(
+              db.collection("users")
+                  .doc(eventDoc.data().user_id)
+                  .collection("notifications")
+                  .doc(),
+              {
+                created_at: admin.firestore.FieldValue.serverTimestamp(),
+                read: false,
+                type: "refund",
+                message: `${ticketData.quantity} tickets refunded for ${ticketData.event.name}`,
+                data: {
+                  buyer_id: request.auth.uid,
+                  buyer_first_name: buyerData.first_name || "",
+                  buyer_last_name: buyerData.last_name || "",
+                  buyer_avatar_url: buyerData.avatar_url || "",
+                  event_id: ticketData.event.id,
+                  event_name: ticketData.event.name,
+                  quantity: ticketData.quantity,
+                  price: ticketData.price,
+                },
+              },
+          );
+        }
+
         await batch.commit();
       } catch (error) {
         logger.error("Error processing refund:", error);

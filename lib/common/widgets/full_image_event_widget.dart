@@ -152,7 +152,10 @@ class FullImageEventWidget extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         EventAttendeesWidget(
-                            eventId: event.id, avatarRadius: 12),
+                            eventId: event.id,
+                            attendeeCount: event.attendeeCount,
+                            recentAttendees: event.recentAttendees,
+                            avatarRadius: 12),
                       ],
                     ),
                   ),

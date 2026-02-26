@@ -218,7 +218,10 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                 ),
                 const SizedBox(height: 10),
                 EventAttendeesWidget(
-                    eventId: widget.event.id, avatarRadius: 12),
+                    eventId: widget.event.id,
+                    attendeeCount: widget.event.attendeeCount,
+                    recentAttendees: widget.event.recentAttendees,
+                    avatarRadius: 12),
                 const SizedBox(height: 10),
                 // Attached video row
                 if (_loaded) _buildVideoRow(),

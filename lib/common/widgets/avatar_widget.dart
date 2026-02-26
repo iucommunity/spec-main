@@ -15,12 +15,12 @@ class AvatarWidget extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(
           color: AppColors.glassBorderBlue,
-          width: 2,
+          width: radius >= 20 ? 2 : 1.5,
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x304A7DFF),
-            blurRadius: 16,
+            color: const Color(0x304A7DFF),
+            blurRadius: radius >= 20 ? 16 : 8,
             spreadRadius: 0,
           ),
         ],

@@ -42,7 +42,13 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
   final List<Ticket> _tickets = [];
 
   void _addTicket() {
-    if (payType == null) return;
+    if (payType == null) {
+      AppHelper.showAlert(
+        context: context,
+        content: 'Please select a payment option (USD or USDC) before adding tickets',
+      );
+      return;
+    }
     final String ticketCount = ticketCountController.text;
     final String price = priceController.text;
     if (ticketCount.isEmpty || price.isEmpty) return;

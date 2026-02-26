@@ -30,6 +30,8 @@ class EventModel {
   double? latitude;
   double? longitude;
   String? contractAddress;
+  int attendeeCount;
+  List<RecentAttendee> recentAttendees;
   EventModel(
       {this.id = "",
       required this.userId,
@@ -58,7 +60,9 @@ class EventModel {
       this.fullAddress,
       this.latitude,
       this.longitude,
-      this.contractAddress});
+      this.contractAddress,
+      this.attendeeCount = 0,
+      this.recentAttendees = const []});
   Map<String, dynamic> toMap() {
     return {
       'user_id': userId,
@@ -123,7 +127,31 @@ class EventModel {
         fullAddress: map['full_address'],
         latitude: map['latitude'],
         longitude: map['longitude'],
-        contractAddress: map['contract_address']);
+        contractAddress: map['contract_address'],
+        attendeeCount: map['attendee_count'] ?? 0,
+        recentAttendees: ((map['recent_attendees'] ?? []) as List)
+            .map((a) => RecentAttendee.fromMap(Map<String, dynamic>.from(a)))
+            .toList());
+  }
+}
+
+class RecentAttendee {
+  final String id;
+  final String avatarUrl;
+  final String firstName;
+
+  RecentAttendee({
+    required this.id,
+    required this.avatarUrl,
+    required this.firstName,
+  });
+
+  factory RecentAttendee.fromMap(Map<String, dynamic> map) {
+    return RecentAttendee(
+      id: map['id'] ?? '',
+      avatarUrl: map['avatar_url'] ?? '',
+      firstName: map['first_name'] ?? '',
+    );
   }
 }
 

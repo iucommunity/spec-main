@@ -86,6 +86,8 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                           // Attendees
                           EventAttendeesWidget(
                             eventId: widget.eventId,
+                            attendeeCount: event.attendeeCount,
+                            recentAttendees: event.recentAttendees,
                             showViewAll: true,
                             avatarRadius: 16,
                           ),

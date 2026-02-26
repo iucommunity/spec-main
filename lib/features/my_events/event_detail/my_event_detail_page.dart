@@ -155,6 +155,8 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                     // ── Attendees ──
                     EventAttendeesWidget(
                       eventId: widget.eventId,
+                      attendeeCount: event.attendeeCount,
+                      recentAttendees: event.recentAttendees,
                       showViewAll: true,
                       avatarRadius: 16,
                     ),

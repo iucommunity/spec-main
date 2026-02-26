@@ -156,7 +156,11 @@ class EventUIItem extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                EventAttendeesWidget(eventId: event.id, avatarRadius: 12),
+                EventAttendeesWidget(
+                    eventId: event.id,
+                    attendeeCount: event.attendeeCount,
+                    recentAttendees: event.recentAttendees,
+                    avatarRadius: 12),
               ],
             ),
           ),

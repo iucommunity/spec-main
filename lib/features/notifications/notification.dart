@@ -1,9 +1,11 @@
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
+import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
+import 'package:spectraven/features/notifications/notification_detail_dialog.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -25,9 +27,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
       .orderBy('created_at', descending: true);
 
   @override
-  void dispose() {
+  void initState() {
+    super.initState();
+    AppHelper.notificationCount.value = 0;
     _markAllNotificationsRead();
-    super.dispose();
   }
 
   Future<void> _markAllNotificationsRead() async {
@@ -86,15 +89,44 @@ class _NotificationsPageState extends State<NotificationsPage> {
     return null;
   }
 
+  void _onNotificationTap(Map<String, dynamic> data) {
+    final type = data['type'] as String?;
+
+    // Structured notifications with detail dialogs
+    if (type == 'ticket_purchase' || type == 'refund') {
+      AppHelper.showPopup(
+        context,
+        NotificationDetailDialog(notificationData: data),
+      );
+      return;
+    }
+
+    // Event-related notifications — navigate to event
+    if (type == 'event_cancelled' || type == 'event_ended') {
+      final eventData = data['data'] as Map<String, dynamic>?;
+      final eventId = eventData?['event_id'] as String?;
+      if (eventId != null) {
+        context.push('/explore_events/$eventId');
+        return;
+      }
+    }
+
+    // Legacy message-based routing
+    final message = data['message'] as String? ?? '';
+    final route = _routeForMessage(message);
+    if (route != null) {
+      context.push(route);
+    }
+  }
+
   Widget _buildNotificationTile(QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     final bool isUnread = data['read'] == false;
     final String message = data['message'] ?? '';
     final iconData = _iconForMessage(message);
-    final route = _routeForMessage(message);
 
     return GestureDetector(
-      onTap: route != null ? () => context.push(route) : null,
+      onTap: () => _onNotificationTap(data),
       behavior: HitTestBehavior.opaque,
       child: Container(
       padding: const EdgeInsets.all(14),
