@@ -9,7 +9,6 @@ const {
 } = require("./common/firebase");
 const {
   EventNotFound,
-  UserNotFound,
   PermissionDenied,
   InvalidArgumentError,
   NotPublicEvent,
