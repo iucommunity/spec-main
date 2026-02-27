@@ -97,19 +97,26 @@ const refundTicket = onCall(
       if (!ticketData.is_fiat || ticketData.used) {
         throw new InvalidArgumentError();
       }
-      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-      const relayerWallet = new ethers.Wallet(
-          PLATFORM_WALLET_PRIVATE_KEY.value(),
-          provider,
-      );
-      const ABI = JSON.parse(
-          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
-      ).abi;
-      const contract = new ethers.Contract(
-          ticketData.contract_address,
-          ABI,
-          relayerWallet,
-      );
+      let contract;
+      try {
+        const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+        const relayerWallet = new ethers.Wallet(
+            PLATFORM_WALLET_PRIVATE_KEY.value(),
+            provider,
+        );
+        const ABI = JSON.parse(
+            fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
+        ).abi;
+        contract = new ethers.Contract(
+            ticketData.contract_address,
+            ABI,
+            relayerWallet,
+        );
+      } catch (e) {
+        logger.error("Failed to initialize blockchain connection:", e);
+        throw new HttpsError("unavailable",
+            "Blockchain service unavailable. Please try again later.");
+      }
       try {
         const tx = await contract.refundTicketsFiat(
             ticketData.wallet_address,
@@ -183,7 +190,9 @@ const refundTicket = onCall(
         await batch.commit();
       } catch (error) {
         logger.error("Error processing refund:", error);
-        throw new HttpsError("internal", "Error processing refund");
+        if (error instanceof HttpsError) throw error;
+        throw new HttpsError("aborted",
+            error.reason ?? "Failed to process refund. Please try again.");
       }
     }),
 );
