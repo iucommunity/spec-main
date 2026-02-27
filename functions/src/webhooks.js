@@ -224,6 +224,17 @@ const AlchemyWebhook = onRequest(async (req, res) => {
         parsed.name === "TicketPurchased" ||
         parsed.name === "TicketRefunded"
       ) {
+        // Skip if StripeWebhook already created a ticket for this transaction
+        if (parsed.name === "TicketPurchased") {
+          const existing = await db
+              .collection("users")
+              .doc(userDoc.id)
+              .collection("tickets")
+              .where("transaction_hash", "==", hash)
+              .limit(1)
+              .get();
+          if (!existing.empty) continue;
+        }
         await admin.firestore().runTransaction(async (transaction) => {
           const doc = await transaction.get(eventDoc.ref);
           const eventData = doc.data();

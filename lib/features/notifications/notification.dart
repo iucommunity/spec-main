@@ -44,7 +44,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         FirebaseFirestore.instance
             .collection("realtime_data")
             .doc(AuthService.me!.uid),
-        {'notification_count': FieldValue.increment(-snapshot.docs.length)});
+        {'notification_count': 0});
     await batch.commit();
   }
 
