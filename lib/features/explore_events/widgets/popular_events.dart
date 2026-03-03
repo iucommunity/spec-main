@@ -72,7 +72,7 @@ class _PopularEventsState extends State<PopularEvents> {
         pageSize: 10,
         separator: const SizedBox(width: 16),
         padding: const EdgeInsets.all(8),
-        height: 270,
+        height: 310,
         itemBuilder: (event, index) {
           return EventUIItem(event: event);
         },
