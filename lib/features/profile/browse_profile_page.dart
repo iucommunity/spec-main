@@ -72,18 +72,21 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
           .collection('events')
           .where('user_id', isEqualTo: widget.userId)
           .where('visibility', isEqualTo: 'public')
+          .where('status', whereIn: ['editable', 'finished'])
           .count()
           .get(),
       db
           .collection('events')
           .where('user_id', isEqualTo: widget.userId)
           .where('visibility', isEqualTo: 'public')
+          .where('status', whereIn: ['editable', 'finished'])
           .aggregate(average('rating'))
           .get(),
       db
           .collection('events')
           .where('user_id', isEqualTo: widget.userId)
           .where('visibility', isEqualTo: 'public')
+          .where('status', whereIn: ['editable', 'finished'])
           .orderBy('start', descending: true)
           .limit(5)
           .get(),
