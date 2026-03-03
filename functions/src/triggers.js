@@ -156,12 +156,9 @@ const onTicketCreated = onDocumentCreated(
         await eventRef.update(eventUpdates);
       }
 
-      // Create structured notification for event organizer
-      // Use deterministic doc ID based on transaction_hash to prevent duplicate
-      // notifications when both StripeWebhook and AlchemyWebhook create ticket
-      // docs for the same purchase (race condition). The second .set() is an
-      // overwrite, so onNotificationCreated only fires once.
-      const notifDocId = `ticket_purchase_${ticketData.transaction_hash}`;
+      // Deterministic ID using eventId + buyerId ensures exactly ONE notification
+      // per buyer per event, even when both webhooks create separate ticket docs.
+      const notifDocId = `ticket_purchase_${ticketData.event.id}_${buyerId}`;
       await db
           .collection("users")
           .doc(eventData.user_id)
