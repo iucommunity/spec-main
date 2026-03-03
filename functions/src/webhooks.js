@@ -114,6 +114,16 @@ const StripeWebhook = onRequest(
               break;
             }
 
+            // Skip if AlchemyWebhook already created a ticket for this tx
+            const existingTicket = await db
+                .collection("users")
+                .doc(userId)
+                .collection("tickets")
+                .where("transaction_hash", "==", tx.hash)
+                .limit(1)
+                .get();
+            if (!existingTicket.empty) break;
+
             try {
               const newCharge = await stripe.charges.retrieve(charge.id, {
                 expand: ["balance_transaction"],
@@ -225,11 +235,16 @@ const AlchemyWebhook = onRequest(async (req, res) => {
         parsed.name === "TicketPurchased" ||
         parsed.name === "TicketRefunded"
       ) {
-        // For fiat purchases (virtual wallet), StripeWebhook creates the
-        // ticket doc. Skip here to avoid a race that creates duplicates.
+        // Skip if StripeWebhook already created a ticket for this transaction
         if (parsed.name === "TicketPurchased") {
-          const isFiat = userDoc.data().virtual_wallet_address === parsed.args[0];
-          if (isFiat) continue;
+          const existing = await db
+              .collection("users")
+              .doc(userDoc.id)
+              .collection("tickets")
+              .where("transaction_hash", "==", hash)
+              .limit(1)
+              .get();
+          if (!existing.empty) continue;
         }
         await admin.firestore().runTransaction(async (transaction) => {
           const doc = await transaction.get(eventDoc.ref);

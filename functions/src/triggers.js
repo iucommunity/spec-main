@@ -156,9 +156,11 @@ const onTicketCreated = onDocumentCreated(
         await eventRef.update(eventUpdates);
       }
 
-      // Deterministic ID using eventId + buyerId ensures exactly ONE notification
-      // per buyer per event, even when both webhooks create separate ticket docs.
-      const notifDocId = `ticket_purchase_${ticketData.event.id}_${buyerId}`;
+      // Deterministic ID using transaction_hash ensures exactly ONE notification
+      // per purchase, even when both webhooks create separate ticket docs.
+      // Using transaction_hash (not eventId+buyerId) so repeat purchases
+      // by the same user each get their own notification.
+      const notifDocId = `ticket_purchase_${ticketData.transaction_hash}`;
       await db
           .collection("users")
           .doc(eventData.user_id)
