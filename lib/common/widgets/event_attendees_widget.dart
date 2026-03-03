@@ -28,21 +28,26 @@ class EventAttendeesWidget extends StatelessWidget {
       children: [
         // Overlapping avatars
         if (recentAttendees.isNotEmpty)
-          SizedBox(
-            width: _avatarRowWidth,
-            height: avatarRadius * 2,
-            child: Stack(
-              children: List.generate(recentAttendees.length, (index) {
-                final offset = index * avatarRadius * 1.3;
-                return Positioned(
-                  left: offset,
-                  child: AvatarWidget(
-                    avatarUrl: recentAttendees[index].avatarUrl,
-                    name: recentAttendees[index].firstName,
-                    radius: avatarRadius,
-                  ),
-                );
-              }),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: SizedBox(
+              width: _avatarRowWidth + 3,
+              height: avatarRadius * 2 + 3,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: List.generate(recentAttendees.length, (index) {
+                  final offset = index * avatarRadius * 1.3;
+                  return Positioned(
+                    left: offset,
+                    top: 0,
+                    child: AvatarWidget(
+                      avatarUrl: recentAttendees[index].avatarUrl,
+                      name: recentAttendees[index].firstName,
+                      radius: avatarRadius,
+                    ),
+                  );
+                }),
+              ),
             ),
           ),
         if (recentAttendees.isNotEmpty) const SizedBox(width: 8),
