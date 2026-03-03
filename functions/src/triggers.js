@@ -399,10 +399,18 @@ const onCateringsWrite = onCollectionWrite("caterings", {
 const onNotificationCreated = onDocumentCreated(
     "users/{userId}/notifications/{notificationId}",
     async (event) => {
+      const userId = event.params.userId;
+      const countSnapshot = await db
+          .collection("users")
+          .doc(userId)
+          .collection("notifications")
+          .where("read", "==", false)
+          .count()
+          .get();
       await db
           .collection("realtime_data")
-          .doc(event.params.userId)
-          .update({notification_count: admin.firestore.FieldValue.increment(1)});
+          .doc(userId)
+          .update({notification_count: countSnapshot.data().count});
     },
 );
 module.exports = {
