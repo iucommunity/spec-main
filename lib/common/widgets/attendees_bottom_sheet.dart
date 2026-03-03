@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
@@ -25,38 +25,17 @@ class _AttendeesBottomSheetState extends State<AttendeesBottomSheet> {
 
   Future<void> _fetchAttendees() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collectionGroup('tickets')
-          .where('event.id', isEqualTo: widget.eventId)
-          .get();
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('getEventAttendees')
+          .call({'eventId': widget.eventId});
 
-      // Deduplicate by user_id
-      final userIds = <String>{};
-      for (final doc in snapshot.docs) {
-        final data = doc.data();
-        final userId = data['user_id'] as String?;
-        if (userId != null) userIds.add(userId);
-      }
-
-      // Fetch user docs
-      final attendees = <_AttendeeUser>[];
-      for (final userId in userIds) {
-        try {
-          final userDoc = await FirebaseFirestore.instance
-              .collection('users')
-              .doc(userId)
-              .get();
-          if (userDoc.exists) {
-            final data = userDoc.data()!;
-            attendees.add(_AttendeeUser(
-              id: userId,
-              firstName: data['first_name'] ?? '',
-              lastName: data['last_name'] ?? '',
-              avatarUrl: data['avatar_url'] ?? '',
-            ));
-          }
-        } catch (_) {}
-      }
+      final List attendeesList = result.data['attendees'] ?? [];
+      final attendees = attendeesList.map((a) => _AttendeeUser(
+        id: a['id'] ?? '',
+        firstName: a['first_name'] ?? '',
+        lastName: a['last_name'] ?? '',
+        avatarUrl: a['avatar_url'] ?? '',
+      )).toList();
 
       if (!mounted) return;
       setState(() {

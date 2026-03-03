@@ -195,10 +195,48 @@ const cancelPrivateEvent = onCall(
       await eventDoc.ref.update("status", "cancelled");
     }),
 );
+const getEventAttendees = onCall(
+    withAuth(async (request) => {
+      const {eventId} = request.data;
+      if (!eventId) throw new HttpsError("invalid-argument", "eventId required");
+
+      // Query all tickets for this event across all users
+      const ticketDocs = await db
+          .collectionGroup("tickets")
+          .where("event.id", "==", eventId)
+          .get();
+
+      // Deduplicate by user (ticket path: users/{userId}/tickets/{ticketId})
+      const userIds = new Set();
+      for (const doc of ticketDocs.docs) {
+        const userId = doc.ref.parent.parent.id;
+        userIds.add(userId);
+      }
+
+      // Fetch user profiles
+      const attendees = [];
+      for (const userId of userIds) {
+        const userDoc = await db.collection("users").doc(userId).get();
+        if (userDoc.exists) {
+          const data = userDoc.data();
+          attendees.push({
+            id: userId,
+            first_name: data.first_name || "",
+            last_name: data.last_name || "",
+            avatar_url: data.avatar_url || "",
+          });
+        }
+      }
+
+      return {attendees};
+    }),
+);
+
 module.exports = {
   createEvent,
   inviteGuest,
   updateVenueOfEvent,
   updateDateTime,
   cancelPrivateEvent,
+  getEventAttendees,
 };

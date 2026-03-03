@@ -124,24 +124,37 @@ const onTicketCreated = onDocumentCreated(
       const eventDoc = await eventRef.get();
       const eventData = eventDoc.data();
 
+      // Check if this user already has other tickets for this event
+      const existingTickets = await db
+          .collection("users")
+          .doc(buyerId)
+          .collection("tickets")
+          .where("event.id", "==", ticketData.event.id)
+          .count()
+          .get();
+      const isNewAttendee = existingTickets.data().count === 1;
+
       // Fetch buyer info for attendee data
       const buyerDoc = await db.collection("users").doc(buyerId).get();
       const buyerData = buyerDoc.exists ? buyerDoc.data() : {};
 
-      // Update attendee count + recent attendees on event doc
+      // Only increment attendee count for new unique attendees
       const currentAttendees = eventData.recent_attendees || [];
-      const eventUpdates = {
-        attendee_count: FieldValue.increment(ticketData.quantity),
-      };
-      if (currentAttendees.length < 4 &&
-          !currentAttendees.some((a) => a.id === buyerId)) {
-        eventUpdates.recent_attendees = FieldValue.arrayUnion({
-          id: buyerId,
-          avatar_url: buyerData.avatar_url || "",
-          first_name: buyerData.first_name || "",
-        });
+      const eventUpdates = {};
+      if (isNewAttendee) {
+        eventUpdates.attendee_count = FieldValue.increment(1);
+        if (currentAttendees.length < 4 &&
+            !currentAttendees.some((a) => a.id === buyerId)) {
+          eventUpdates.recent_attendees = FieldValue.arrayUnion({
+            id: buyerId,
+            avatar_url: buyerData.avatar_url || "",
+            first_name: buyerData.first_name || "",
+          });
+        }
       }
-      await eventRef.update(eventUpdates);
+      if (Object.keys(eventUpdates).length > 0) {
+        await eventRef.update(eventUpdates);
+      }
 
       // Create structured notification for event organizer
       // Use deterministic doc ID based on transaction_hash to prevent duplicate
@@ -178,10 +191,36 @@ const onTicketDeleted = onDocumentDeleted(
     "users/{userId}/tickets/{ticketId}",
     async (e) => {
       const data = e.data.data();
+      const userId = e.params.userId;
       if (data && data.event && data.event.id) {
-        await db.collection("events").doc(data.event.id).update({
-          attendee_count: FieldValue.increment(-(data.quantity || 0)),
-        });
+        // Check if user has any remaining tickets for this event
+        const remainingTickets = await db
+            .collection("users")
+            .doc(userId)
+            .collection("tickets")
+            .where("event.id", "==", data.event.id)
+            .count()
+            .get();
+        const noTicketsLeft = remainingTickets.data().count === 0;
+
+        if (noTicketsLeft) {
+          const eventRef = db.collection("events").doc(data.event.id);
+          const eventDoc = await eventRef.get();
+          const eventData = eventDoc.data();
+          const currentAttendees = eventData.recent_attendees || [];
+
+          const updates = {
+            attendee_count: FieldValue.increment(-1),
+          };
+
+          // Remove user from recent_attendees if present
+          const attendeeEntry = currentAttendees.find((a) => a.id === userId);
+          if (attendeeEntry) {
+            updates.recent_attendees = FieldValue.arrayRemove(attendeeEntry);
+          }
+
+          await eventRef.update(updates);
+        }
       }
     },
 );
