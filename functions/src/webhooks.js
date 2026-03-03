@@ -113,6 +113,17 @@ const StripeWebhook = onRequest(
               logger.error(`⚠️ Failed to purchase ticket execution.`, e);
               break;
             }
+
+            // Skip if AlchemyWebhook already created a ticket for this tx
+            const existingTicket = await db
+                .collection("users")
+                .doc(userId)
+                .collection("tickets")
+                .where("transaction_hash", "==", tx.hash)
+                .limit(1)
+                .get();
+            if (!existingTicket.empty) break;
+
             try {
               const newCharge = await stripe.charges.retrieve(charge.id, {
                 expand: ["balance_transaction"],

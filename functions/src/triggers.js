@@ -287,12 +287,14 @@ const onEventUpdate = onDocumentUpdated(
         } else if (after.status == "cancelled" && after.visibility == "private") {
           const message = `${after.name} has been canceled.`;
           docs.forEach((doc) => {
+            // Deterministic ID prevents duplicate notifications on trigger retry
+            const notifId = `event_cancelled_${eventId}_${doc.data().user_id}`;
             batch.set(
                 db
                     .collection("users")
                     .doc(doc.data().user_id)
                     .collection("notifications")
-                    .doc(),
+                    .doc(notifId),
                 {
                   created_at: admin.firestore.FieldValue.serverTimestamp(),
                   message: message,

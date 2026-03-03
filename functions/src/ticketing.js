@@ -163,11 +163,13 @@ const refundTicket = onCall(
         if (eventDoc.exists) {
           const buyerDoc = await db.collection("users").doc(request.auth.uid).get();
           const buyerData = buyerDoc.exists ? buyerDoc.data() : {};
+          // Deterministic ID prevents duplicate notifications on retry
+          const refundNotifId = `refund_${ticketId}_${request.auth.uid}`;
           batch.set(
               db.collection("users")
                   .doc(eventDoc.data().user_id)
                   .collection("notifications")
-                  .doc(),
+                  .doc(refundNotifId),
               {
                 created_at: admin.firestore.FieldValue.serverTimestamp(),
                 read: false,
