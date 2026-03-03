@@ -135,11 +135,11 @@ const onTicketCreated = onDocumentCreated(
       };
       if (currentAttendees.length < 4 &&
           !currentAttendees.some((a) => a.id === buyerId)) {
-        eventUpdates.recent_attendees = FieldValue.arrayUnion([{
+        eventUpdates.recent_attendees = FieldValue.arrayUnion({
           id: buyerId,
           avatar_url: buyerData.avatar_url || "",
           first_name: buyerData.first_name || "",
-        }]);
+        });
       }
       await eventRef.update(eventUpdates);
 
