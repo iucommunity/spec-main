@@ -101,8 +101,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
       return;
     }
 
-    // Event-related notifications — navigate to event
-    if (type == 'event_cancelled' || type == 'event_ended') {
+    // Cancelled event — navigate to accepted invitations
+    if (type == 'event_cancelled') {
+      context.push('/invitations?tab=1');
+      return;
+    }
+
+    // Event ended — navigate to event
+    if (type == 'event_ended') {
       final eventData = data['data'] as Map<String, dynamic>?;
       final eventId = eventData?['event_id'] as String?;
       if (eventId != null) {

@@ -18,8 +18,12 @@ class InvitationCard extends StatelessWidget {
     final venueTitle = event['venue_title'] as String? ?? '';
     final imageUrl = event['image_url'] as String? ?? '';
     final bool isEventPast = eventStart.isBefore(DateTime.now());
-    final String displayStatus =
-        status == 'Attending' && isEventPast ? 'Attended' : status;
+    final bool isCancelled = event['status'] == 'cancelled';
+    final String displayStatus = isCancelled
+        ? 'Cancelled'
+        : status == 'Attending' && isEventPast
+            ? 'Attended'
+            : status;
 
     return Container(
       decoration: BoxDecoration(
@@ -123,18 +127,20 @@ class InvitationCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (status != 'Pending')
+              if (isCancelled || status != 'Pending')
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: displayStatus == 'Attended'
-                        ? AppColors.textMuted.withValues(alpha: 0.15)
-                        : displayStatus == 'Attending'
-                            ? AppColors.success.withValues(alpha: 0.15)
-                            : AppColors.error.withValues(alpha: 0.15),
+                    color: displayStatus == 'Cancelled'
+                        ? AppColors.error.withValues(alpha: 0.15)
+                        : displayStatus == 'Attended'
+                            ? AppColors.textMuted.withValues(alpha: 0.15)
+                            : displayStatus == 'Attending'
+                                ? AppColors.success.withValues(alpha: 0.15)
+                                : AppColors.error.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(AppRadii.xs),
                   ),
                   child: Text(
@@ -142,17 +148,46 @@ class InvitationCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: displayStatus == 'Attended'
-                          ? AppColors.textSecondary
-                          : displayStatus == 'Attending'
-                              ? AppColors.success
-                              : AppColors.error,
+                      color: displayStatus == 'Cancelled'
+                          ? AppColors.error
+                          : displayStatus == 'Attended'
+                              ? AppColors.textSecondary
+                              : displayStatus == 'Attending'
+                                  ? AppColors.success
+                                  : AppColors.error,
                     ),
                   ),
                 ),
             ],
           ),
-          if (status == 'Pending') ...[
+          if (isCancelled) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppRadii.xs),
+                border: Border.all(
+                  color: AppColors.error.withValues(alpha: 0.2),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(IconlyLight.close_square, size: 16, color: AppColors.error),
+                  SizedBox(width: 8),
+                  Text(
+                    'This event has been cancelled',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.error,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (status == 'Pending') ...[
             const SizedBox(height: 16),
             Row(
               children: [
