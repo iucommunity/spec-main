@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/core/models/guest_model.dart';
 import 'package:spectraven/design/tokens.dart';
@@ -40,23 +41,18 @@ class GuestCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Row(
         children: [
-          // Avatar with initials
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(AppRadii.sm),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              _initials,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary,
-              ),
-            ),
+          // Avatar
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            child: guest.avatarUrl.isNotEmpty
+                ? CachedNetworkImage(
+                    imageUrl: guest.avatarUrl,
+                    width: 42,
+                    height: 42,
+                    fit: BoxFit.cover,
+                    errorWidget: (context, url, error) => _initialsAvatar,
+                  )
+                : _initialsAvatar,
           ),
 
           const SizedBox(width: AppSpacing.md),
@@ -107,9 +103,25 @@ class GuestCard extends StatelessWidget {
     );
   }
 
-  String get _initials {
+  Widget get _initialsAvatar {
     final f = guest.firstName.isNotEmpty ? guest.firstName[0] : '';
     final l = guest.lastName.isNotEmpty ? guest.lastName[0] : '';
-    return '$f$l'.toUpperCase();
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        '$f$l'.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primary,
+        ),
+      ),
+    );
   }
 }
