@@ -286,12 +286,14 @@ const onEventUpdate = onDocumentUpdated(
         } else if (after.status == "cancelled" && after.visibility == "private") {
           const message = `${after.name} has been canceled.`;
           docs.forEach((doc) => {
-            // Deterministic ID prevents duplicate notifications on trigger retry
-            const notifId = `event_cancelled_${eventId}_${doc.data().user_id}`;
+            // inviteGuest uses contact_id, handleCreateEvent uses user_id
+            const guestId = doc.data().contact_id || doc.data().user_id;
+            if (!guestId) return;
+            const notifId = `event_cancelled_${eventId}_${guestId}`;
             batch.set(
                 db
                     .collection("users")
-                    .doc(doc.data().user_id)
+                    .doc(guestId)
                     .collection("notifications")
                     .doc(notifId),
                 {
