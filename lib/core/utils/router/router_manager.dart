@@ -15,6 +15,7 @@ import 'package:spectraven/features/tickets/view_tickets.dart';
 import 'package:spectraven/features/transaction_history/view_transaction_history.dart';
 import 'package:spectraven/features/billing/view_balance.dart';
 import 'package:spectraven/features/invitations/invitations_page.dart';
+import 'package:spectraven/features/invitations/private_event_detail_page.dart';
 import 'package:spectraven/features/profile_complete/detail_view.dart';
 import 'package:spectraven/features/auth/login/view/login_view.dart';
 import 'package:spectraven/features/auth/password/view/forgot_password_view.dart';
@@ -248,6 +249,15 @@ final class RouterManager {
           builder: (context, state) => InvitationsPage(
             initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
           ),
+          routes: [
+            GoRoute(
+              parentNavigatorKey: rootNavigatorKey,
+              path: 'event/:id',
+              builder: (context, state) => PrivateEventDetailPage(
+                eventId: state.pathParameters['id']!,
+              ),
+            ),
+          ],
         ),
         GoRoute(
           path: '/billing',

@@ -6,6 +6,7 @@ import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/services/invitation_service.dart';
+import 'package:go_router/go_router.dart';
 
 class InvitationCard extends StatelessWidget {
   final Map<String, dynamic> event;
@@ -25,7 +26,14 @@ class InvitationCard extends StatelessWidget {
             ? 'Attended'
             : status;
 
-    return Container(
+    return GestureDetector(
+      onTap: () {
+        final eventId = event['id'] as String?;
+        if (eventId != null) {
+          context.push('/invitations/event/$eventId');
+        }
+      },
+      child: Container(
       decoration: BoxDecoration(
         color: AppColors.glassFill,
         borderRadius: BorderRadius.circular(AppRadii.md),
@@ -243,6 +251,7 @@ class InvitationCard extends StatelessWidget {
           ],
         ],
       ),
+    ),
     );
   }
 }
