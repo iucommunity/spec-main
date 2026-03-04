@@ -41,6 +41,11 @@ import 'package:spectraven/features/marketplace/decoration/decoration_dashboard.
 import 'package:spectraven/features/marketplace/decoration/decoration_details.dart';
 import 'package:spectraven/features/marketplace/venue/venue_details.dart';
 import 'package:spectraven/features/marketplace/venue/venues_dashboard.dart';
+import 'package:spectraven/features/marketplace/vendor/vendor_registration_page.dart';
+import 'package:spectraven/features/marketplace/vendor/vendor_dashboard_page.dart';
+import 'package:spectraven/features/marketplace/vendor/vendor_listings_page.dart';
+import 'package:spectraven/features/marketplace/vendor/create_listing_page.dart';
+import 'package:spectraven/features/marketplace/booking/booking_request_page.dart';
 import 'package:spectraven/features/onboarding/onboarding_view.dart';
 import 'package:spectraven/features/auth/register/view/register_view.dart';
 import 'package:spectraven/features/profile/edit_profile_page.dart';
@@ -184,6 +189,67 @@ final class RouterManager {
                         'venues', (id) => VenueDetailScreen(venueId: id)),
                     _marketplaceSubRoute('decorations',
                         (id) => DecorationDetailScreen(decorationId: id)),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'vendor/register',
+                      builder: (context, state) =>
+                          const VendorRegistrationPage(),
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'vendor/dashboard',
+                      builder: (context, state) =>
+                          const VendorDashboardPage(),
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'vendor/listings',
+                      builder: (context, state) =>
+                          const VendorListingsPage(),
+                      routes: [
+                        GoRoute(
+                          parentNavigatorKey: rootNavigatorKey,
+                          path: 'create',
+                          builder: (context, state) =>
+                              const CreateListingPage(),
+                        ),
+                        GoRoute(
+                          parentNavigatorKey: rootNavigatorKey,
+                          path: 'edit',
+                          builder: (context, state) {
+                            final extra =
+                                state.extra as Map<String, dynamic>?;
+                            return CreateListingPage(
+                              listingId: extra?['listing_id'] as String?,
+                              listingType:
+                                  extra?['listing_type'] as String?,
+                              existingListing: extra?['listing_data']
+                                  as Map<String, dynamic>?,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'booking/:listingType/:listingId',
+                      builder: (context, state) {
+                        final extra =
+                            state.extra as Map<String, dynamic>;
+                        return BookingRequestPage(
+                          listingId:
+                              state.pathParameters['listingId']!,
+                          listingType:
+                              state.pathParameters['listingType']!,
+                          vendorId: extra['vendor_id'] as String,
+                          listingTitle:
+                              extra['listing_title'] as String,
+                          price: (extra['price'] as num).toDouble(),
+                          priceType:
+                              extra['price_type'] as String,
+                        );
+                      },
+                    ),
                   ],
                 ),
               ],

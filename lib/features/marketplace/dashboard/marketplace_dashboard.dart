@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
 
 class MarketplaceDashboard extends StatefulWidget {
@@ -19,13 +21,20 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Marketplace",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        "Marketplace",
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    _buildVendorButton(),
+                  ],
                 ),
                 const SizedBox(height: 20),
                 _buildMarketPlaceItem(
@@ -52,6 +61,59 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
             ),
           ),
         ),
+    );
+  }
+
+  Widget _buildVendorButton() {
+    final uid = AuthService.me?.uid;
+    if (uid == null) return const SizedBox.shrink();
+
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('vendor_profile')
+          .doc('profile')
+          .snapshots(),
+      builder: (context, snapshot) {
+        final isVendor = snapshot.hasData && snapshot.data!.exists;
+        return GestureDetector(
+          onTap: () {
+            if (isVendor) {
+              context.push('/marketplace/vendor/dashboard');
+            } else {
+              context.push('/marketplace/vendor/register');
+            }
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              gradient: AppGradients.primary,
+              borderRadius: AppRadii.pillBorder,
+              boxShadow: AppEffects.glowShadow,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isVendor ? Icons.storefront_rounded : Icons.add_rounded,
+                  size: 16,
+                  color: AppColors.textOnPrimary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  isVendor ? 'Your service' : 'Add your service',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textOnPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

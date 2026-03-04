@@ -11,6 +11,7 @@ import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/models/decoration_model.dart';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'dart:async';
 
 class DecorationDetailScreen extends StatefulWidget {
@@ -55,9 +56,9 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                     return const LoadingOverlay();
                   }
 
-                  final decoration = DecorationModel.fromMap(
-                      snapshot.data!.data() as Map<String, dynamic>,
-                      snapshot.data!.id);
+                  final rawData = snapshot.data!.data() as Map<String, dynamic>;
+                  final vendorId = rawData['vendor_id'] as String?;
+                  final decoration = DecorationModel.fromMap(rawData, snapshot.data!.id);
                   return Column(
                     spacing: 16,
                     children: [
@@ -107,10 +108,61 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                                 fontSize: 14,
                                 color: AppColors.textSecondary)),
                         _buildDetailSection(decoration),
+                        if (vendorId != null && vendorId.isNotEmpty)
+                          _buildBookNowButton(
+                            vendorId: vendorId,
+                            title: decoration.title,
+                            price: (decoration.pricePerEvent ?? 0).toDouble(),
+                            priceType: 'perEvent',
+                          ),
                       ])
                     ],
                   );
                 })));
+  }
+
+  Widget _buildBookNowButton({
+    required String vendorId,
+    required String title,
+    required double price,
+    required String priceType,
+  }) {
+    return GestureDetector(
+      onTap: () => context.push(
+        '/marketplace/booking/decoration/${widget.decorationId}',
+        extra: {
+          'vendor_id': vendorId,
+          'listing_title': title,
+          'price': price,
+          'price_type': priceType,
+        },
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          gradient: AppGradients.primary,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          boxShadow: AppEffects.glowShadow,
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 20),
+            SizedBox(width: 10),
+            Text(
+              'Book Now',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildDetailSection(DecorationModel decoration) {

@@ -1,0 +1,475 @@
+const {onCall, HttpsError} = require("firebase-functions/https");
+const {withAuth} = require("./common/middleware");
+const {admin, db, STRIPE_SECRET_KEY} = require("./common/firebase");
+const {PermissionDenied, InvalidArgumentError} = require("./common/errors");
+const {FieldValue} = require("firebase-admin/firestore");
+const z = require("zod");
+const {logger} = require("firebase-functions");
+const {Stripe} = require("stripe");
+
+const COMMISSION_RATE = 0.05;
+
+// --- Collection name mapping ---
+const categoryToCollection = {
+  venue: "venues",
+  catering: "caterings",
+  decoration: "decorations",
+};
+
+// =============================================
+// Create vendor profile (Step 1 of registration)
+// =============================================
+const createVendorProfile = onCall(
+    withAuth(async (request) => {
+      const schema = z.object({
+        business_name: z.string().min(1),
+        phone: z.string().min(1),
+        email: z.string().email(),
+        address: z.string().min(1),
+        city: z.string().min(1),
+        state: z.string().min(1),
+        country: z.string().min(1),
+        category: z.enum(["venue", "catering", "decoration"]),
+      }).strict();
+
+      try {
+        schema.parse(request.data);
+      } catch (e) {
+        logger.error(e);
+        throw new InvalidArgumentError();
+      }
+
+      const uid = request.auth.uid;
+      const profileRef = db
+          .collection("users")
+          .doc(uid)
+          .collection("vendor_profile")
+          .doc("profile");
+
+      await profileRef.set({
+        ...request.data,
+        commission_rate: COMMISSION_RATE,
+        status: "pending",
+        created_at: FieldValue.serverTimestamp(),
+      });
+
+      return {success: true};
+    }),
+);
+
+// =============================================
+// Create a vendor listing (Step 5 — Go Live)
+// =============================================
+const createVendorListing = onCall(
+    withAuth(async (request) => {
+      const schema = z.object({
+        title: z.string().min(1),
+        description: z.string().min(1).max(300),
+        image_urls: z.array(z.string()).min(1).max(10),
+        availability: z.string().optional(),
+        price_type: z.enum(["perPerson", "perEvent"]),
+        price: z.number().positive(),
+        capacity: z.number().int().positive().optional(),
+        website_url: z.string().optional(),
+        instagram_url: z.string().optional(),
+        tiktok_url: z.string().optional(),
+        phone_number: z.string().min(1),
+        email: z.string().email(),
+        full_address: z.string().min(1),
+        latitude: z.number(),
+        longitude: z.number(),
+      });
+
+      try {
+        schema.parse(request.data);
+      } catch (e) {
+        logger.error(e);
+        throw new InvalidArgumentError();
+      }
+
+      const uid = request.auth.uid;
+
+      // Check vendor profile exists
+      const profileDoc = await db
+          .collection("users")
+          .doc(uid)
+          .collection("vendor_profile")
+          .doc("profile")
+          .get();
+
+      if (!profileDoc.exists) {
+        throw new HttpsError("failed-precondition", "Vendor profile not found");
+      }
+
+      const profile = profileDoc.data();
+      const collection = categoryToCollection[profile.category];
+      if (!collection) {
+        throw new HttpsError("failed-precondition", "Invalid category");
+      }
+
+      // Check Stripe onboarding
+      const userDoc = await db.collection("users").doc(uid).get();
+      if (!userDoc.data().onboarding_finished) {
+        throw new HttpsError(
+            "failed-precondition",
+            "Stripe onboarding not completed",
+        );
+      }
+
+      // Build listing data
+      const listingData = {
+        vendor_id: uid,
+        listing_type: profile.category,
+        title: request.data.title,
+        description: request.data.description,
+        image_urls: request.data.image_urls,
+        availability: request.data.availability ?? "",
+        price_type: request.data.price_type,
+        price: request.data.price,
+        phone_number: request.data.phone_number,
+        email: request.data.email,
+        full_address: request.data.full_address,
+        latitude: request.data.latitude,
+        longitude: request.data.longitude,
+        website_url: request.data.website_url ?? "",
+        instagram_url: request.data.instagram_url ?? "",
+        tiktok_url: request.data.tiktok_url ?? "",
+        average_rating: 0,
+        review_amount: 0,
+        type: profile.category,
+        created_at: FieldValue.serverTimestamp(),
+      };
+
+      // Set price field based on type
+      if (request.data.price_type === "perPerson") {
+        listingData.price_per_person = request.data.price;
+      } else {
+        listingData.price_per_event = request.data.price;
+      }
+      if (request.data.capacity) {
+        listingData.capacity = request.data.capacity;
+      }
+
+      // Create in the marketplace collection
+      const listingRef = await db.collection(collection).add(listingData);
+
+      // Create reference in user's services subcollection
+      await db
+          .collection("users")
+          .doc(uid)
+          .collection("services")
+          .doc(listingRef.id)
+          .set({
+            listing_id: listingRef.id,
+            listing_type: profile.category,
+            created_at: FieldValue.serverTimestamp(),
+          });
+
+      // Mark vendor as verified
+      await profileDoc.ref.update({status: "verified"});
+
+      return {success: true, listing_id: listingRef.id};
+    }),
+);
+
+// =============================================
+// Update a vendor listing
+// =============================================
+const updateVendorListing = onCall(
+    withAuth(async (request) => {
+      const {listing_id, ...updateData} = request.data;
+      if (!listing_id) {
+        throw new HttpsError("invalid-argument", "listing_id required");
+      }
+
+      const uid = request.auth.uid;
+      const profileDoc = await db
+          .collection("users")
+          .doc(uid)
+          .collection("vendor_profile")
+          .doc("profile")
+          .get();
+
+      if (!profileDoc.exists) {
+        throw new PermissionDenied();
+      }
+
+      const collection = categoryToCollection[profileDoc.data().category];
+      const listingDoc = await db.collection(collection).doc(listing_id).get();
+
+      if (!listingDoc.exists || listingDoc.data().vendor_id !== uid) {
+        throw new PermissionDenied();
+      }
+
+      // Rebuild price fields if price_type changed
+      const cleaned = {...updateData};
+      if (cleaned.price_type && cleaned.price) {
+        delete cleaned.price_per_person;
+        delete cleaned.price_per_event;
+        if (cleaned.price_type === "perPerson") {
+          cleaned.price_per_person = cleaned.price;
+        } else {
+          cleaned.price_per_event = cleaned.price;
+        }
+      }
+
+      cleaned.updated_at = FieldValue.serverTimestamp();
+      await db.collection(collection).doc(listing_id).update(cleaned);
+
+      return {success: true};
+    }),
+);
+
+// =============================================
+// Delete a vendor listing
+// =============================================
+const deleteVendorListing = onCall(
+    withAuth(async (request) => {
+      const {listing_id} = request.data;
+      if (!listing_id) {
+        throw new HttpsError("invalid-argument", "listing_id required");
+      }
+
+      const uid = request.auth.uid;
+      const profileDoc = await db
+          .collection("users")
+          .doc(uid)
+          .collection("vendor_profile")
+          .doc("profile")
+          .get();
+
+      if (!profileDoc.exists) {
+        throw new PermissionDenied();
+      }
+
+      const collection = categoryToCollection[profileDoc.data().category];
+      const listingDoc = await db.collection(collection).doc(listing_id).get();
+
+      if (!listingDoc.exists || listingDoc.data().vendor_id !== uid) {
+        throw new PermissionDenied();
+      }
+
+      const batch = db.batch();
+
+      // Delete listing
+      batch.delete(listingDoc.ref);
+
+      // Delete service reference
+      batch.delete(
+          db.collection("users").doc(uid).collection("services").doc(listing_id),
+      );
+
+      // Cancel pending bookings for this listing
+      const pendingBookings = await db
+          .collection("bookings")
+          .where("listing_id", "==", listing_id)
+          .where("status", "==", "pending")
+          .get();
+
+      pendingBookings.forEach((doc) => {
+        batch.update(doc.ref, {
+          status: "cancelled",
+          updated_at: FieldValue.serverTimestamp(),
+        });
+      });
+
+      await batch.commit();
+      return {success: true};
+    }),
+);
+
+// =============================================
+// Create a booking (customer side)
+// =============================================
+const createBooking = onCall(
+    withAuth(async (request) => {
+      const schema = z.object({
+        vendor_id: z.string().min(1),
+        event_id: z.string().min(1),
+        listing_id: z.string().min(1),
+        listing_type: z.enum(["venue", "catering", "decoration"]),
+        listing_title: z.string().min(1),
+        price: z.number().positive(),
+        notes: z.string().optional(),
+        event_date: z.number().optional(),
+        persons: z.number().int().positive().optional(),
+      });
+
+      try {
+        schema.parse(request.data);
+      } catch (e) {
+        logger.error(e);
+        throw new InvalidArgumentError();
+      }
+
+      const uid = request.auth.uid;
+      const price = request.data.price;
+      const commissionAmount = Math.round(price * COMMISSION_RATE * 100) / 100;
+      const vendorPayout = Math.round((price - commissionAmount) * 100) / 100;
+
+      const bookingRef = await db.collection("bookings").add({
+        vendor_id: request.data.vendor_id,
+        customer_id: uid,
+        event_id: request.data.event_id,
+        listing_id: request.data.listing_id,
+        listing_type: request.data.listing_type,
+        listing_title: request.data.listing_title,
+        price,
+        commission_amount: commissionAmount,
+        vendor_payout: vendorPayout,
+        status: "pending",
+        notes: request.data.notes ?? "",
+        event_date: request.data.event_date ?
+          admin.firestore.Timestamp.fromMillis(request.data.event_date * 1000) :
+          null,
+        persons: request.data.persons ?? null,
+        created_at: FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
+      });
+
+      // Notify vendor
+      const buyerDoc = await db.collection("users").doc(uid).get();
+      const buyerName = buyerDoc.exists ?
+        `${buyerDoc.data().first_name || ""} ${buyerDoc.data().last_name || ""}`.trim() :
+        "Someone";
+
+      await db
+          .collection("users")
+          .doc(request.data.vendor_id)
+          .collection("notifications")
+          .doc(`booking_${bookingRef.id}`)
+          .set({
+            created_at: FieldValue.serverTimestamp(),
+            read: false,
+            type: "booking_request",
+            message: `${buyerName} requested to book ${request.data.listing_title}`,
+            data: {
+              booking_id: bookingRef.id,
+              customer_id: uid,
+              listing_id: request.data.listing_id,
+              listing_title: request.data.listing_title,
+            },
+          });
+
+      return {success: true, booking_id: bookingRef.id};
+    }),
+);
+
+// =============================================
+// Respond to booking (vendor confirms/declines)
+// =============================================
+const respondToBooking = onCall(
+    {secrets: [STRIPE_SECRET_KEY]},
+    withAuth(async (request) => {
+      const {booking_id, accept} = request.data;
+      if (!booking_id || typeof accept !== "boolean") {
+        throw new HttpsError("invalid-argument", "booking_id and accept required");
+      }
+
+      const uid = request.auth.uid;
+      const bookingDoc = await db.collection("bookings").doc(booking_id).get();
+
+      if (!bookingDoc.exists) {
+        throw new HttpsError("not-found", "Booking not found");
+      }
+
+      const booking = bookingDoc.data();
+      if (booking.vendor_id !== uid) {
+        throw new PermissionDenied();
+      }
+      if (booking.status !== "pending") {
+        throw new HttpsError("failed-precondition", "Booking is not pending");
+      }
+
+      if (accept) {
+        // Create Stripe PaymentIntent with transfer to vendor
+        const userDoc = await db.collection("users").doc(uid).get();
+        const stripeAccountId = userDoc.data().stripe_account_id;
+
+        if (!stripeAccountId) {
+          throw new HttpsError(
+              "failed-precondition",
+              "Vendor Stripe account not found",
+          );
+        }
+
+        const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+          apiVersion: "2024-06-20",
+        });
+
+        const paymentIntent = await stripe.paymentIntents.create({
+          amount: Math.round(booking.price * 100), // cents
+          currency: "usd",
+          transfer_data: {
+            destination: stripeAccountId,
+            amount: Math.round(booking.vendor_payout * 100), // 95%
+          },
+          metadata: {
+            booking_id,
+            vendor_id: uid,
+            customer_id: booking.customer_id,
+          },
+        });
+
+        await bookingDoc.ref.update({
+          status: "confirmed",
+          payment_intent_id: paymentIntent.id,
+          updated_at: FieldValue.serverTimestamp(),
+        });
+
+        // Notify customer
+        await db
+            .collection("users")
+            .doc(booking.customer_id)
+            .collection("notifications")
+            .doc(`booking_confirmed_${booking_id}`)
+            .set({
+              created_at: FieldValue.serverTimestamp(),
+              read: false,
+              type: "booking_confirmed",
+              message: `Your booking for ${booking.listing_title} has been confirmed`,
+              data: {
+                booking_id,
+                listing_id: booking.listing_id,
+                listing_title: booking.listing_title,
+              },
+            });
+
+        return {success: true, payment_intent_id: paymentIntent.id, client_secret: paymentIntent.client_secret};
+      } else {
+        await bookingDoc.ref.update({
+          status: "cancelled",
+          updated_at: FieldValue.serverTimestamp(),
+        });
+
+        // Notify customer
+        await db
+            .collection("users")
+            .doc(booking.customer_id)
+            .collection("notifications")
+            .doc(`booking_declined_${booking_id}`)
+            .set({
+              created_at: FieldValue.serverTimestamp(),
+              read: false,
+              type: "booking_declined",
+              message: `Your booking for ${booking.listing_title} was declined`,
+              data: {
+                booking_id,
+                listing_id: booking.listing_id,
+                listing_title: booking.listing_title,
+              },
+            });
+
+        return {success: true};
+      }
+    }),
+);
+
+module.exports = {
+  createVendorProfile,
+  createVendorListing,
+  updateVendorListing,
+  deleteVendorListing,
+  createBooking,
+  respondToBooking,
+};

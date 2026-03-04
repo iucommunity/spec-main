@@ -438,6 +438,81 @@ const onCateringsWrite = onCollectionWrite("caterings", {
     price_per_person: data.price_per_person,
   }),
 });
+const onBookingCreated = onDocumentCreated(
+    "bookings/{bookingId}",
+    async (event) => {
+      const booking = event.data.data();
+      const vendorId = booking.vendor_id;
+      const customerId = booking.customer_id;
+
+      // Fetch customer name
+      const customerDoc = await db.collection("users").doc(customerId).get();
+      const customerData = customerDoc.exists ? customerDoc.data() : {};
+      const customerName = `${customerData.first_name || ""} ${customerData.last_name || ""}`.trim() || "Someone";
+
+      const notifId = `booking_request_${event.params.bookingId}`;
+      await db
+          .collection("users")
+          .doc(vendorId)
+          .collection("notifications")
+          .doc(notifId)
+          .set({
+            created_at: FieldValue.serverTimestamp(),
+            read: false,
+            type: "booking_request",
+            message: `${customerName} requested to book ${booking.listing_title}`,
+            data: {
+              booking_id: event.params.bookingId,
+              customer_id: customerId,
+              customer_name: customerName,
+              listing_id: booking.listing_id,
+              listing_title: booking.listing_title,
+              price: booking.price,
+            },
+          });
+    },
+);
+
+const onBookingUpdated = onDocumentUpdated(
+    "bookings/{bookingId}",
+    async (event) => {
+      const before = event.data.before.data();
+      const after = event.data.after.data();
+
+      if (before.status === after.status) return;
+
+      const customerId = after.customer_id;
+      const notifId = `booking_update_${event.params.bookingId}_${after.status}`;
+
+      let message;
+      if (after.status === "confirmed") {
+        message = `Your booking for ${after.listing_title} has been confirmed!`;
+      } else if (after.status === "cancelled") {
+        message = `Your booking for ${after.listing_title} has been declined.`;
+      } else {
+        return;
+      }
+
+      await db
+          .collection("users")
+          .doc(customerId)
+          .collection("notifications")
+          .doc(notifId)
+          .set({
+            created_at: FieldValue.serverTimestamp(),
+            read: false,
+            type: after.status === "confirmed" ? "booking_confirmed" : "booking_declined",
+            message,
+            data: {
+              booking_id: event.params.bookingId,
+              listing_id: after.listing_id,
+              listing_title: after.listing_title,
+              status: after.status,
+            },
+          });
+    },
+);
+
 const onNotificationCreated = onDocumentCreated(
     "users/{userId}/notifications/{notificationId}",
     async (event) => {
@@ -467,4 +542,6 @@ module.exports = {
   onDecorationsWrite,
   onCateringsWrite,
   onNotificationCreated,
+  onBookingCreated,
+  onBookingUpdated,
 };

@@ -22,4 +22,5 @@ module.exports = {
   ...require("./src/video_feed"),
   ...require("./src/siwe"),
   ...require("./src/services/wallet"),
+  ...require("./src/vendor"),
 };

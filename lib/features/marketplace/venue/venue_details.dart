@@ -17,6 +17,7 @@ import 'package:spectraven/core/services/event_service.dart';
 import 'dart:async';
 
 import 'package:spectraven/features/explore_events/all_events/widgets/select_event.dart';
+import 'package:go_router/go_router.dart';
 
 class VenueDetailScreen extends StatefulWidget {
   final String venueId;
@@ -67,6 +68,8 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                         final venue = VenueModel.fromMap(
                             snapshot.data!.data() as Map<String, dynamic>,
                             snapshot.data!.id);
+                        final rawData = snapshot.data!.data() as Map<String, dynamic>;
+                        final vendorId = rawData['vendor_id'] as String?;
                         return Column(
                           spacing: 16,
                           children: [
@@ -120,6 +123,13 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                                       fontSize: 14,
                                       color: AppColors.textSecondary)),
                               _buildDetailSection(venue),
+                              if (vendorId != null && vendorId.isNotEmpty)
+                                _buildBookNowButton(
+                                  vendorId: vendorId,
+                                  title: venue.title,
+                                  price: (venue.pricePerEvent ?? 0).toDouble(),
+                                  priceType: 'perEvent',
+                                ),
                             ])
                           ],
                         );
@@ -165,6 +175,50 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
             SizedBox(width: 10),
             Text(
               'Set As Event Venue',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBookNowButton({
+    required String vendorId,
+    required String title,
+    required double price,
+    required String priceType,
+  }) {
+    return GestureDetector(
+      onTap: () => context.push(
+        '/marketplace/booking/venue/${widget.venueId}',
+        extra: {
+          'vendor_id': vendorId,
+          'listing_title': title,
+          'price': price,
+          'price_type': priceType,
+        },
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          gradient: AppGradients.primary,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          boxShadow: AppEffects.glowShadow,
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 20),
+            SizedBox(width: 10),
+            Text(
+              'Book Now',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,

@@ -1,0 +1,351 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:spectraven/common/helpers/app_helper.dart';
+import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/core/services/vendor_service.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
+import 'package:spectraven/design/widgets/glass_card.dart';
+import 'package:spectraven/design/widgets/primary_cta_button.dart';
+import 'package:spectraven/features/marketplace/vendor/widget/booking_card.dart';
+import 'package:spectraven/features/marketplace/vendor/widget/listing_card.dart';
+
+class VendorDashboardPage extends StatefulWidget {
+  const VendorDashboardPage({super.key});
+
+  @override
+  State<VendorDashboardPage> createState() => _VendorDashboardPageState();
+}
+
+class _VendorDashboardPageState extends State<VendorDashboardPage> {
+  final _uid = AuthService.me?.uid ?? '';
+  bool _respondingBookingId = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppScaffold(
+      appBar: GlassAppBar(
+        title: 'Vendor Dashboard',
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildEarningsSection(),
+            const SizedBox(height: 28),
+            _buildBookingsSection(),
+            const SizedBox(height: 28),
+            PrimaryCTAButton(
+              text: 'Update Services',
+              icon: Icons.edit_outlined,
+              onPressed: () => context.push('/marketplace/vendor/listings'),
+            ),
+            const SizedBox(height: 28),
+            _buildMyListingsSection(),
+            const SizedBox(height: 40),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ===== Earnings Section =====
+  Widget _buildEarningsSection() {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('bookings')
+          .where('vendor_id', isEqualTo: _uid)
+          .where('status', whereIn: ['confirmed', 'completed']).snapshots(),
+      builder: (context, snapshot) {
+        double totalEarned = 0;
+        double pendingPayout = 0;
+
+        if (snapshot.hasData) {
+          for (final doc in snapshot.data!.docs) {
+            final data = doc.data() as Map<String, dynamic>;
+            final payout = (data['vendor_payout'] ?? 0).toDouble();
+            final status = data['status'] ?? '';
+            if (status == 'completed') {
+              totalEarned += payout;
+            } else if (status == 'confirmed') {
+              pendingPayout += payout;
+            }
+          }
+        }
+
+        return Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: _buildEarningCard(
+                'Total Earned',
+                '\$${totalEarned.toStringAsFixed(2)}',
+                Icons.account_balance_wallet_rounded,
+                AppColors.success,
+              ),
+            ),
+            Expanded(
+              child: _buildEarningCard(
+                'Pending',
+                '\$${pendingPayout.toStringAsFixed(2)}',
+                Icons.schedule_rounded,
+                AppColors.warning,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildEarningCard(
+      String label, String value, IconData icon, Color color) {
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Icon(icon, size: 24, color: color),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ===== Bookings Section =====
+  Widget _buildBookingsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Upcoming Bookings',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('bookings')
+              .where('vendor_id', isEqualTo: _uid)
+              .where('status', whereIn: ['pending', 'confirmed'])
+              .orderBy('created_at', descending: true)
+              .limit(10)
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child:
+                      CircularProgressIndicator(color: AppColors.primary),
+                ),
+              );
+            }
+
+            final docs = snapshot.data?.docs ?? [];
+            if (docs.isEmpty) {
+              return GlassCardLite(
+                padding: const EdgeInsets.all(32),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Icon(Icons.inbox_rounded,
+                          size: 40,
+                          color:
+                              AppColors.textMuted.withValues(alpha: 0.5)),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'No upcoming bookings',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            return Column(
+              spacing: 10,
+              children: docs.map((doc) {
+                final data = doc.data() as Map<String, dynamic>;
+                return BookingCard(
+                  booking: data,
+                  bookingId: doc.id,
+                  onAccept: () => _respondBooking(doc.id, true),
+                  onDecline: () => _respondBooking(doc.id, false),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Future<void> _respondBooking(String bookingId, bool accept) async {
+    if (_respondingBookingId) return;
+    setState(() => _respondingBookingId = true);
+    try {
+      await VendorService.respondToBooking(
+        bookingId: bookingId,
+        accept: accept,
+      );
+      if (mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: accept
+              ? 'Booking accepted!'
+              : 'Booking declined.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: 'Failed to respond to booking. Please try again.',
+        );
+      }
+    } finally {
+      setState(() => _respondingBookingId = false);
+    }
+  }
+
+  // ===== My Listings Section =====
+  Widget _buildMyListingsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'My Listings',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('users')
+              .doc(_uid)
+              .collection('services')
+              .orderBy('created_at', descending: true)
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child:
+                      CircularProgressIndicator(color: AppColors.primary),
+                ),
+              );
+            }
+
+            final docs = snapshot.data?.docs ?? [];
+            if (docs.isEmpty) {
+              return GlassCardLite(
+                padding: const EdgeInsets.all(32),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Icon(Icons.storefront_rounded,
+                          size: 40,
+                          color:
+                              AppColors.textMuted.withValues(alpha: 0.5)),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'No listings yet',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            return Column(
+              spacing: 10,
+              children: docs.map((doc) {
+                final data = doc.data() as Map<String, dynamic>;
+                final listingId = data['listing_id'] ?? doc.id;
+                final listingType = data['listing_type'] ?? '';
+                return _buildServiceRefCard(
+                    listingId, listingType, doc.id);
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildServiceRefCard(
+      String listingId, String listingType, String refDocId) {
+    final collection = switch (listingType) {
+      'venue' => 'venues',
+      'catering' => 'caterings',
+      'decoration' => 'decorations',
+      _ => 'venues',
+    };
+
+    return FutureBuilder<DocumentSnapshot>(
+      future: FirebaseFirestore.instance
+          .collection(collection)
+          .doc(listingId)
+          .get(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || !snapshot.data!.exists) {
+          return const SizedBox.shrink();
+        }
+
+        final data = snapshot.data!.data() as Map<String, dynamic>;
+        data['listing_type'] = listingType;
+
+        return ListingCard(
+          listing: data,
+          listingId: listingId,
+          onTap: () => context.push(
+            '/marketplace/vendor/listings/edit',
+            extra: {
+              'listing_id': listingId,
+              'listing_type': listingType,
+              'listing_data': data,
+            },
+          ),
+        );
+      },
+    );
+  }
+}

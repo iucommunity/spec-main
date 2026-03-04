@@ -11,6 +11,7 @@ import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/models/catering_model.dart';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'dart:async';
 
 class CateringDetailScreen extends StatefulWidget {
@@ -56,9 +57,9 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
                     return const LoadingOverlay();
                   }
 
-                  final catering = CateringModel.fromMap(
-                      snapshot.data!.data() as Map<String, dynamic>,
-                      snapshot.data!.id);
+                  final rawData = snapshot.data!.data() as Map<String, dynamic>;
+                  final vendorId = rawData['vendor_id'] as String?;
+                  final catering = CateringModel.fromMap(rawData, snapshot.data!.id);
                   return Column(spacing: 16, children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadii.md),
@@ -105,9 +106,60 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
                               fontSize: 14,
                               color: AppColors.textSecondary)),
                       _buildDetailSection(catering),
+                      if (vendorId != null && vendorId.isNotEmpty)
+                        _buildBookNowButton(
+                          vendorId: vendorId,
+                          title: catering.title,
+                          price: (catering.pricePerPerson ?? 0).toDouble(),
+                          priceType: 'perPerson',
+                        ),
                     ])
                   ]);
                 })));
+  }
+
+  Widget _buildBookNowButton({
+    required String vendorId,
+    required String title,
+    required double price,
+    required String priceType,
+  }) {
+    return GestureDetector(
+      onTap: () => context.push(
+        '/marketplace/booking/catering/${widget.cateringId}',
+        extra: {
+          'vendor_id': vendorId,
+          'listing_title': title,
+          'price': price,
+          'price_type': priceType,
+        },
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          gradient: AppGradients.primary,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          boxShadow: AppEffects.glowShadow,
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 20),
+            SizedBox(width: 10),
+            Text(
+              'Book Now',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildDetailSection(CateringModel catering) {
