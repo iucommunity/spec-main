@@ -72,6 +72,7 @@ class _InvitationsPageState extends State<InvitationsPage> {
                 return InvitationCard(
                   event: data['event'] as Map<String, dynamic>,
                   status: data['attending_status'] as String? ?? 'Pending',
+                  invitedBy: data['invited_by'] as String? ?? '',
                 );
               },
               separatorBuilder: (context, index) =>

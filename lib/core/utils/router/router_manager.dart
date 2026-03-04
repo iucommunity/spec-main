@@ -253,9 +253,13 @@ final class RouterManager {
             GoRoute(
               parentNavigatorKey: rootNavigatorKey,
               path: 'event/:id',
-              builder: (context, state) => PrivateEventDetailPage(
-                eventId: state.pathParameters['id']!,
-              ),
+              builder: (context, state) {
+                final extra = state.extra as Map<String, dynamic>;
+                return PrivateEventDetailPage(
+                  eventData: extra['event'] as Map<String, dynamic>,
+                  invitedBy: extra['invited_by'] as String? ?? '',
+                );
+              },
             ),
           ],
         ),

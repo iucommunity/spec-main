@@ -11,7 +11,8 @@ import 'package:go_router/go_router.dart';
 class InvitationCard extends StatelessWidget {
   final Map<String, dynamic> event;
   final String status;
-  const InvitationCard({required this.event, required this.status, super.key});
+  final String invitedBy;
+  const InvitationCard({required this.event, required this.status, this.invitedBy = '', super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +31,10 @@ class InvitationCard extends StatelessWidget {
       onTap: () {
         final eventId = event['id'] as String?;
         if (eventId != null) {
-          context.push('/invitations/event/$eventId');
+          context.push('/invitations/event/$eventId', extra: {
+            'event': event,
+            'invited_by': invitedBy,
+          });
         }
       },
       child: Container(
