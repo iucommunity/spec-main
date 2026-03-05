@@ -6,7 +6,9 @@ import 'package:spectraven/common/components/expandable_text.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 
+import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
+import 'package:spectraven/core/models/user_model.dart';
 import 'package:spectraven/common/widgets/slide_widget.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
@@ -124,6 +126,8 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                                       color: AppColors.textSecondary)),
                               _buildDetailSection(venue),
                               if (vendorId != null && vendorId.isNotEmpty)
+                                _buildVendorOwnerSection(vendorId),
+                              if (vendorId != null && vendorId.isNotEmpty)
                                 _buildBookNowButton(
                                   vendorId: vendorId,
                                   title: venue.title,
@@ -185,6 +189,62 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildVendorOwnerSection(String vendorId) {
+    return FutureBuilder<DocumentSnapshot>(
+      future: FirebaseFirestore.instance
+          .collection('users')
+          .doc(vendorId)
+          .get(),
+      builder: (context, userSnapshot) {
+        if (!userSnapshot.hasData || !userSnapshot.data!.exists) {
+          return const SizedBox.shrink();
+        }
+        final userData =
+            userSnapshot.data!.data() as Map<String, dynamic>;
+        final user = UserModel.fromJson(userData, userSnapshot.data!.id);
+        return GestureDetector(
+          onTap: () => context.push('/browse_profile/$vendorId'),
+          behavior: HitTestBehavior.translucent,
+          child: Row(
+            spacing: 16,
+            children: [
+              AvatarWidget(
+                avatarUrl: user.avatarUrl,
+                name: user.firstName,
+                radius: 24,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      '${user.firstName} ${user.lastName}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const Text(
+                      'Service Provider',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

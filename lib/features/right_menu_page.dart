@@ -48,65 +48,91 @@ class _RightMenuPageState extends State<RightMenuPage> {
                           data?['last_name'] as String? ?? '';
                       final profileCompleted =
                           (data?['profile_completed'] ?? false) == true;
+                      final isVendor =
+                          (data?['is_vendor'] ?? false) == true;
 
-                      return Container(
-                        padding: AppSpacing.cardPadding,
-                        decoration: BoxDecoration(
-                          color: AppColors.glassFillLight,
-                          borderRadius:
-                              BorderRadius.circular(AppRadii.card),
-                          border: Border.all(
-                            color: AppColors.glassBorder,
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            AvatarWidget(
-                              avatarUrl: avatarUrl,
-                              name: profileCompleted
-                                  ? firstName
-                                  : null,
+                      return Column(
+                        children: [
+                          Container(
+                            padding: AppSpacing.cardPadding,
+                            decoration: BoxDecoration(
+                              color: AppColors.glassFillLight,
+                              borderRadius:
+                                  BorderRadius.circular(AppRadii.card),
+                              border: Border.all(
+                                color: AppColors.glassBorder,
+                                width: 1,
+                              ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    profileCompleted
-                                        ? '$firstName $lastName'
-                                        : 'Complete your profile',
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w500,
-                                      height: 1.25,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  GestureDetector(
-                                    onTap: () => context
-                                        .pushReplacement('/my_profile'),
-                                    child: const Text(
-                                      'Open Profile',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w400,
-                                        height: 1.8,
-                                        color: AppColors.primary,
-                                        decoration:
-                                            TextDecoration.underline,
-                                        decorationColor: AppColors.primary,
+                            child: Row(
+                              children: [
+                                AvatarWidget(
+                                  avatarUrl: avatarUrl,
+                                  name: profileCompleted
+                                      ? firstName
+                                      : null,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        profileCompleted
+                                            ? '$firstName $lastName'
+                                            : 'Complete your profile',
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w500,
+                                          height: 1.25,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
                                       ),
+                                      GestureDetector(
+                                        onTap: () => context
+                                            .pushReplacement('/my_profile'),
+                                        child: const Text(
+                                          'Open Profile',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w400,
+                                            height: 1.8,
+                                            color: AppColors.primary,
+                                            decoration:
+                                                TextDecoration.underline,
+                                            decorationColor: AppColors.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (isVendor)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.verified_rounded,
+                                      size: 16, color: AppColors.primary),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Vendor Verification Complete',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ],
-                        ),
+                        ],
                       );
                     },
                   ),

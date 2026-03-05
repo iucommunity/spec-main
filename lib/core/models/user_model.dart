@@ -19,6 +19,7 @@ class UserModel {
   String walletAddress;
   String virtualWalletAddress;
   String avatarUrl;
+  bool isVendor;
   UserModel(
       {required this.id,
       required this.firstName,
@@ -39,7 +40,8 @@ class UserModel {
       required this.stripeAccountId,
       required this.walletAddress,
       required this.virtualWalletAddress,
-      required this.avatarUrl});
+      required this.avatarUrl,
+      required this.isVendor});
 
   // Factory constructor to create UserModel from JSON
   factory UserModel.fromJson(Map<String, dynamic> json, String id) {
@@ -63,6 +65,7 @@ class UserModel {
         stripeAccountId: json['stripe_account_id'] ?? '',
         walletAddress: json['wallet_address'] ?? '',
         virtualWalletAddress: json['virtual_wallet_address'] ?? '',
-        avatarUrl: json['avatar_url'] ?? '');
+        avatarUrl: json['avatar_url'] ?? '',
+        isVendor: json['is_vendor'] ?? false);
   }
 }

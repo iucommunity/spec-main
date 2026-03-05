@@ -72,11 +72,11 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
       stream: FirebaseFirestore.instance
           .collection('users')
           .doc(uid)
-          .collection('vendor_profile')
-          .doc('profile')
           .snapshots(),
       builder: (context, snapshot) {
-        final isVendor = snapshot.hasData && snapshot.data!.exists;
+        final isVendor = snapshot.hasData &&
+            snapshot.data!.exists &&
+            (snapshot.data!.data() as Map<String, dynamic>?)?['is_vendor'] == true;
         return GestureDetector(
           onTap: () {
             if (isVendor) {
@@ -102,7 +102,7 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  isVendor ? 'Your service' : 'Add your service',
+                  isVendor ? 'View Your Service' : 'Add your service',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,

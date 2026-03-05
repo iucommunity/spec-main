@@ -165,8 +165,11 @@ const createVendorListing = onCall(
             created_at: FieldValue.serverTimestamp(),
           });
 
-      // Mark vendor as verified
-      await profileDoc.ref.update({status: "verified"});
+      // Mark vendor as verified + flag user as vendor
+      await Promise.all([
+        profileDoc.ref.update({status: "verified"}),
+        db.collection("users").doc(uid).update({is_vendor: true}),
+      ]);
 
       return {success: true, listing_id: listingRef.id};
     }),
