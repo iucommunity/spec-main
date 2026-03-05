@@ -113,12 +113,33 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                                   children: [
                                     const Icon(Icons.attach_money,
                                         color: AppColors.primary, size: 20),
-                                    Text(
-                                        'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerEvent ?? 0)} / event',
-                                        style: const TextStyle(
-                                            fontSize: 14,
-                                            color: AppColors.textSecondary))
+                                    if (venue.priceType == 'perPerson')
+                                      Text(
+                                          'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerPerson ?? 0)} / person',
+                                          style: const TextStyle(
+                                              fontSize: 14,
+                                              color: AppColors.textSecondary))
+                                    else
+                                      Text(
+                                          'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerEvent ?? 0)} / event',
+                                          style: const TextStyle(
+                                              fontSize: 14,
+                                              color: AppColors.textSecondary))
                                   ]),
+                              if (venue.priceType == 'perEvent' && venue.capacity != null)
+                                Row(
+                                    spacing: 8,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.people_outline,
+                                          color: AppColors.primary, size: 20),
+                                      Text(
+                                          'Max capacity: ${venue.capacity} people',
+                                          style: const TextStyle(
+                                              fontSize: 14,
+                                              color: AppColors.textSecondary))
+                                    ]),
                               ExpandableText(
                                   text: venue.description,
                                   style: const TextStyle(
@@ -131,8 +152,10 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                                 _buildBookNowButton(
                                   vendorId: vendorId,
                                   title: venue.title,
-                                  price: (venue.pricePerEvent ?? 0).toDouble(),
-                                  priceType: 'perEvent',
+                                  price: venue.priceType == 'perPerson'
+                                      ? (venue.pricePerPerson ?? 0).toDouble()
+                                      : (venue.pricePerEvent ?? 0).toDouble(),
+                                  priceType: venue.priceType,
                                 ),
                             ])
                           ],
@@ -298,7 +321,12 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
       children: [
         _buildDetailRow(IconlyLight.location, venue.fullAddress),
         _buildDetailRow(IconlyLight.calling, venue.phoneNumber),
-        _buildDetailRow(Icons.language_sharp, venue.websiteUrl),
+        if (venue.websiteUrl.isNotEmpty)
+          _buildDetailRow(Icons.language_sharp, venue.websiteUrl),
+        if (venue.instagramUrl.isNotEmpty)
+          _buildDetailRow(Icons.camera_alt_outlined, venue.instagramUrl),
+        if (venue.tiktokUrl.isNotEmpty)
+          _buildDetailRow(Icons.music_note_outlined, venue.tiktokUrl),
       ],
     );
   }

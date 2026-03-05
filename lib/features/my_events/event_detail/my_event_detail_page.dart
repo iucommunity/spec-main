@@ -65,6 +65,11 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
         ),
         iconTheme: const IconThemeData(color: AppColors.textPrimary),
         actions: [
+          if (isEditable && _currentEvent != null)
+            IconButton(
+              onPressed: () => _showQrScanner(_currentEvent!),
+              icon: const Icon(Icons.qr_code_scanner_rounded, size: 24),
+            ),
           if (isEditable)
             IconButton(
               onPressed: () {
