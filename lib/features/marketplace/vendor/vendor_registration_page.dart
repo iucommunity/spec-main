@@ -562,11 +562,16 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
     final uid = AuthService.me?.uid;
     if (uid == null) return;
     _stripeListener?.cancel();
+    bool isFirstSnapshot = true;
     _stripeListener = FirebaseFirestore.instance
         .collection('users')
         .doc(uid)
         .snapshots()
         .listen((snapshot) {
+      if (isFirstSnapshot) {
+        isFirstSnapshot = false;
+        return;
+      }
       if (snapshot.exists &&
           snapshot.data()?['onboarding_finished'] == true &&
           mounted) {

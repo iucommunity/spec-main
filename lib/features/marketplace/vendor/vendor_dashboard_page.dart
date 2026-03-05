@@ -8,7 +8,6 @@ import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/design/widgets/glass_card.dart';
-import 'package:spectraven/design/widgets/primary_cta_button.dart';
 import 'package:spectraven/features/marketplace/vendor/widget/booking_card.dart';
 import 'package:spectraven/features/marketplace/vendor/widget/listing_card.dart';
 
@@ -41,12 +40,6 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
             _buildEarningsSection(),
             const SizedBox(height: 28),
             _buildBookingsSection(),
-            const SizedBox(height: 28),
-            PrimaryCTAButton(
-              text: 'Update Services',
-              icon: Icons.edit_outlined,
-              onPressed: () => context.push('/marketplace/vendor/listings'),
-            ),
             const SizedBox(height: 28),
             _buildMyServicesSection(),
             const SizedBox(height: 40),
@@ -146,7 +139,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
     );
   }
 
-  // ===== Bookings Section =====
+  // ===== Bookings Section (horizontal scroll) =====
   Widget _buildBookingsSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -204,17 +197,23 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
               );
             }
 
-            return Column(
-              spacing: 10,
-              children: docs.map((doc) {
-                final data = doc.data() as Map<String, dynamic>;
-                return BookingCard(
-                  booking: data,
-                  bookingId: doc.id,
-                  onAccept: () => _respondBooking(doc.id, true),
-                  onDecline: () => _respondBooking(doc.id, false),
-                );
-              }).toList(),
+            return SizedBox(
+              height: 280,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: docs.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 16),
+                itemBuilder: (context, index) {
+                  final doc = docs[index];
+                  final data = doc.data() as Map<String, dynamic>;
+                  return BookingCard(
+                    booking: data,
+                    bookingId: doc.id,
+                    onAccept: () => _respondBooking(doc.id, true),
+                    onDecline: () => _respondBooking(doc.id, false),
+                  );
+                },
+              ),
             );
           },
         ),
@@ -255,13 +254,44 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'My Services',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'My Services',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            GestureDetector(
+              onTap: () => context.push('/marketplace/vendor/listings'),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  gradient: AppGradients.primary,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Icon(Icons.edit_outlined, size: 14, color: Colors.white),
+                    Text(
+                      'Update',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         StreamBuilder<QuerySnapshot>(
@@ -313,8 +343,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
                 final data = doc.data() as Map<String, dynamic>;
                 final listingId = data['listing_id'] ?? doc.id;
                 final listingType = data['listing_type'] ?? '';
-                return _buildServiceRefCard(
-                    listingId, listingType, doc.id);
+                return _buildServiceRefCard(listingId, listingType);
               }).toList(),
             );
           },
@@ -323,8 +352,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
     );
   }
 
-  Widget _buildServiceRefCard(
-      String listingId, String listingType, String refDocId) {
+  Widget _buildServiceRefCard(String listingId, String listingType) {
     final collection = switch (listingType) {
       'venue' => 'venues',
       'catering' => 'caterings',
@@ -349,12 +377,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
           listing: data,
           listingId: listingId,
           onTap: () => context.push(
-            '/marketplace/vendor/listings/edit',
-            extra: {
-              'listing_id': listingId,
-              'listing_type': listingType,
-              'listing_data': data,
-            },
+            '/marketplace/$collection/$listingId',
           ),
         );
       },

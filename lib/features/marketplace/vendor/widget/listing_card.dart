@@ -1,7 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/design/tokens.dart';
-import 'package:spectraven/design/widgets/glass_card.dart';
 
 class ListingCard extends StatelessWidget {
   final Map<String, dynamic> listing;
@@ -27,112 +26,108 @@ class ListingCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: onTap,
-      child: GlassCardLite(
-        padding: EdgeInsets.zero,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.glassFillLight,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          border: Border.all(color: AppColors.glassBorder),
+        ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Thumbnail
             ClipRRect(
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(AppRadii.card),
-                bottomLeft: Radius.circular(AppRadii.card),
-              ),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
               child: images.isNotEmpty
                   ? CachedNetworkImage(
                       imageUrl: images.first,
-                      width: 90,
-                      height: 90,
+                      width: 80,
+                      height: 80,
                       fit: BoxFit.cover,
-                      placeholder: (_, __) => Container(
-                        width: 90,
-                        height: 90,
-                        color: AppColors.glassFill,
-                        child: const Icon(
-                          Icons.image_outlined,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
+                      placeholder: (_, __) =>
+                          Container(width: 80, height: 80, color: AppColors.surface),
                       errorWidget: (_, __, ___) => Container(
-                        width: 90,
-                        height: 90,
-                        color: AppColors.glassFill,
-                        child: const Icon(
-                          Icons.broken_image_outlined,
-                          color: AppColors.textMuted,
-                        ),
+                        width: 80,
+                        height: 80,
+                        color: AppColors.surface,
+                        child: const Icon(Icons.storefront_rounded,
+                            color: AppColors.textMuted, size: 28),
                       ),
                     )
                   : Container(
-                      width: 90,
-                      height: 90,
-                      color: AppColors.glassFill,
-                      child: const Icon(
-                        Icons.image_outlined,
-                        color: AppColors.textMuted,
-                      ),
+                      width: 80,
+                      height: 80,
+                      color: AppColors.surface,
+                      child: const Icon(Icons.storefront_rounded,
+                          color: AppColors.textMuted, size: 28),
                     ),
             ),
-            // Info
+            const SizedBox(width: 14),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      listingType[0].toUpperCase() +
-                          listingType.substring(1),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(Icons.category_rounded,
+                          size: 14, color: AppColors.textSecondary),
+                      const SizedBox(width: 4),
+                      Text(
+                        listingType.isNotEmpty
+                            ? listingType[0].toUpperCase() +
+                                listingType.substring(1)
+                            : '',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '\$${price.toStringAsFixed(0)} ${priceType == 'perPerson' ? '/ person' : '/ event'}',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.attach_money_rounded,
+                          size: 14, color: AppColors.textSecondary),
+                      const SizedBox(width: 4),
+                      Text(
+                        '\$${price.toStringAsFixed(0)} ${priceType == 'perPerson' ? '/ person' : '/ event'}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            // Actions
             if (onDelete != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: GestureDetector(
-                  onTap: onDelete,
-                  child: const Icon(
-                    Icons.delete_outline_rounded,
-                    size: 20,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ),
-            if (onTap != null && onDelete == null)
-              const Padding(
-                padding: EdgeInsets.only(right: 12),
-                child: Icon(
-                  Icons.chevron_right_rounded,
+              GestureDetector(
+                onTap: onDelete,
+                child: const Icon(
+                  Icons.delete_outline_rounded,
                   size: 20,
                   color: AppColors.textMuted,
                 ),
+              ),
+            if (onTap != null && onDelete == null)
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.textMuted,
               ),
           ],
         ),

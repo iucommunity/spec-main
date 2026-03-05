@@ -290,6 +290,15 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
     );
   }
 
+  String? get _selectedEventTitle {
+    if (_selectedEventId == null) return null;
+    final event = _userEvents.firstWhere(
+      (e) => e['id'] == _selectedEventId,
+      orElse: () => {},
+    );
+    return event['title'] as String?;
+  }
+
   Widget _buildEventSelector() {
     if (_userEvents.isEmpty) {
       return GlassCardLite(
@@ -303,42 +312,106 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.sm),
-        border: Border.all(color: AppColors.glassBorder),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: _selectedEventId,
-          hint: const Text(
-            'Choose an event',
-            style: TextStyle(fontSize: 14, color: AppColors.textMuted),
-          ),
-          isExpanded: true,
-          dropdownColor: AppColors.background,
-          style: const TextStyle(
-            fontSize: 14,
-            color: AppColors.textPrimary,
-          ),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded,
-              color: AppColors.textMuted),
-          items: _userEvents.map((event) {
-            return DropdownMenuItem<String>(
-              value: event['id'],
-              child: Text(event['title']),
-            );
-          }).toList(),
-          onChanged: (value) {
-            final event =
-                _userEvents.firstWhere((e) => e['id'] == value);
-            setState(() {
-              _selectedEventId = value;
-              _selectedEventDate = event['date'] as Timestamp?;
-            });
-          },
+    return GestureDetector(
+      onTap: _showEventPicker,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.glassFill,
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          border: Border.all(color: AppColors.glassBorder, width: 1.5),
         ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _selectedEventTitle ?? 'Choose an event',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: _selectedEventId != null
+                      ? AppColors.textPrimary
+                      : AppColors.textMuted,
+                ),
+              ),
+            ),
+            const Icon(Icons.keyboard_arrow_down,
+                color: AppColors.icon),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEventPicker() {
+    AppHelper.showPopup(
+      context,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const SizedBox(width: 24),
+              const Expanded(
+                child: Text(
+                  'Select Event',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close,
+                    size: 24, color: AppColors.textMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ..._userEvents.map((event) {
+            final isSelected = event['id'] == _selectedEventId;
+            return GestureDetector(
+              onTap: () {
+                setState(() {
+                  _selectedEventId = event['id'];
+                  _selectedEventDate = event['date'] as Timestamp?;
+                });
+                Navigator.pop(context);
+              },
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 16, vertical: 14),
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppColors.primary.withValues(alpha: 0.12)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  border: Border.all(
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.glassBorder,
+                  ),
+                ),
+                child: Text(
+                  event['title'],
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight:
+                        isSelected ? FontWeight.w600 : FontWeight.w400,
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }

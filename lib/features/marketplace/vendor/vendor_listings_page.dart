@@ -98,13 +98,6 @@ class VendorListingsPage extends StatelessWidget {
                 listingType: listingType,
                 onDelete: () =>
                     _confirmDelete(context, listingId),
-                onTap: () => context.push(
-                  '/marketplace/vendor/listings/edit',
-                  extra: {
-                    'listing_id': listingId,
-                    'listing_type': listingType,
-                  },
-                ),
               );
             },
           );
@@ -158,13 +151,11 @@ class VendorListingsPage extends StatelessWidget {
 class _ListingFetcher extends StatelessWidget {
   final String listingId;
   final String listingType;
-  final VoidCallback? onTap;
   final VoidCallback? onDelete;
 
   const _ListingFetcher({
     required this.listingId,
     required this.listingType,
-    this.onTap,
     this.onDelete,
   });
 
@@ -209,7 +200,14 @@ class _ListingFetcher extends StatelessWidget {
         return ListingCard(
           listing: data,
           listingId: listingId,
-          onTap: onTap,
+          onTap: () => context.push(
+            '/marketplace/vendor/listings/edit',
+            extra: {
+              'listing_id': listingId,
+              'listing_type': listingType,
+              'listing_data': data,
+            },
+          ),
           onDelete: onDelete,
         );
       },
