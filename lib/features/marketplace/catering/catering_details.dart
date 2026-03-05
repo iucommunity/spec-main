@@ -111,7 +111,7 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
                               fontSize: 14,
                               color: AppColors.textSecondary)),
                       _buildDetailSection(catering),
-                      if (vendorId != null && vendorId.isNotEmpty)
+                      if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                         _buildVendorOwnerSection(vendorId),
                       if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                         _buildBookNowButton(

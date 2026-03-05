@@ -330,29 +330,7 @@ const createBooking = onCall(
         updated_at: FieldValue.serverTimestamp(),
       });
 
-      // Notify vendor
-      const buyerDoc = await db.collection("users").doc(uid).get();
-      const buyerName = buyerDoc.exists ?
-        `${buyerDoc.data().first_name || ""} ${buyerDoc.data().last_name || ""}`.trim() :
-        "Someone";
-
-      await db
-          .collection("users")
-          .doc(request.data.vendor_id)
-          .collection("notifications")
-          .doc(`booking_${bookingRef.id}`)
-          .set({
-            created_at: FieldValue.serverTimestamp(),
-            read: false,
-            type: "booking_request",
-            message: `${buyerName} requested to book ${request.data.listing_title}`,
-            data: {
-              booking_id: bookingRef.id,
-              customer_id: uid,
-              listing_id: request.data.listing_id,
-              listing_title: request.data.listing_title,
-            },
-          });
+      // Notification is sent by onBookingCreated trigger in triggers.js
 
       return {success: true, booking_id: bookingRef.id};
     }),

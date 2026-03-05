@@ -131,90 +131,105 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final String message = data['message'] ?? '';
     final iconData = _iconForMessage(message);
 
-    return GestureDetector(
-      onTap: () => _onNotificationTap(data),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isUnread ? AppColors.glassFillLight : AppColors.glassFill,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(
-          color: isUnread ? AppColors.glassBorderBlue : AppColors.glassBorder,
+    return Dismissible(
+      key: ValueKey(doc.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          color: AppColors.error.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(AppRadii.md),
         ),
+        child: const Icon(Icons.delete_outline_rounded,
+            color: AppColors.error, size: 24),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Icon with unread badge ──
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.secondary,
-                  borderRadius: BorderRadius.circular(AppRadii.sm),
-                ),
-                child: Icon(
-                  iconData,
-                  size: 22,
-                  color: AppColors.primary,
-                ),
-              ),
-              if (isUnread)
-                Positioned(
-                  top: -2,
-                  right: -2,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.background,
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 12),
-
-          // ── Message + time ──
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  message,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: isUnread ? FontWeight.w500 : FontWeight.w400,
-                    color: AppColors.textPrimary,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Timeago(
-                  builder: (context, value) => Text(
-                    value,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  date: (data['created_at'] as Timestamp).toDate(),
-                ),
-              ],
+      onDismissed: (_) => doc.reference.delete(),
+      child: GestureDetector(
+        onTap: () => _onNotificationTap(data),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isUnread ? AppColors.glassFillLight : AppColors.glassFill,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            border: Border.all(
+              color: isUnread ? AppColors.glassBorderBlue : AppColors.glassBorder,
             ),
           ),
-        ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Icon with unread badge ──
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.secondary,
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                    ),
+                    child: Icon(
+                      iconData,
+                      size: 22,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  if (isUnread)
+                    Positioned(
+                      top: -2,
+                      right: -2,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.background,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 12),
+
+              // ── Message + time ──
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      message,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: isUnread ? FontWeight.w500 : FontWeight.w400,
+                        color: AppColors.textPrimary,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Timeago(
+                      builder: (context, value) => Text(
+                        value,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      date: (data['created_at'] as Timestamp).toDate(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-    ),
     );
   }
 

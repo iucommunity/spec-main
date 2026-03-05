@@ -113,7 +113,7 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                                 fontSize: 14,
                                 color: AppColors.textSecondary)),
                         _buildDetailSection(decoration),
-                        if (vendorId != null && vendorId.isNotEmpty)
+                        if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                           _buildVendorOwnerSection(vendorId),
                         if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                           _buildBookNowButton(

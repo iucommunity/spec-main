@@ -143,7 +143,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                                 fontSize: 14,
                                 color: AppColors.textSecondary)),
                         _buildDetailSection(venue),
-                        if (vendorId != null && vendorId.isNotEmpty)
+                        if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                           _buildVendorOwnerSection(vendorId),
                         if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                           _buildBookNowButton(

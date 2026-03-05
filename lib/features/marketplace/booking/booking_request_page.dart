@@ -38,6 +38,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   final _personsController = TextEditingController();
   bool _isLoading = false;
   bool _loadingEvents = true;
+  bool _bookingSent = false;
 
   List<Map<String, dynamic>> _userEvents = [];
   String? _selectedEventId;
@@ -279,9 +280,9 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                   child: SafeArea(
                     top: false,
                     child: PrimaryCTAButton(
-                      text: 'Request Booking',
+                      text: _bookingSent ? 'Sent' : 'Request Booking',
                       isLoading: _isLoading,
-                      onPressed: _onSubmit,
+                      onPressed: _bookingSent ? null : _onSubmit,
                     ),
                   ),
                 ),
@@ -480,11 +481,11 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
       );
 
       if (mounted) {
+        setState(() => _bookingSent = true);
         AppHelper.showAlert(
           context: context,
           content: 'Booking request sent! The vendor will be notified.',
         );
-        context.pop();
       }
     } catch (e) {
       if (mounted) {
