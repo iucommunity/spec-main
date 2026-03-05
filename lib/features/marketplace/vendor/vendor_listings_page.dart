@@ -19,7 +19,7 @@ class VendorListingsPage extends StatelessWidget {
 
     return AppScaffold(
       appBar: GlassAppBar(
-        title: 'My Listings',
+        title: 'My Services',
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
@@ -63,7 +63,7 @@ class VendorListingsPage extends StatelessWidget {
                       color: AppColors.textMuted.withValues(alpha: 0.4)),
                   const SizedBox(height: 16),
                   const Text(
-                    'No listings yet',
+                    'No services yet',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -72,7 +72,7 @@ class VendorListingsPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Tap + to add your first listing',
+                    'Tap + to add your first service',
                     style: TextStyle(
                       fontSize: 13,
                       color: AppColors.textMuted,
@@ -119,11 +119,11 @@ class VendorListingsPage extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.background,
         title: const Text(
-          'Delete Listing',
+          'Delete Service',
           style: TextStyle(color: AppColors.textPrimary),
         ),
         content: const Text(
-          'Are you sure you want to delete this listing? This action cannot be undone.',
+          'Are you sure you want to delete this service? This action cannot be undone.',
           style: TextStyle(color: AppColors.textSecondary),
         ),
         actions: [
@@ -141,7 +141,7 @@ class VendorListingsPage extends StatelessWidget {
                 if (context.mounted) {
                   AppHelper.showAlert(
                     context: context,
-                    content: 'Failed to delete listing',
+                    content: 'Failed to delete service',
                   );
                 }
               }

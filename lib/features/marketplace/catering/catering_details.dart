@@ -14,6 +14,7 @@ import 'package:spectraven/core/models/catering_model.dart';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'dart:async';
 
 class CateringDetailScreen extends StatefulWidget {
@@ -61,6 +62,8 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
 
                   final rawData = snapshot.data!.data() as Map<String, dynamic>;
                   final vendorId = rawData['vendor_id'] as String?;
+                  final currentUid = AuthService.me?.uid;
+                  final isOwnListing = vendorId != null && vendorId == currentUid;
                   final catering = CateringModel.fromMap(rawData, snapshot.data!.id);
                   return Column(spacing: 16, children: [
                     ClipRRect(
@@ -110,7 +113,7 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
                       _buildDetailSection(catering),
                       if (vendorId != null && vendorId.isNotEmpty)
                         _buildVendorOwnerSection(vendorId),
-                      if (vendorId != null && vendorId.isNotEmpty)
+                      if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                         _buildBookNowButton(
                           vendorId: vendorId,
                           title: catering.title,

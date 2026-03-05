@@ -56,6 +56,7 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
 
   // Step 4: Stripe
   bool _stripeVerified = false;
+  bool _hasExistingStripe = false;
   StreamSubscription? _stripeListener;
 
   static const _stepLabels = ['Profile', 'Catalog', 'Pricing', 'Stripe', 'Go Live'];
@@ -132,7 +133,7 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
               child: _buildCurrentStep(),
             ),
           ),
-          if (_currentStep < 4)
+          if (_currentStep < 3 || (_currentStep == 3 && !_hasExistingStripe && !_stripeVerified))
             Padding(
               padding: const EdgeInsets.all(24),
               child: PrimaryCTAButton(
@@ -490,8 +491,10 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
         Text(
           _stripeVerified
               ? 'Your identity has been verified. You can now go live!'
-              : 'We use Stripe to verify your identity and enable payouts. '
-                  'You\'ll be redirected to Stripe to complete verification.',
+              : _hasExistingStripe
+                  ? 'You already have a Stripe account connected. You can use it for your marketplace service or connect a different account.'
+                  : 'We use Stripe to verify your identity and enable payouts. '
+                      'You\'ll be redirected to Stripe to complete verification.',
           style: const TextStyle(
             fontSize: 14,
             color: AppColors.textSecondary,
@@ -504,8 +507,55 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
             text: 'Continue',
             onPressed: () => setState(() => _currentStep = 4),
           ),
+        if (!_stripeVerified && _hasExistingStripe) ...[
+          PrimaryCTAButton(
+            text: 'Use Connected Stripe',
+            onPressed: () => setState(() {
+              _stripeVerified = true;
+              _currentStep = 4;
+            }),
+          ),
+          GestureDetector(
+            onTap: _launchStripeOnboarding,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                border: Border.all(color: AppColors.primary),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                'Connect Different Account',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
+  }
+
+  Future<void> _launchStripeOnboarding() async {
+    setState(() => _isLoading = true);
+    try {
+      final url = await VendorService.getStripeOnboardingLink();
+      _listenForStripeVerification();
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (e) {
+      if (mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: 'Failed to start Stripe verification',
+        );
+      }
+    } finally {
+      setState(() => _isLoading = false);
+    }
   }
 
   void _listenForStripeVerification() {
@@ -688,8 +738,7 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
           );
           return;
         }
-        setState(() => _currentStep = 3);
-        // Check if already verified
+        // Check if user already has Stripe connected
         final uid = AuthService.me?.uid;
         if (uid != null) {
           final userDoc = await FirebaseFirestore.instance
@@ -698,31 +747,15 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
               .get();
           if (userDoc.data()?['onboarding_finished'] == true) {
             setState(() {
-              _stripeVerified = true;
-              _currentStep = 4;
+              _hasExistingStripe = true;
             });
-            return;
           }
         }
+        setState(() => _currentStep = 3);
         break;
 
       case 3:
-        // Launch Stripe onboarding
-        setState(() => _isLoading = true);
-        try {
-          final url = await VendorService.getStripeOnboardingLink();
-          _listenForStripeVerification();
-          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-        } catch (e) {
-          if (mounted) {
-            AppHelper.showAlert(
-              context: context,
-              content: 'Failed to start Stripe verification',
-            );
-          }
-        } finally {
-          setState(() => _isLoading = false);
-        }
+        await _launchStripeOnboarding();
         break;
     }
   }

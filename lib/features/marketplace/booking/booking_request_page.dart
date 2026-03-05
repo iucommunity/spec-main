@@ -53,24 +53,32 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
     final uid = AuthService.me?.uid;
     if (uid == null) return;
 
-    final snapshot = await FirebaseFirestore.instance
-        .collection('events')
-        .where('organizer_id', isEqualTo: uid)
-        .orderBy('date', descending: false)
-        .limit(20)
-        .get();
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('events')
+          .where('user_id', isEqualTo: uid)
+          .orderBy('start', descending: false)
+          .limit(20)
+          .get();
 
-    setState(() {
-      _userEvents = snapshot.docs.map((doc) {
-        final data = doc.data();
-        return {
-          'id': doc.id,
-          'title': data['title'] ?? 'Untitled Event',
-          'date': data['date'] as Timestamp?,
-        };
-      }).toList();
-      _loadingEvents = false;
-    });
+      if (mounted) {
+        setState(() {
+          _userEvents = snapshot.docs.map((doc) {
+            final data = doc.data();
+            return {
+              'id': doc.id,
+              'title': data['name'] ?? 'Untitled Event',
+              'date': data['start'] as Timestamp?,
+            };
+          }).toList();
+          _loadingEvents = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingEvents = false);
+      }
+    }
   }
 
   @override

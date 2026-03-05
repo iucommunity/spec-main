@@ -14,6 +14,7 @@ import 'package:spectraven/core/models/decoration_model.dart';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'dart:async';
 
 class DecorationDetailScreen extends StatefulWidget {
@@ -60,6 +61,8 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
 
                   final rawData = snapshot.data!.data() as Map<String, dynamic>;
                   final vendorId = rawData['vendor_id'] as String?;
+                  final currentUid = AuthService.me?.uid;
+                  final isOwnListing = vendorId != null && vendorId == currentUid;
                   final decoration = DecorationModel.fromMap(rawData, snapshot.data!.id);
                   return Column(
                     spacing: 16,
@@ -112,7 +115,7 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                         _buildDetailSection(decoration),
                         if (vendorId != null && vendorId.isNotEmpty)
                           _buildVendorOwnerSection(vendorId),
-                        if (vendorId != null && vendorId.isNotEmpty)
+                        if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                           _buildBookNowButton(
                             vendorId: vendorId,
                             title: decoration.title,

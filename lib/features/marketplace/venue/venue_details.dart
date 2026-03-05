@@ -1,10 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:iconly/iconly.dart';
-import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/expandable_text.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
-import 'package:spectraven/common/helpers/app_helper.dart';
 
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
@@ -15,11 +13,10 @@ import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/models/venue_model.dart';
 
 import 'package:flutter/material.dart';
-import 'package:spectraven/core/services/event_service.dart';
 import 'dart:async';
 
-import 'package:spectraven/features/explore_events/all_events/widgets/select_event.dart';
 import 'package:go_router/go_router.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 
 class VenueDetailScreen extends StatefulWidget {
   final String venueId;
@@ -51,168 +48,116 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
           elevation: 0,
           iconTheme: const IconThemeData(color: AppColors.textPrimary),
         ),
-        body: Column(children: [
-          Expanded(
-              child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                  child: FutureBuilder<DocumentSnapshot>(
-                      future: future,
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return const NoDataWidget();
-                        }
+        body: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            child: FutureBuilder<DocumentSnapshot>(
+                future: future,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const NoDataWidget();
+                  }
 
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const LoadingOverlay();
-                        }
+                  if (snapshot.connectionState ==
+                      ConnectionState.waiting) {
+                    return const LoadingOverlay();
+                  }
 
-                        final venue = VenueModel.fromMap(
-                            snapshot.data!.data() as Map<String, dynamic>,
-                            snapshot.data!.id);
-                        final rawData = snapshot.data!.data() as Map<String, dynamic>;
-                        final vendorId = rawData['vendor_id'] as String?;
-                        return Column(
-                          spacing: 16,
-                          children: [
-                            ClipRRect(
-                              borderRadius:
-                                  BorderRadius.circular(AppRadii.md),
-                              child: SlideWidget(imageUrls: venue.imageUrls),
-                            ),
-                            Column(spacing: 16, children: [
-                              Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  spacing: 8,
-                                  children: [
-                                    Expanded(
-                                        child: Text(venue.title,
-                                            softWrap: true,
-                                            style: const TextStyle(
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColors.textPrimary,
-                                            ))),
-                                    Row(spacing: 4, children: [
-                                      Text(
-                                          venue.averageRating
-                                              .toStringAsFixed(1),
-                                          style: const TextStyle(
-                                              fontSize: 12,
-                                              color:
-                                                  AppColors.textSecondary)),
-                                      const Icon(Icons.star_outline_rounded,
-                                          color: AppColors.primary, size: 18)
-                                    ])
-                                  ]),
-                              Row(
-                                  spacing: 8,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.center,
-                                  children: [
-                                    const Icon(Icons.attach_money,
-                                        color: AppColors.primary, size: 20),
-                                    if (venue.priceType == 'perPerson')
-                                      Text(
-                                          'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerPerson ?? 0)} / person',
-                                          style: const TextStyle(
-                                              fontSize: 14,
-                                              color: AppColors.textSecondary))
-                                    else
-                                      Text(
-                                          'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerEvent ?? 0)} / event',
-                                          style: const TextStyle(
-                                              fontSize: 14,
-                                              color: AppColors.textSecondary))
-                                  ]),
-                              if (venue.priceType == 'perEvent' && venue.capacity != null)
-                                Row(
-                                    spacing: 8,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.people_outline,
-                                          color: AppColors.primary, size: 20),
-                                      Text(
-                                          'Max capacity: ${venue.capacity} people',
-                                          style: const TextStyle(
-                                              fontSize: 14,
-                                              color: AppColors.textSecondary))
-                                    ]),
-                              ExpandableText(
-                                  text: venue.description,
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      color: AppColors.textSecondary)),
-                              _buildDetailSection(venue),
-                              if (vendorId != null && vendorId.isNotEmpty)
-                                _buildVendorOwnerSection(vendorId),
-                              if (vendorId != null && vendorId.isNotEmpty)
-                                _buildBookNowButton(
-                                  vendorId: vendorId,
-                                  title: venue.title,
-                                  price: venue.priceType == 'perPerson'
-                                      ? (venue.pricePerPerson ?? 0).toDouble()
-                                      : (venue.pricePerEvent ?? 0).toDouble(),
-                                  priceType: venue.priceType,
-                                ),
-                            ])
-                          ],
-                        );
-                      }))),
-          Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-              child: SafeArea(
-                top: false,
-                child: _buildSetVenueButton(),
-              ))
-        ]));
-  }
-
-  Widget _buildSetVenueButton() {
-    return GestureDetector(
-      onTap: () {
-        AppHelper.showPopup(context, const SelectEvent(), onPop: (val) async {
-          if (val != null) {
-            AppHelper.setShowLoading(true);
-            try {
-              await EventService.updateVenue(false, val, widget.venueId);
-            } catch (e) {
-              AppHelper.showAlert(
-                  context: context, content: 'Failed to set');
-            } finally {
-              AppHelper.setShowLoading(false);
-            }
-          }
-        });
-      },
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          gradient: AppGradients.primary,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          boxShadow: AppEffects.glowShadow,
-        ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(IconlyLight.location, color: Colors.white, size: 20),
-            SizedBox(width: 10),
-            Text(
-              'Set As Event Venue',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-                letterSpacing: 0.3,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+                  final venue = VenueModel.fromMap(
+                      snapshot.data!.data() as Map<String, dynamic>,
+                      snapshot.data!.id);
+                  final rawData = snapshot.data!.data() as Map<String, dynamic>;
+                  final vendorId = rawData['vendor_id'] as String?;
+                  final currentUid = AuthService.me?.uid;
+                  final isOwnListing = vendorId != null && vendorId == currentUid;
+                  return Column(
+                    spacing: 16,
+                    children: [
+                      ClipRRect(
+                        borderRadius:
+                            BorderRadius.circular(AppRadii.md),
+                        child: SlideWidget(imageUrls: venue.imageUrls),
+                      ),
+                      Column(spacing: 16, children: [
+                        Row(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            spacing: 8,
+                            children: [
+                              Expanded(
+                                  child: Text(venue.title,
+                                      softWrap: true,
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textPrimary,
+                                      ))),
+                              Row(spacing: 4, children: [
+                                Text(
+                                    venue.averageRating
+                                        .toStringAsFixed(1),
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        color:
+                                            AppColors.textSecondary)),
+                                const Icon(Icons.star_outline_rounded,
+                                    color: AppColors.primary, size: 18)
+                              ])
+                            ]),
+                        Row(
+                            spacing: 8,
+                            crossAxisAlignment:
+                                CrossAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.attach_money,
+                                  color: AppColors.primary, size: 20),
+                              if (venue.priceType == 'perPerson')
+                                Text(
+                                    'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerPerson ?? 0)} / person',
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textSecondary))
+                              else
+                                Text(
+                                    'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerEvent ?? 0)} / event',
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textSecondary))
+                            ]),
+                        if (venue.priceType == 'perEvent' && venue.capacity != null)
+                          Row(
+                              spacing: 8,
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.people_outline,
+                                    color: AppColors.primary, size: 20),
+                                Text(
+                                    'Max capacity: ${venue.capacity} people',
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textSecondary))
+                              ]),
+                        ExpandableText(
+                            text: venue.description,
+                            style: const TextStyle(
+                                fontSize: 14,
+                                color: AppColors.textSecondary)),
+                        _buildDetailSection(venue),
+                        if (vendorId != null && vendorId.isNotEmpty)
+                          _buildVendorOwnerSection(vendorId),
+                        if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
+                          _buildBookNowButton(
+                            vendorId: vendorId,
+                            title: venue.title,
+                            price: venue.priceType == 'perPerson'
+                                ? (venue.pricePerPerson ?? 0).toDouble()
+                                : (venue.pricePerEvent ?? 0).toDouble(),
+                            priceType: venue.priceType,
+                          ),
+                      ])
+                    ],
+                  );
+                })));
   }
 
   Widget _buildVendorOwnerSection(String vendorId) {

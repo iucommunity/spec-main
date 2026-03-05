@@ -65,7 +65,11 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
         ),
         iconTheme: const IconThemeData(color: AppColors.textPrimary),
         actions: [
-          if (isEditable && _currentEvent != null)
+          if (isEditable &&
+              _currentEvent != null &&
+              _currentEvent!.visibility == 'public' &&
+              _currentEvent!.payType != null &&
+              _currentEvent!.payType != 'Free')
             IconButton(
               onPressed: () => _showQrScanner(_currentEvent!),
               icon: const Icon(Icons.qr_code_scanner_rounded, size: 24),

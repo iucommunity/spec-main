@@ -48,7 +48,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
               onPressed: () => context.push('/marketplace/vendor/listings'),
             ),
             const SizedBox(height: 28),
-            _buildMyListingsSection(),
+            _buildMyServicesSection(),
             const SizedBox(height: 40),
           ],
         ),
@@ -107,26 +107,38 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
 
   Widget _buildEarningCard(
       String label, String value, IconData icon, Color color) {
-    return GlassCard(
+    return Container(
       padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: AppGradients.primary,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        boxShadow: AppEffects.glowShadow,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
         children: [
-          Icon(icon, size: 24, color: color),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+            ),
+            child: Icon(icon, size: 20, color: Colors.white),
+          ),
           Text(
             value,
             style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: Colors.white,
             ),
           ),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: AppColors.textSecondary,
+              color: Colors.white.withValues(alpha: 0.7),
             ),
           ),
         ],
@@ -238,13 +250,13 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
     }
   }
 
-  // ===== My Listings Section =====
-  Widget _buildMyListingsSection() {
+  // ===== My Services Section =====
+  Widget _buildMyServicesSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'My Listings',
+          'My Services',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -283,7 +295,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
                               AppColors.textMuted.withValues(alpha: 0.5)),
                       const SizedBox(height: 8),
                       const Text(
-                        'No listings yet',
+                        'No services yet',
                         style: TextStyle(
                           fontSize: 13,
                           color: AppColors.textMuted,
