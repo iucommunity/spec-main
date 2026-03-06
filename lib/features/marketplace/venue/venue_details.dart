@@ -222,41 +222,70 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
     required double price,
     required String priceType,
   }) {
-    return GestureDetector(
-      onTap: () => context.push(
-        '/marketplace/booking/venue/${widget.venueId}',
-        extra: {
-          'vendor_id': vendorId,
-          'listing_title': title,
-          'price': price,
-          'price_type': priceType,
-        },
-      ),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          gradient: AppGradients.primary,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          boxShadow: AppEffects.glowShadow,
-        ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 20),
-            SizedBox(width: 10),
-            Text(
-              'Book Now',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-                letterSpacing: 0.3,
+    final currentUid = AuthService.me?.uid;
+    if (currentUid == null) return const SizedBox.shrink();
+
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('bookings')
+          .where('customer_id', isEqualTo: currentUid)
+          .where('listing_id', isEqualTo: widget.venueId)
+          .where('status', whereIn: ['pending', 'confirmed'])
+          .limit(1)
+          .snapshots(),
+      builder: (context, bookingSnapshot) {
+        final hasPendingBooking = bookingSnapshot.hasData &&
+            bookingSnapshot.data!.docs.isNotEmpty;
+
+        return GestureDetector(
+          onTap: hasPendingBooking
+              ? null
+              : () => context.push(
+                    '/marketplace/booking/venue/${widget.venueId}',
+                    extra: {
+                      'vendor_id': vendorId,
+                      'listing_title': title,
+                      'price': price,
+                      'price_type': priceType,
+                    },
+                  ),
+          child: AnimatedOpacity(
+            opacity: hasPendingBooking ? 0.5 : 1.0,
+            duration: const Duration(milliseconds: 200),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(
+                gradient: AppGradients.primary,
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                boxShadow: hasPendingBooking ? null : AppEffects.glowShadow,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    hasPendingBooking
+                        ? Icons.check_circle_outline
+                        : Icons.shopping_cart_outlined,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    hasPendingBooking ? 'Booked' : 'Book Now',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 

@@ -10,6 +10,7 @@ class BookingCard extends StatelessWidget {
   final bool isVendor;
   final VoidCallback? onAccept;
   final VoidCallback? onDecline;
+  final VoidCallback? onTap;
 
   const BookingCard({
     super.key,
@@ -18,6 +19,7 @@ class BookingCard extends StatelessWidget {
     this.isVendor = true,
     this.onAccept,
     this.onDecline,
+    this.onTap,
   });
 
   @override
@@ -30,7 +32,9 @@ class BookingCard extends StatelessWidget {
     final listingId = booking['listing_id'] ?? '';
     final listingType = booking['listing_type'] ?? '';
 
-    return SizedBox(
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
       width: 250,
       child: Container(
         decoration: BoxDecoration(
@@ -154,6 +158,7 @@ class BookingCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 

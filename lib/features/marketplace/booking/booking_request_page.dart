@@ -48,6 +48,24 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   void initState() {
     super.initState();
     _loadUserEvents();
+    _checkExistingBooking();
+  }
+
+  Future<void> _checkExistingBooking() async {
+    final uid = AuthService.me?.uid;
+    if (uid == null) return;
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('bookings')
+          .where('customer_id', isEqualTo: uid)
+          .where('listing_id', isEqualTo: widget.listingId)
+          .where('status', whereIn: ['pending', 'confirmed'])
+          .limit(1)
+          .get();
+      if (mounted && snapshot.docs.isNotEmpty) {
+        setState(() => _bookingSent = true);
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadUserEvents() async {

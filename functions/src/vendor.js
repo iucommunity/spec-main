@@ -342,7 +342,7 @@ const createBooking = onCall(
 const respondToBooking = onCall(
     {secrets: [STRIPE_SECRET_KEY]},
     withAuth(async (request) => {
-      const {booking_id, accept} = request.data;
+      const {booking_id, accept, message} = request.data;
       if (!booking_id || typeof accept !== "boolean") {
         throw new HttpsError("invalid-argument", "booking_id and accept required");
       }
@@ -395,51 +395,21 @@ const respondToBooking = onCall(
         await bookingDoc.ref.update({
           status: "confirmed",
           payment_intent_id: paymentIntent.id,
+          vendor_message: message || "",
           updated_at: FieldValue.serverTimestamp(),
         });
 
-        // Notify customer
-        await db
-            .collection("users")
-            .doc(booking.customer_id)
-            .collection("notifications")
-            .doc(`booking_confirmed_${booking_id}`)
-            .set({
-              created_at: FieldValue.serverTimestamp(),
-              read: false,
-              type: "booking_confirmed",
-              message: `Your booking for ${booking.listing_title} has been confirmed`,
-              data: {
-                booking_id,
-                listing_id: booking.listing_id,
-                listing_title: booking.listing_title,
-              },
-            });
+        // Notification is sent by onBookingUpdated trigger in triggers.js
 
         return {success: true, payment_intent_id: paymentIntent.id, client_secret: paymentIntent.client_secret};
       } else {
         await bookingDoc.ref.update({
           status: "cancelled",
+          vendor_message: message || "",
           updated_at: FieldValue.serverTimestamp(),
         });
 
-        // Notify customer
-        await db
-            .collection("users")
-            .doc(booking.customer_id)
-            .collection("notifications")
-            .doc(`booking_declined_${booking_id}`)
-            .set({
-              created_at: FieldValue.serverTimestamp(),
-              read: false,
-              type: "booking_declined",
-              message: `Your booking for ${booking.listing_title} was declined`,
-              data: {
-                booking_id,
-                listing_id: booking.listing_id,
-                listing_title: booking.listing_title,
-              },
-            });
+        // Notification is sent by onBookingUpdated trigger in triggers.js
 
         return {success: true};
       }

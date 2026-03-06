@@ -209,6 +209,9 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
                   return BookingCard(
                     booking: data,
                     bookingId: doc.id,
+                    onTap: () => context.push(
+                      '/marketplace/vendor/booking/${doc.id}',
+                    ),
                     onAccept: () => _respondBooking(doc.id, true),
                     onDecline: () => _respondBooking(doc.id, false),
                   );

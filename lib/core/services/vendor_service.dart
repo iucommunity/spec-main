@@ -119,10 +119,18 @@ class VendorService {
   static Future<Map<String, dynamic>> respondToBooking({
     required String bookingId,
     required bool accept,
+    String? message,
   }) async {
+    final data = <String, dynamic>{
+      'booking_id': bookingId,
+      'accept': accept,
+    };
+    if (message != null && message.isNotEmpty) {
+      data['message'] = message;
+    }
     final result = await FirebaseFunctions.instance
         .httpsCallable('respondToBooking')
-        .call({'booking_id': bookingId, 'accept': accept});
+        .call(data);
     return Map<String, dynamic>.from(result.data);
   }
 
