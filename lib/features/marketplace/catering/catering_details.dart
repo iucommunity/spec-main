@@ -195,7 +195,7 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
           .collection('bookings')
           .where('customer_id', isEqualTo: currentUid)
           .where('listing_id', isEqualTo: widget.cateringId)
-          .where('status', whereIn: ['pending', 'confirmed'])
+          .where('status', isEqualTo: 'pending')
           .limit(1)
           .snapshots(),
       builder: (context, bookingSnapshot) {

@@ -59,7 +59,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
           .collection('bookings')
           .where('customer_id', isEqualTo: uid)
           .where('listing_id', isEqualTo: widget.listingId)
-          .where('status', whereIn: ['pending', 'confirmed'])
+          .where('status', isEqualTo: 'pending')
           .limit(1)
           .get();
       if (mounted && snapshot.docs.isNotEmpty) {

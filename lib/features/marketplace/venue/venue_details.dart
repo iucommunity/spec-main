@@ -230,7 +230,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
           .collection('bookings')
           .where('customer_id', isEqualTo: currentUid)
           .where('listing_id', isEqualTo: widget.venueId)
-          .where('status', whereIn: ['pending', 'confirmed'])
+          .where('status', isEqualTo: 'pending')
           .limit(1)
           .snapshots(),
       builder: (context, bookingSnapshot) {

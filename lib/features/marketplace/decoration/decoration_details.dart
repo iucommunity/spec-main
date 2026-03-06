@@ -198,7 +198,7 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
           .collection('bookings')
           .where('customer_id', isEqualTo: currentUid)
           .where('listing_id', isEqualTo: widget.decorationId)
-          .where('status', whereIn: ['pending', 'confirmed'])
+          .where('status', isEqualTo: 'pending')
           .limit(1)
           .snapshots(),
       builder: (context, bookingSnapshot) {
