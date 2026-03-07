@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -42,21 +40,21 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
                 _buildMarketPlaceItem(
                   "Catering",
                   "Discover a wide range of catering services for your events. From gourmet meals to casual buffets, find the perfect match for your occasion and dietary needs.",
-                  const _AnimatedServiceIcon(icon: Icons.restaurant_rounded),
+                  Icons.restaurant_rounded,
                   () => context.push('/marketplace/caterings'),
                 ),
                 const SizedBox(height: 16),
                 _buildMarketPlaceItem(
                   "Decorations",
                   "Explore creative and elegant decoration options to transform your venue. Choose from themes, lighting, and custom setups to make your event unforgettable.",
-                  const _AnimatedServiceIcon(icon: Icons.palette_rounded),
+                  Icons.palette_rounded,
                   () => context.push('/marketplace/decorations'),
                 ),
                 const SizedBox(height: 16),
                 _buildMarketPlaceItem(
                   "Venues",
                   "Browse our curated list of venues for weddings, parties, and corporate events. Filter by capacity, location, and amenities to find your ideal space.",
-                  const _AnimatedServiceIcon(icon: Icons.location_city_rounded),
+                  Icons.location_city_rounded,
                   () => context.push('/marketplace/venues'),
                 ),
               ],
@@ -122,7 +120,7 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
   Widget _buildMarketPlaceItem(
     String title,
     String description,
-    Widget iconWidget,
+    IconData icon,
     GestureTapCallback onTap,
   ) {
     return GestureDetector(
@@ -139,7 +137,15 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            iconWidget,
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: AppGradients.primary,
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                boxShadow: AppEffects.glowShadow,
+              ),
+              child: Icon(icon, color: AppColors.textOnPrimary, size: 24),
+            ),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -189,122 +195,4 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
       ),
     );
   }
-}
-
-/// Animated service icon with a gentle pulse and rotating glow ring.
-class _AnimatedServiceIcon extends StatefulWidget {
-  final IconData icon;
-  const _AnimatedServiceIcon({required this.icon});
-
-  @override
-  State<_AnimatedServiceIcon> createState() => _AnimatedServiceIconState();
-}
-
-class _AnimatedServiceIconState extends State<_AnimatedServiceIcon>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  final Stopwatch _stopwatch = Stopwatch();
-
-  @override
-  void initState() {
-    super.initState();
-    _stopwatch.start();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    _stopwatch.stop();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const double size = 48;
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final t = _stopwatch.elapsedMilliseconds / 1000.0;
-        // Gentle pulse: scale between 0.95 and 1.05
-        final pulse = 1.0 + math.sin(t * 1.8) * 0.05;
-        // Glow ring rotation
-        final rotation = (t % 4.0) / 4.0;
-
-        return SizedBox(
-          width: size + 6,
-          height: size + 6,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Rotating glow ring
-              CustomPaint(
-                size: const Size(size + 6, size + 6),
-                painter: _IconGlowRingPainter(
-                  progress: rotation,
-                  radius: (size + 4) / 2,
-                ),
-              ),
-              // Icon container with pulse
-              Transform.scale(
-                scale: pulse,
-                child: Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    gradient: AppGradients.primary,
-                    borderRadius: BorderRadius.circular(AppRadii.sm),
-                    boxShadow: AppEffects.glowShadow,
-                  ),
-                  child: Icon(widget.icon,
-                      color: AppColors.textOnPrimary, size: 24),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Paints a rotating white glow arc around a rounded-rect icon.
-class _IconGlowRingPainter extends CustomPainter {
-  final double progress;
-  final double radius;
-
-  _IconGlowRingPainter({required this.progress, required this.radius});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final startAngle = progress * 2 * math.pi - math.pi / 2;
-    const sweepAngle = math.pi * 0.5;
-
-    final rect = Rect.fromCircle(center: center, radius: radius);
-
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        center: Alignment.center,
-        startAngle: startAngle,
-        endAngle: startAngle + sweepAngle,
-        colors: [
-          Colors.white.withValues(alpha: 0.0),
-          Colors.white.withValues(alpha: 0.6),
-          Colors.white.withValues(alpha: 0.0),
-        ],
-        stops: const [0.0, 0.5, 1.0],
-      ).createShader(rect);
-
-    canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
-  }
-
-  @override
-  bool shouldRepaint(_IconGlowRingPainter old) => true;
 }
