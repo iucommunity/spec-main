@@ -13,6 +13,8 @@ class DecorationModel {
   String websiteUrl;
   List<String> imageUrls;
   double? pricePerEvent;
+  double? pricePerPerson;
+  String priceType;
 
   DecorationModel(
       {this.id = "",
@@ -28,13 +30,17 @@ class DecorationModel {
       required this.email,
       required this.websiteUrl,
       this.pricePerEvent,
+      this.pricePerPerson,
+      this.priceType = 'perEvent',
       this.imageUrls = const []});
   factory DecorationModel.fromMap(Map<String, dynamic> map, String id) {
     return DecorationModel(
       id: id,
       type: map['type'] ?? '',
       title: map['title'],
-      pricePerEvent: map['price']?.toDouble(),
+      pricePerEvent: (map['price_per_event'] ?? map['price'])?.toDouble(),
+      pricePerPerson: map['price_per_person']?.toDouble(),
+      priceType: map['price_type'] ?? 'perEvent',
       description: map['description'] ?? '',
       fullAddress: map['full_address'],
       phoneNumber: map['phone_number'],

@@ -20,7 +20,7 @@ class VendorDashboardPage extends StatefulWidget {
 
 class _VendorDashboardPageState extends State<VendorDashboardPage> {
   final _uid = AuthService.me?.uid ?? '';
-  bool _respondingBookingId = false;
+  bool _responding = false;
 
   @override
   Widget build(BuildContext context) {
@@ -247,8 +247,8 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
   }
 
   Future<void> _respondBooking(String bookingId, bool accept) async {
-    if (_respondingBookingId) return;
-    setState(() => _respondingBookingId = true);
+    if (_responding) return;
+    setState(() => _responding = true);
     try {
       await VendorService.respondToBooking(
         bookingId: bookingId,
@@ -270,7 +270,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
         );
       }
     } finally {
-      setState(() => _respondingBookingId = false);
+      setState(() => _responding = false);
     }
   }
 

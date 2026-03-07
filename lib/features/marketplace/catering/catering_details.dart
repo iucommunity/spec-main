@@ -101,11 +101,18 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
                           children: [
                             const Icon(Icons.attach_money,
                                 color: AppColors.primary, size: 20),
-                            Text(
-                                'From  ${NumberFormat.simpleCurrency(name: 'USD').format(catering.pricePerPerson ?? 0)} / person',
-                                style: const TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.textSecondary))
+                            if (catering.priceType == 'perPerson')
+                              Text(
+                                  'From  ${NumberFormat.simpleCurrency(name: 'USD').format(catering.pricePerPerson ?? 0)} / person',
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      color: AppColors.textSecondary))
+                            else
+                              Text(
+                                  'From  ${NumberFormat.simpleCurrency(name: 'USD').format(catering.pricePerEvent ?? 0)} / event',
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      color: AppColors.textSecondary))
                           ]),
                       ExpandableText(
                           text: catering.description,
@@ -117,8 +124,10 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
                         _buildBookNowButton(
                           vendorId: vendorId,
                           title: catering.title,
-                          price: (catering.pricePerPerson ?? 0).toDouble(),
-                          priceType: 'perPerson',
+                          price: catering.priceType == 'perPerson'
+                              ? (catering.pricePerPerson ?? 0).toDouble()
+                              : (catering.pricePerEvent ?? 0).toDouble(),
+                          priceType: catering.priceType,
                         ),
                     ])
                   ]);
@@ -229,9 +238,12 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
     return Column(
       spacing: 8,
       children: [
-        _buildDetailRow(IconlyLight.location, catering.fullAddress),
-        _buildDetailRow(IconlyLight.calling, catering.phoneNumber),
-        _buildDetailRow(Icons.language_sharp, catering.websiteUrl),
+        if (catering.fullAddress.isNotEmpty)
+          _buildDetailRow(IconlyLight.location, catering.fullAddress),
+        if (catering.phoneNumber.isNotEmpty)
+          _buildDetailRow(IconlyLight.calling, catering.phoneNumber),
+        if (catering.websiteUrl.isNotEmpty)
+          _buildDetailRow(Icons.language_sharp, catering.websiteUrl),
       ],
     );
   }

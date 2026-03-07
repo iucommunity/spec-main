@@ -103,11 +103,18 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                             children: [
                               const Icon(Icons.attach_money,
                                   color: AppColors.primary, size: 20),
-                              Text(
-                                  'From  ${NumberFormat.simpleCurrency(name: 'USD').format(decoration.pricePerEvent ?? 0)} / event',
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      color: AppColors.textSecondary))
+                              if (decoration.priceType == 'perPerson')
+                                Text(
+                                    'From  ${NumberFormat.simpleCurrency(name: 'USD').format(decoration.pricePerPerson ?? 0)} / person',
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textSecondary))
+                              else
+                                Text(
+                                    'From  ${NumberFormat.simpleCurrency(name: 'USD').format(decoration.pricePerEvent ?? 0)} / event',
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textSecondary))
                             ]),
                         ExpandableText(
                             text: decoration.description,
@@ -119,8 +126,10 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                           _buildBookNowButton(
                             vendorId: vendorId,
                             title: decoration.title,
-                            price: (decoration.pricePerEvent ?? 0).toDouble(),
-                            priceType: 'perEvent',
+                            price: decoration.priceType == 'perPerson'
+                                ? (decoration.pricePerPerson ?? 0).toDouble()
+                                : (decoration.pricePerEvent ?? 0).toDouble(),
+                            priceType: decoration.priceType,
                           ),
                       ])
                     ],
@@ -232,9 +241,12 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
     return Column(
       spacing: 8,
       children: [
-        _buildDetailRow(IconlyLight.location, decoration.fullAddress),
-        _buildDetailRow(IconlyLight.calling, decoration.phoneNumber),
-        _buildDetailRow(Icons.language_sharp, decoration.websiteUrl),
+        if (decoration.fullAddress.isNotEmpty)
+          _buildDetailRow(IconlyLight.location, decoration.fullAddress),
+        if (decoration.phoneNumber.isNotEmpty)
+          _buildDetailRow(IconlyLight.calling, decoration.phoneNumber),
+        if (decoration.websiteUrl.isNotEmpty)
+          _buildDetailRow(Icons.language_sharp, decoration.websiteUrl),
       ],
     );
   }

@@ -237,7 +237,7 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
           ),
           const Text(
             'Your booking has been confirmed by the vendor. '
-            'Please complete the payment to finalize your booking.',
+            'Please complete the payment within 7 days to finalize your booking.',
             style: TextStyle(
               fontSize: 13,
               color: AppColors.textSecondary,

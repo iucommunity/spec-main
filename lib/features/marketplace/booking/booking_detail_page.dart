@@ -413,6 +413,15 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
           _infoRow('Total Price', '\$${price.toStringAsFixed(2)}'),
           _infoRow('Your Payout', '\$${vendorPayout.toStringAsFixed(2)}'),
           if (persons != null) _infoRow('Guests', '$persons'),
+          if (status == 'confirmed')
+            _infoRow('Payment', 'Awaiting organizer payment'),
+          if (status == 'completed')
+            _infoRow(
+              'Payout',
+              (booking['payout_status'] ?? 'pending') == 'transferred'
+                  ? 'Transferred'
+                  : 'After event ends',
+            ),
         ],
       ),
     );

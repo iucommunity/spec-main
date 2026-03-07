@@ -41,6 +41,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   bool _bookingSent = false;
 
   List<Map<String, dynamic>> _userEvents = [];
+  Set<String> _bookedEventIds = {};
   String? _selectedEventId;
   Timestamp? _selectedEventDate;
 
@@ -92,12 +93,37 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
           }).toList();
           _loadingEvents = false;
         });
+        _loadBookedEventIds();
       }
     } catch (e) {
       if (mounted) {
         setState(() => _loadingEvents = false);
       }
     }
+  }
+
+  Future<void> _loadBookedEventIds() async {
+    final uid = AuthService.me?.uid;
+    if (uid == null) return;
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('bookings')
+          .where('customer_id', isEqualTo: uid)
+          .where('listing_id', isEqualTo: widget.listingId)
+          .where('status', whereIn: ['pending', 'confirmed', 'completed'])
+          .get();
+      if (mounted) {
+        setState(() {
+          _bookedEventIds = snapshot.docs
+              .map((d) => (d.data())['event_id'] as String)
+              .toSet();
+          if (_selectedEventId != null &&
+              _bookedEventIds.contains(_selectedEventId)) {
+            _bookingSent = true;
+          }
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -115,8 +141,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
     return widget.price;
   }
 
-  double get _commission => _totalPrice * 0.05;
-  double get _grandTotal => _totalPrice + _commission;
+
 
   @override
   Widget build(BuildContext context) {
@@ -271,19 +296,8 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                             spacing: 10,
                             children: [
                               _buildPriceRow(
-                                'Service cost',
-                                '\$${_totalPrice.toStringAsFixed(2)}',
-                              ),
-                              _buildPriceRow(
-                                'Platform fee (5%)',
-                                '\$${_commission.toStringAsFixed(2)}',
-                              ),
-                              const Divider(
-                                  color: AppColors.glassBorder,
-                                  height: 1),
-                              _buildPriceRow(
                                 'Total',
-                                '\$${_grandTotal.toStringAsFixed(2)}',
+                                '\$${_totalPrice.toStringAsFixed(2)}',
                                 isBold: true,
                               ),
                             ],
@@ -392,16 +406,19 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
           const SizedBox(height: 16),
           ..._userEvents.map((event) {
             final isSelected = event['id'] == _selectedEventId;
+            final alreadyBooked = _bookedEventIds.contains(event['id']);
             return GestureDetector(
-              onTap: () {
-                setState(() {
-                  _selectedEventId = event['id'];
-                  _selectedEventDate = event['date'] as Timestamp?;
-                  _bookingSent = false;
-                });
-                _checkExistingBookingForEvent(event['id']);
-                Navigator.pop(context);
-              },
+              onTap: alreadyBooked
+                  ? null
+                  : () {
+                      setState(() {
+                        _selectedEventId = event['id'];
+                        _selectedEventDate = event['date'] as Timestamp?;
+                        _bookingSent = false;
+                      });
+                      _checkExistingBookingForEvent(event['id']);
+                      Navigator.pop(context);
+                    },
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -410,7 +427,9 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.primary.withValues(alpha: 0.12)
-                      : Colors.transparent,
+                      : alreadyBooked
+                          ? AppColors.glassFill
+                          : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppRadii.sm),
                   border: Border.all(
                     color: isSelected
@@ -418,16 +437,41 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                         : AppColors.glassBorder,
                   ),
                 ),
-                child: Text(
-                  event['title'],
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.w400,
-                    color: isSelected
-                        ? AppColors.primary
-                        : AppColors.textPrimary,
-                  ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        event['title'],
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight:
+                              isSelected ? FontWeight.w600 : FontWeight.w400,
+                          color: alreadyBooked
+                              ? AppColors.textMuted
+                              : isSelected
+                                  ? AppColors.primary
+                                  : AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (alreadyBooked)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.success.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                        ),
+                        child: const Text(
+                          'Booked',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             );

@@ -111,7 +111,7 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
             if (_currentStep > 0) {
               setState(() => _currentStep--);
             } else {
-              context.pop();
+              _confirmExit();
             }
           },
         ),
@@ -200,6 +200,10 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
           ),
         ),
         _buildCategorySelector(),
+        const Text(
+          'All your listings will be in this category.',
+          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+        ),
         const SizedBox(height: 24),
       ],
     );
@@ -683,6 +687,52 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
   }
 
   // ===== Actions =====
+  bool get _hasUnsavedData {
+    return _businessNameController.text.isNotEmpty ||
+        _titleController.text.isNotEmpty ||
+        _descriptionController.text.isNotEmpty ||
+        _images.isNotEmpty ||
+        _priceController.text.isNotEmpty;
+  }
+
+  void _confirmExit() {
+    if (!_hasUnsavedData) {
+      context.pop();
+      return;
+    }
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          side: const BorderSide(color: AppColors.glassBorder),
+        ),
+        title: const Text(
+          'Discard Changes?',
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w600),
+        ),
+        content: const Text(
+          'You have unsaved data. Are you sure you want to leave?',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Stay', style: TextStyle(color: AppColors.textMuted)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.pop();
+            },
+            child: const Text('Leave', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _onContinue() async {
     switch (_currentStep) {
       case 0:

@@ -13,6 +13,8 @@ class CateringModel {
   String websiteUrl;
   List<String> imageUrls;
   double? pricePerPerson;
+  double? pricePerEvent;
+  String priceType;
 
   CateringModel(
       {this.id = "",
@@ -28,13 +30,17 @@ class CateringModel {
       required this.email,
       required this.websiteUrl,
       this.pricePerPerson,
+      this.pricePerEvent,
+      this.priceType = 'perPerson',
       this.imageUrls = const []});
   factory CateringModel.fromMap(Map<String, dynamic> map, String id) {
     return CateringModel(
       id: id,
       type: map['type'] ?? '',
       title: map['title'],
-      pricePerPerson: map['price']?.toDouble(),
+      pricePerPerson: (map['price_per_person'] ?? map['price'])?.toDouble(),
+      pricePerEvent: map['price_per_event']?.toDouble(),
+      priceType: map['price_type'] ?? 'perPerson',
       description: map['description'] ?? '',
       fullAddress: map['full_address'],
       phoneNumber: map['phone_number'],

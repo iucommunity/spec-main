@@ -152,6 +152,67 @@ const checkEventTime = onSchedule(
     },
 );
 
+const cancelExpiredBookings = onSchedule(
+    {
+      schedule: "every 6 hours",
+      secrets: [STRIPE_SECRET_KEY],
+    },
+    async () => {
+      const sevenDaysAgo = Timestamp.fromDate(
+          new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+      );
+
+      const expiredBookings = await db
+          .collection("bookings")
+          .where("status", "==", "confirmed")
+          .where("updated_at", "<", sevenDaysAgo)
+          .get();
+
+      if (expiredBookings.empty) return;
+
+      const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+        apiVersion: "2024-06-20",
+      });
+
+      for (const doc of expiredBookings.docs) {
+        const booking = doc.data();
+        try {
+          // Cancel the PaymentIntent on Stripe
+          if (booking.payment_intent_id) {
+            await stripe.paymentIntents.cancel(booking.payment_intent_id);
+          }
+
+          await doc.ref.update({
+            status: "cancelled",
+            cancel_reason: "payment_expired",
+            updated_at: FieldValue.serverTimestamp(),
+          });
+
+          // Notify the vendor
+          await db
+              .collection("users")
+              .doc(booking.vendor_id)
+              .collection("notifications")
+              .doc(`booking_expired_${doc.id}`)
+              .set({
+                created_at: FieldValue.serverTimestamp(),
+                read: false,
+                type: "booking_expired",
+                message: `Booking for ${booking.listing_title} was cancelled due to payment expiry.`,
+                data: {
+                  booking_id: doc.id,
+                  listing_id: booking.listing_id,
+                  listing_title: booking.listing_title,
+                },
+              });
+        } catch (e) {
+          logger.error(`Failed to cancel expired booking ${doc.id}:`, e);
+        }
+      }
+    },
+);
+
 module.exports = {
   checkEventTime,
+  cancelExpiredBookings,
 };

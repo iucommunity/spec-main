@@ -519,6 +519,35 @@ const completeBookingPayment = onCall(
         updated_at: FieldValue.serverTimestamp(),
       });
 
+      // Link the booked service to the event
+      const eventRef = db.collection("events").doc(booking.event_id);
+      const listingType = booking.listing_type;
+      const listingId = booking.listing_id;
+
+      const collection = categoryToCollection[listingType];
+      if (collection && listingId) {
+        const listingDoc = await db.collection(collection).doc(listingId).get();
+        const listingData = listingDoc.exists ? listingDoc.data() : {};
+
+        const eventUpdate = {};
+        if (listingType === "venue") {
+          eventUpdate.venue_id = listingId;
+          eventUpdate.venue_title = listingData.title || booking.listing_title;
+          eventUpdate.full_address = listingData.full_address || "";
+          eventUpdate.latitude = listingData.latitude != null ? listingData.latitude : null;
+          eventUpdate.longitude = listingData.longitude != null ? listingData.longitude : null;
+          eventUpdate.is_custom_venue = false;
+        } else if (listingType === "catering") {
+          eventUpdate.catering_id = listingId;
+        } else if (listingType === "decoration") {
+          eventUpdate.decoration_id = listingId;
+        }
+
+        if (Object.keys(eventUpdate).length > 0) {
+          await eventRef.update(eventUpdate);
+        }
+      }
+
       return {success: true};
     }),
 );
