@@ -13,13 +13,20 @@ class SlideWidget extends StatefulWidget {
   _SlideWidgetState createState() => _SlideWidgetState();
 }
 
-class _SlideWidgetState extends State<SlideWidget> {
+class _SlideWidgetState extends State<SlideWidget>
+    with SingleTickerProviderStateMixin {
   final PreloadPageController _pageController = PreloadPageController();
   late Timer _timer;
+  late AnimationController _glassController;
   int _currentPage = 0;
+
   @override
   void initState() {
     super.initState();
+    _glassController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2500),
+    )..repeat(period: const Duration(milliseconds: 4000));
     _startAutoSlide();
   }
 
@@ -27,6 +34,7 @@ class _SlideWidgetState extends State<SlideWidget> {
   void dispose() {
     _pageController.dispose();
     _timer.cancel();
+    _glassController.dispose();
     super.dispose();
   }
 
@@ -74,6 +82,36 @@ class _SlideWidgetState extends State<SlideWidget> {
               children:
                   widget.imageUrls.map((url) => _buildImage(url)).toList()),
         ),
+        // Diagonal glass shimmer effect
+        Positioned.fill(
+          child: AnimatedBuilder(
+            animation: _glassController,
+            builder: (context, _) {
+              final value = _glassController.value;
+              // Translate from -1.5 to 1.5 so the band fully enters and exits
+              final offset = -1.5 + value * 3.0;
+              return ShaderMask(
+                shaderCallback: (bounds) {
+                  return LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.transparent,
+                      Colors.white.withValues(alpha: 0.08),
+                      Colors.white.withValues(alpha: 0.18),
+                      Colors.white.withValues(alpha: 0.08),
+                      Colors.transparent,
+                    ],
+                    stops: const [0.0, 0.35, 0.5, 0.65, 1.0],
+                    transform: _SlideGradientTransform(offset),
+                  ).createShader(bounds);
+                },
+                blendMode: BlendMode.srcATop,
+                child: Container(color: Colors.white),
+              );
+            },
+          ),
+        ),
         if (widget.imageUrls.length > 1)
           Positioned(
             bottom: 12,
@@ -99,6 +137,21 @@ class _SlideWidgetState extends State<SlideWidget> {
             ),
           ),
       ]),
+    );
+  }
+}
+
+class _SlideGradientTransform extends GradientTransform {
+  final double offset;
+  const _SlideGradientTransform(this.offset);
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
+    // Translate the gradient diagonally based on the offset
+    return Matrix4.translationValues(
+      bounds.width * offset,
+      bounds.height * offset * 0.5,
+      0,
     );
   }
 }
