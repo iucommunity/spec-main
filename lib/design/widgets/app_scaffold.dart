@@ -85,19 +85,22 @@ class _DreamyBackground extends StatefulWidget {
 class _DreamyBackgroundState extends State<_DreamyBackground>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  final Stopwatch _stopwatch = Stopwatch();
 
   @override
   void initState() {
     super.initState();
+    _stopwatch.start();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 20),
+      duration: const Duration(seconds: 1),
     )..repeat();
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _stopwatch.stop();
     super.dispose();
   }
 
@@ -107,8 +110,10 @@ class _DreamyBackgroundState extends State<_DreamyBackground>
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
+          // Elapsed seconds as a continuously increasing value
+          final elapsed = _stopwatch.elapsedMilliseconds / 1000.0;
           return CustomPaint(
-            painter: _DreamyPainter(_controller.value),
+            painter: _DreamyPainter(elapsed),
             size: Size.infinite,
           );
         },
@@ -121,6 +126,19 @@ class _DreamyPainter extends CustomPainter {
   final double t;
   _DreamyPainter(this.t);
 
+  static const _circles = <_Circle>[
+    // Pink circles — large and prominent
+    _Circle(0.20, 0.25, 0.38, Color(0x45D946A8), 0.031, 0.023, 0.0, 1.5),
+    _Circle(0.70, 0.65, 0.34, Color(0x40E060B0), 0.019, 0.027, 2.1, 0.8),
+    _Circle(0.45, 0.80, 0.30, Color(0x38C44090), 0.025, 0.017, 4.0, 3.2),
+    // Blue circles — large
+    _Circle(0.80, 0.20, 0.32, Color(0x3E4A7DFF), 0.022, 0.030, 1.2, 4.5),
+    _Circle(0.30, 0.50, 0.28, Color(0x386FA0FF), 0.028, 0.021, 3.5, 2.0),
+    // Red circles — medium
+    _Circle(0.55, 0.35, 0.24, Color(0x30FF4D6A), 0.015, 0.026, 5.0, 1.0),
+    _Circle(0.15, 0.75, 0.22, Color(0x2AFF3050), 0.024, 0.018, 0.7, 3.8),
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
     // Dark base
@@ -129,22 +147,11 @@ class _DreamyPainter extends CustomPainter {
       Paint()..color = const Color(0xFF0A0515),
     );
 
-    final circles = <_Circle>[
-      // Pink circles
-      _Circle(0.15, 0.20, 0.35, const Color(0x40D946A8), 0.7, 0.4),
-      _Circle(0.75, 0.70, 0.30, const Color(0x35E060B0), 0.5, 0.8),
-      _Circle(0.50, 0.85, 0.25, const Color(0x30C44090), 1.0, 0.3),
-      // Blue circles
-      _Circle(0.80, 0.15, 0.28, const Color(0x384A7DFF), 0.6, 0.9),
-      _Circle(0.25, 0.55, 0.22, const Color(0x306FA0FF), 0.9, 0.6),
-      // Red circles
-      _Circle(0.60, 0.40, 0.18, const Color(0x28FF4D6A), 0.3, 0.7),
-      _Circle(0.10, 0.80, 0.15, const Color(0x22FF3050), 0.8, 0.5),
-    ];
-
-    for (final c in circles) {
-      final dx = math.sin((t * 2 * math.pi * c.speedX) + c.phaseX) * 0.06;
-      final dy = math.cos((t * 2 * math.pi * c.speedY) + c.phaseY) * 0.06;
+    for (final c in _circles) {
+      // Each circle drifts using sin/cos with unique, incommensurate speeds
+      // so the pattern never visibly repeats
+      final dx = math.sin(t * c.speedX * math.pi * 2 + c.phaseX) * 0.08;
+      final dy = math.cos(t * c.speedY * math.pi * 2 + c.phaseY) * 0.08;
 
       final center = Offset(
         (c.cx + dx) * size.width,
@@ -156,21 +163,23 @@ class _DreamyPainter extends CustomPainter {
         ..shader = RadialGradient(
           colors: [c.color, c.color.withValues(alpha: 0)],
         ).createShader(Rect.fromCircle(center: center, radius: radius))
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40);
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 50);
 
       canvas.drawCircle(center, radius, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_DreamyPainter old) => old.t != t;
+  bool shouldRepaint(_DreamyPainter old) => true;
 }
 
 class _Circle {
   final double cx, cy, r;
   final Color color;
   final double speedX, speedY;
-  late final double phaseX = cx * 3.14;
-  late final double phaseY = cy * 3.14;
-  _Circle(this.cx, this.cy, this.r, this.color, this.speedX, this.speedY);
+  final double phaseX, phaseY;
+  const _Circle(
+    this.cx, this.cy, this.r, this.color,
+    this.speedX, this.speedY, this.phaseX, this.phaseY,
+  );
 }

@@ -47,7 +47,7 @@ class _CustomNavBarState extends State<CustomNavBar> {
               sigmaY: AppEffects.activeBlurSigma * 0.5,
             ),
             child: AppBar(
-              backgroundColor: AppColors.background.withValues(alpha: 0.8),
+              backgroundColor: Colors.transparent,
               surfaceTintColor: Colors.transparent,
               scrolledUnderElevation: 0,
               elevation: 0,
