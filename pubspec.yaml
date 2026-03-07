@@ -111,8 +111,6 @@ dependencies:
   omni_datetime_picker: ^2.0.4
   dotted_line: ^3.2.3
   url_launcher: ^6.2.5
-  firebase_messaging: ^15.2.10
-  flutter_local_notifications: ^21.0.0
 dependency_overrides:
   intl: ^0.19.0
 dev_dependencies:

@@ -517,7 +517,6 @@ const onNotificationCreated = onDocumentCreated(
     "users/{userId}/notifications/{notificationId}",
     async (event) => {
       const userId = event.params.userId;
-      const notifData = event.data.data();
 
       // Update unread count.
       const countSnapshot = await db
@@ -531,74 +530,6 @@ const onNotificationCreated = onDocumentCreated(
           .collection("realtime_data")
           .doc(userId)
           .update({notification_count: countSnapshot.data().count});
-
-      // Send FCM push notification.
-      try {
-        const userDoc = await db.collection("users").doc(userId).get();
-        const userData = userDoc.exists ? userDoc.data() : {};
-        const fcmTokens = userData.fcm_tokens;
-        if (!fcmTokens || !Array.isArray(fcmTokens) || fcmTokens.length === 0) return;
-
-        // Build a route for deep-linking on tap.
-        const type = notifData.type || "";
-        const data = notifData.data || {};
-        let route = "/notifications";
-        if (type === "booking_request" && data.booking_id) {
-          route = `/marketplace/vendor/booking/${data.booking_id}`;
-        } else if ((type === "booking_confirmed" || type === "booking_declined") && data.booking_id) {
-          route = `/bookings/response/${data.booking_id}`;
-        }
-
-        const message = {
-          notification: {
-            title: "SpectraVen",
-            body: notifData.message || "You have a new notification",
-          },
-          data: {
-            route,
-            type,
-            click_action: "FLUTTER_NOTIFICATION_CLICK",
-          },
-          apns: {
-            payload: {
-              aps: {
-                sound: "default",
-                badge: countSnapshot.data().count,
-              },
-            },
-          },
-          android: {
-            priority: "high",
-            notification: {
-              sound: "default",
-              channelId: "spectraven_default",
-            },
-          },
-        };
-
-        // Send to each token; remove invalid tokens.
-        const tokensToRemove = [];
-        for (const token of fcmTokens) {
-          try {
-            await admin.messaging().send({...message, token});
-          } catch (err) {
-            if (
-              err.code === "messaging/invalid-registration-token" ||
-              err.code === "messaging/registration-token-not-registered"
-            ) {
-              tokensToRemove.push(token);
-            }
-          }
-        }
-        // Clean up stale tokens.
-        if (tokensToRemove.length > 0) {
-          await db.collection("users").doc(userId).update({
-            fcm_tokens: FieldValue.arrayRemove(tokensToRemove),
-          });
-        }
-      } catch (err) {
-        console.error("FCM send error:", err);
-      }
     },
 );
 module.exports = {
