@@ -9,6 +9,8 @@ const {admin, db, STRIPE_SECRET_KEY} = require("./common/firebase");
 const {FieldValue, Filter} = require("firebase-admin/firestore");
 const {cancelPublicEvent} = require("./services/event");
 const {Pinecone} = require("@pinecone-database/pinecone");
+const {Stripe} = require("stripe");
+const {logger} = require("firebase-functions");
 const onUserSignup = functions.auth.user().onCreate(async (user) => {
   await admin.firestore().collection("users").doc(user.uid).set({
     email: user.email,
@@ -310,6 +312,78 @@ const onEventUpdate = onDocumentUpdated(
           });
         }
         await batch.commit();
+
+        // Process booking payouts when event finishes
+        if (after.status == "finished" && before.status != "finished") {
+          try {
+            const completedBookings = await db
+                .collection("bookings")
+                .where("event_id", "==", eventId)
+                .where("status", "==", "completed")
+                .where("payout_status", "==", "pending")
+                .get();
+
+            if (completedBookings.empty) return;
+
+            const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+              apiVersion: "2024-06-20",
+            });
+
+            for (const bookingDoc of completedBookings.docs) {
+              const booking = bookingDoc.data();
+              try {
+                // Get vendor's Stripe connected account
+                const vendorDoc = await db.collection("users").doc(booking.vendor_id).get();
+                const stripeAccountId = vendorDoc.data().stripe_account_id;
+                if (!stripeAccountId) {
+                  logger.error(`Vendor ${booking.vendor_id} has no Stripe account`);
+                  continue;
+                }
+
+                // Transfer vendor payout to their connected account
+                await stripe.transfers.create({
+                  amount: Math.round(booking.vendor_payout * 100),
+                  currency: "usd",
+                  destination: stripeAccountId,
+                  metadata: {
+                    booking_id: bookingDoc.id,
+                    event_id: eventId,
+                  },
+                });
+
+                // Update booking payout status
+                await bookingDoc.ref.update({
+                  payout_status: "transferred",
+                  updated_at: FieldValue.serverTimestamp(),
+                });
+
+                // Notify vendor about payout
+                const payoutNotifId = `booking_payout_${bookingDoc.id}`;
+                await db
+                    .collection("users")
+                    .doc(booking.vendor_id)
+                    .collection("notifications")
+                    .doc(payoutNotifId)
+                    .set({
+                      created_at: FieldValue.serverTimestamp(),
+                      read: false,
+                      type: "booking_payout",
+                      message: `$${booking.vendor_payout.toFixed(2)} has been transferred to your account for ${booking.listing_title}`,
+                      data: {
+                        booking_id: bookingDoc.id,
+                        listing_id: booking.listing_id,
+                        listing_title: booking.listing_title,
+                        amount: booking.vendor_payout,
+                      },
+                    });
+              } catch (err) {
+                logger.error(`Failed to process payout for booking ${bookingDoc.id}:`, err);
+              }
+            }
+          } catch (err) {
+            logger.error("Failed to process booking payouts:", err);
+          }
+        }
       }
     },
 );

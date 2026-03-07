@@ -122,7 +122,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
 
     // Booking completed — vendor taps to see booking details
-    if (type == 'booking_completed') {
+    if (type == 'booking_completed' || type == 'booking_payout') {
       final notifData = data['data'] as Map<String, dynamic>?;
       final bookingId = notifData?['booking_id'] as String?;
       if (bookingId != null) {
@@ -297,6 +297,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'booking_confirmed' => IconlyLight.tick_square,
       'booking_declined' => IconlyLight.close_square,
       'booking_completed' => Icons.check_circle_rounded,
+      'booking_payout' => Icons.account_balance_wallet_rounded,
       _ => null,
     };
   }

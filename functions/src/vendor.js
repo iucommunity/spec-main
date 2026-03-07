@@ -321,6 +321,7 @@ const createBooking = onCall(
         commission_amount: commissionAmount,
         vendor_payout: vendorPayout,
         status: "pending",
+        payout_status: "pending",
         notes: request.data.notes ?? "",
         event_date: request.data.event_date ?
           admin.firestore.Timestamp.fromMillis(request.data.event_date * 1000) :
@@ -363,17 +364,8 @@ const respondToBooking = onCall(
       }
 
       if (accept) {
-        // Create Stripe PaymentIntent with transfer to vendor
-        const userDoc = await db.collection("users").doc(uid).get();
-        const stripeAccountId = userDoc.data().stripe_account_id;
-
-        if (!stripeAccountId) {
-          throw new HttpsError(
-              "failed-precondition",
-              "Vendor Stripe account not found",
-          );
-        }
-
+        // Create Stripe PaymentIntent — money goes to platform account.
+        // Vendor payout happens after the event ends.
         const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
           apiVersion: "2024-06-20",
         });
@@ -381,11 +373,8 @@ const respondToBooking = onCall(
         const paymentIntent = await stripe.paymentIntents.create({
           amount: Math.round(booking.price * 100), // cents
           currency: "usd",
-          transfer_data: {
-            destination: stripeAccountId,
-            amount: Math.round(booking.vendor_payout * 100), // 95%
-          },
           metadata: {
+            type: "booking",
             booking_id,
             vendor_id: uid,
             customer_id: booking.customer_id,
@@ -396,6 +385,7 @@ const respondToBooking = onCall(
           status: "confirmed",
           payment_intent_id: paymentIntent.id,
           vendor_message: message || "",
+          payout_status: "pending",
           updated_at: FieldValue.serverTimestamp(),
         });
 

@@ -55,20 +55,21 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
       stream: FirebaseFirestore.instance
           .collection('bookings')
           .where('vendor_id', isEqualTo: _uid)
-          .where('status', whereIn: ['confirmed', 'completed']).snapshots(),
+          .where('status', isEqualTo: 'completed')
+          .snapshots(),
       builder: (context, snapshot) {
         double totalEarned = 0;
-        double pendingPayout = 0;
+        double incoming = 0;
 
         if (snapshot.hasData) {
           for (final doc in snapshot.data!.docs) {
             final data = doc.data() as Map<String, dynamic>;
             final payout = (data['vendor_payout'] ?? 0).toDouble();
-            final status = data['status'] ?? '';
-            if (status == 'completed') {
+            final payoutStatus = data['payout_status'] ?? 'pending';
+            if (payoutStatus == 'transferred') {
               totalEarned += payout;
-            } else if (status == 'confirmed') {
-              pendingPayout += payout;
+            } else {
+              incoming += payout;
             }
           }
         }
@@ -87,7 +88,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
             Expanded(
               child: _buildEarningCard(
                 'Incoming',
-                '\$${pendingPayout.toStringAsFixed(2)}',
+                '\$${incoming.toStringAsFixed(2)}',
                 Icons.arrow_downward_rounded,
                 AppColors.warning,
               ),
