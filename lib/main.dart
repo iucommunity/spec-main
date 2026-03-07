@@ -10,6 +10,7 @@ import 'package:spectraven/firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:spectraven/core/services/push_notification_service.dart';
 import 'package:spectraven/core/utils/router/router_manager.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +23,7 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await PushNotificationService.init();
   await dotenv.load();
   WidgetsFlutterBinding.ensureInitialized();
   await EasyLocalization.ensureInitialized();
@@ -90,13 +92,18 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     routerConfig = RouterManager.getRouter(widget.isNew);
-    // DeepLinkHandler.initListener();
-    // FirebaseAuth.instance.authStateChanges().listen((user) {
-    //   if (user != lastUser && user == null) {
-    //     context.go(Routes.login.path);
-    //   }
-    //   lastUser = user;
-    // });
+
+    // Wire push notification tap → GoRouter navigation.
+    PushNotificationService.onNavigate = (route) {
+      routerConfig.push(route);
+    };
+
+    // Save FCM token when user is signed in; remove on sign-out.
+    FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (user != null) {
+        PushNotificationService.saveToken();
+      }
+    });
   }
 
   @override

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatf
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:spectraven/core/models/user_model.dart';
+import 'package:spectraven/core/services/push_notification_service.dart';
 
 class AuthService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -29,8 +30,8 @@ class AuthService {
   }
 
   static Future<void> signOut() async {
+    await PushNotificationService.removeToken();
     _googleSignIn.signOut();
-    // FacebookAuth.instance.logOut();
     await _auth.signOut();
   }
 
