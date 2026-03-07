@@ -48,10 +48,9 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   void initState() {
     super.initState();
     _loadUserEvents();
-    _checkExistingBooking();
   }
 
-  Future<void> _checkExistingBooking() async {
+  Future<void> _checkExistingBookingForEvent(String eventId) async {
     final uid = AuthService.me?.uid;
     if (uid == null) return;
     try {
@@ -59,11 +58,12 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
           .collection('bookings')
           .where('customer_id', isEqualTo: uid)
           .where('listing_id', isEqualTo: widget.listingId)
+          .where('event_id', isEqualTo: eventId)
           .where('status', isEqualTo: 'pending')
           .limit(1)
           .get();
-      if (mounted && snapshot.docs.isNotEmpty) {
-        setState(() => _bookingSent = true);
+      if (mounted) {
+        setState(() => _bookingSent = snapshot.docs.isNotEmpty);
       }
     } catch (_) {}
   }
@@ -397,7 +397,9 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                 setState(() {
                   _selectedEventId = event['id'];
                   _selectedEventDate = event['date'] as Timestamp?;
+                  _bookingSent = false;
                 });
+                _checkExistingBookingForEvent(event['id']);
                 Navigator.pop(context);
               },
               child: Container(

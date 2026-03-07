@@ -172,6 +172,11 @@ class _RightMenuPageState extends State<RightMenuPage> {
                             '/invitations',
                           ),
                           _buildMenuItem(
+                            Icons.shopping_cart_outlined,
+                            'Bookings',
+                            '/bookings',
+                          ),
+                          _buildMenuItem(
                             IconlyLight.user_1,
                             'Contacts',
                             '/contacts',

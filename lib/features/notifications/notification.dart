@@ -101,6 +101,26 @@ class _NotificationsPageState extends State<NotificationsPage> {
       return;
     }
 
+    // Booking request — vendor taps to see booking details
+    if (type == 'booking_request') {
+      final notifData = data['data'] as Map<String, dynamic>?;
+      final bookingId = notifData?['booking_id'] as String?;
+      if (bookingId != null) {
+        context.push('/marketplace/vendor/booking/$bookingId');
+        return;
+      }
+    }
+
+    // Booking response — organizer taps to see booking response
+    if (type == 'booking_confirmed' || type == 'booking_declined') {
+      final notifData = data['data'] as Map<String, dynamic>?;
+      final bookingId = notifData?['booking_id'] as String?;
+      if (bookingId != null) {
+        context.push('/bookings/response/$bookingId');
+        return;
+      }
+    }
+
     // Cancelled event — navigate to accepted invitations
     if (type == 'event_cancelled') {
       context.push('/invitations?tab=1');
@@ -129,7 +149,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final data = doc.data() as Map<String, dynamic>;
     final bool isUnread = data['read'] == false;
     final String message = data['message'] ?? '';
-    final iconData = _iconForMessage(message);
+    final String type = data['type'] as String? ?? '';
+    final iconData = _iconForType(type) ?? _iconForMessage(message);
 
     return Dismissible(
       key: ValueKey(doc.id),
@@ -258,5 +279,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
       return IconlyLight.wallet;
     }
     return IconlyLight.notification;
+  }
+
+  IconData? _iconForType(String type) {
+    return switch (type) {
+      'booking_request' => Icons.shopping_cart_outlined,
+      'booking_confirmed' => IconlyLight.tick_square,
+      'booking_declined' => IconlyLight.close_square,
+      _ => null,
+    };
   }
 }

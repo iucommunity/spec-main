@@ -47,6 +47,8 @@ import 'package:spectraven/features/marketplace/vendor/vendor_listings_page.dart
 import 'package:spectraven/features/marketplace/vendor/create_listing_page.dart';
 import 'package:spectraven/features/marketplace/booking/booking_request_page.dart';
 import 'package:spectraven/features/marketplace/booking/booking_detail_page.dart';
+import 'package:spectraven/features/marketplace/booking/booking_response_page.dart';
+import 'package:spectraven/features/marketplace/booking/my_bookings_page.dart';
 import 'package:spectraven/features/onboarding/onboarding_view.dart';
 import 'package:spectraven/features/auth/register/view/register_view.dart';
 import 'package:spectraven/features/profile/edit_profile_page.dart';
@@ -334,6 +336,18 @@ final class RouterManager {
                   invitedBy: extra['invited_by'] as String? ?? '',
                 );
               },
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/bookings',
+          builder: (context, state) => const MyBookingsPage(),
+          routes: [
+            GoRoute(
+              path: 'response/:bookingId',
+              builder: (context, state) => BookingResponsePage(
+                bookingId: state.pathParameters['bookingId']!,
+              ),
             ),
           ],
         ),

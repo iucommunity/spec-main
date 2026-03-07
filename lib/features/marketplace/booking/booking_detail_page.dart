@@ -109,7 +109,9 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     final status = _booking!['status'] ?? 'pending';
     final isPending = status == 'pending';
 
-    return Column(
+    return Stack(
+      children: [
+        Column(
       children: [
         Expanded(
           child: SingleChildScrollView(
@@ -193,6 +195,15 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                   ),
                 ],
               ),
+            ),
+          ),
+      ],
+    ),
+        if (_responding)
+          Container(
+            color: Colors.black.withValues(alpha: 0.3),
+            child: const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
             ),
           ),
       ],
@@ -507,7 +518,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
               _respondToBooking(accept, messageController.text.trim());
             },
             child: Text(
-              accept ? 'Accept' : 'Decline',
+              'OK',
               style: TextStyle(
                 color: accept ? AppColors.primary : AppColors.error,
                 fontWeight: FontWeight.w600,
@@ -528,11 +539,14 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
         message: message.isNotEmpty ? message : null,
       );
       if (mounted) {
-        AppHelper.showAlert(
-          context: context,
-          content: accept ? 'Booking accepted!' : 'Booking declined.',
-        );
-        context.pop();
+        if (accept) {
+          setState(() {
+            _booking!['status'] = 'confirmed';
+            _responding = false;
+          });
+        } else {
+          context.pop();
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -540,9 +554,8 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
           context: context,
           content: 'Failed to respond. Please try again.',
         );
+        setState(() => _responding = false);
       }
-    } finally {
-      if (mounted) setState(() => _responding = false);
     }
   }
 
