@@ -118,11 +118,13 @@ class _NavIconState extends State<_NavIcon> with TickerProviderStateMixin {
     curve: Curves.easeOutCubic,
   ));
 
-  // Sunbeam rotation for active state
-  late final AnimationController _sunbeamController = AnimationController(
+  // Sunbeam: continuously increasing time via Stopwatch
+  late final AnimationController _sunbeamTicker = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2000),
+    duration: const Duration(seconds: 1),
   );
+  final Stopwatch _sunbeamWatch = Stopwatch();
+  static const double _sunbeamPeriod = 3.5; // seconds per revolution
 
   bool _wasActive = false;
 
@@ -130,7 +132,8 @@ class _NavIconState extends State<_NavIcon> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     if (widget.isActive && !widget.isAction) {
-      _sunbeamController.repeat();
+      _sunbeamWatch.start();
+      _sunbeamTicker.repeat();
       _wasActive = true;
     }
   }
@@ -140,15 +143,16 @@ class _NavIconState extends State<_NavIcon> with TickerProviderStateMixin {
     super.didUpdateWidget(oldWidget);
     if (widget.isActive && !widget.isAction) {
       if (!_wasActive) {
-        // Just became active — trigger bounce and start sunbeam
         _bounceController.forward(from: 0);
-        _sunbeamController.repeat();
+        _sunbeamWatch.start();
+        _sunbeamTicker.repeat();
         _wasActive = true;
       }
     } else {
       if (_wasActive) {
-        _sunbeamController.stop();
-        _sunbeamController.value = 0;
+        _sunbeamTicker.stop();
+        _sunbeamWatch.stop();
+        _sunbeamWatch.reset();
         _wasActive = false;
       }
     }
@@ -157,7 +161,8 @@ class _NavIconState extends State<_NavIcon> with TickerProviderStateMixin {
   @override
   void dispose() {
     _bounceController.dispose();
-    _sunbeamController.dispose();
+    _sunbeamTicker.dispose();
+    _sunbeamWatch.stop();
     super.dispose();
   }
 
@@ -205,11 +210,15 @@ class _NavIconState extends State<_NavIcon> with TickerProviderStateMixin {
                   if (isActive)
                     Positioned.fill(
                       child: AnimatedBuilder(
-                        animation: _sunbeamController,
+                        animation: _sunbeamTicker,
                         builder: (context, _) {
+                          final elapsed =
+                              _sunbeamWatch.elapsedMilliseconds / 1000.0;
+                          final progress =
+                              (elapsed % _sunbeamPeriod) / _sunbeamPeriod;
                           return CustomPaint(
                             painter: _SunbeamPainter(
-                              progress: _sunbeamController.value,
+                              progress: progress,
                               radius: (circleSize + 4) / 2,
                             ),
                           );
