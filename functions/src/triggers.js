@@ -484,6 +484,37 @@ const onBookingUpdated = onDocumentUpdated(
       const customerId = after.customer_id;
       const notifId = `booking_update_${event.params.bookingId}_${after.status}`;
 
+      if (after.status === "completed") {
+        // Notify vendor that payment was completed
+        const vendorId = after.vendor_id;
+        const vendorNotifId = `booking_completed_${event.params.bookingId}`;
+
+        // Fetch customer name for the notification
+        const customerDoc = await db.collection("users").doc(customerId).get();
+        const customerData = customerDoc.exists ? customerDoc.data() : {};
+        const customerName = `${customerData.first_name || ""} ${customerData.last_name || ""}`.trim() || "Someone";
+
+        await db
+            .collection("users")
+            .doc(vendorId)
+            .collection("notifications")
+            .doc(vendorNotifId)
+            .set({
+              created_at: FieldValue.serverTimestamp(),
+              read: false,
+              type: "booking_completed",
+              message: `${customerName} has completed payment for ${after.listing_title}`,
+              data: {
+                booking_id: event.params.bookingId,
+                listing_id: after.listing_id,
+                listing_title: after.listing_title,
+                status: after.status,
+                vendor_payout: after.vendor_payout,
+              },
+            });
+        return;
+      }
+
       let message;
       if (after.status === "confirmed") {
         message = `Your booking for ${after.listing_title} has been confirmed!`;

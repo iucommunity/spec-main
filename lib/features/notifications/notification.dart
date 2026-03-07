@@ -121,6 +121,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
       }
     }
 
+    // Booking completed — vendor taps to see booking details
+    if (type == 'booking_completed') {
+      final notifData = data['data'] as Map<String, dynamic>?;
+      final bookingId = notifData?['booking_id'] as String?;
+      if (bookingId != null) {
+        context.push('/marketplace/vendor/booking/$bookingId');
+        return;
+      }
+    }
+
     // Cancelled event — navigate to accepted invitations
     if (type == 'event_cancelled') {
       context.push('/invitations?tab=1');
@@ -286,6 +296,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'booking_request' => Icons.shopping_cart_outlined,
       'booking_confirmed' => IconlyLight.tick_square,
       'booking_declined' => IconlyLight.close_square,
+      'booking_completed' => Icons.check_circle_rounded,
       _ => null,
     };
   }

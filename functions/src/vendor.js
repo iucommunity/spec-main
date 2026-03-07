@@ -416,6 +416,123 @@ const respondToBooking = onCall(
     }),
 );
 
+// =============================================
+// Get payment sheet params for a confirmed booking (customer side)
+// =============================================
+const getBookingPaymentSheet = onCall(
+    {secrets: [STRIPE_SECRET_KEY]},
+    withAuth(async (request) => {
+      const {booking_id} = request.data;
+      if (!booking_id) {
+        throw new HttpsError("invalid-argument", "booking_id required");
+      }
+
+      const uid = request.auth.uid;
+      const bookingDoc = await db.collection("bookings").doc(booking_id).get();
+
+      if (!bookingDoc.exists) {
+        throw new HttpsError("not-found", "Booking not found");
+      }
+
+      const booking = bookingDoc.data();
+      if (booking.customer_id !== uid) {
+        throw new PermissionDenied();
+      }
+      if (booking.status !== "confirmed") {
+        throw new HttpsError("failed-precondition", "Booking is not confirmed");
+      }
+      if (!booking.payment_intent_id) {
+        throw new HttpsError("failed-precondition", "No payment intent found");
+      }
+
+      const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+        apiVersion: "2024-06-20",
+      });
+
+      // Get or create Stripe customer
+      const searchResult = await stripe.customers.search({
+        query: `email:"${request.auth.token.email}"`,
+      });
+      let customer;
+      if (searchResult.data.length === 0) {
+        customer = await stripe.customers.create({
+          email: request.auth.token.email,
+        });
+      } else {
+        customer = searchResult.data[0];
+      }
+
+      // Update the PaymentIntent with the customer
+      await stripe.paymentIntents.update(booking.payment_intent_id, {
+        customer: customer.id,
+      });
+
+      // Create ephemeral key
+      const ephemeralKey = await stripe.ephemeralKeys.create(
+          {customer: customer.id},
+          {apiVersion: "2024-06-20"},
+      );
+
+      // Retrieve the PaymentIntent to get the client_secret
+      const paymentIntent = await stripe.paymentIntents.retrieve(
+          booking.payment_intent_id,
+      );
+
+      return {
+        clientSecret: paymentIntent.client_secret,
+        ephemeralKey: ephemeralKey.secret,
+        customer: customer.id,
+        paymentIntentId: paymentIntent.id,
+      };
+    }),
+);
+
+// =============================================
+// Complete booking after successful payment (customer side)
+// =============================================
+const completeBookingPayment = onCall(
+    {secrets: [STRIPE_SECRET_KEY]},
+    withAuth(async (request) => {
+      const {booking_id} = request.data;
+      if (!booking_id) {
+        throw new HttpsError("invalid-argument", "booking_id required");
+      }
+
+      const uid = request.auth.uid;
+      const bookingDoc = await db.collection("bookings").doc(booking_id).get();
+
+      if (!bookingDoc.exists) {
+        throw new HttpsError("not-found", "Booking not found");
+      }
+
+      const booking = bookingDoc.data();
+      if (booking.customer_id !== uid) {
+        throw new PermissionDenied();
+      }
+      if (booking.status !== "confirmed") {
+        throw new HttpsError("failed-precondition", "Booking is not confirmed");
+      }
+
+      // Verify payment was actually successful
+      const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+        apiVersion: "2024-06-20",
+      });
+      const paymentIntent = await stripe.paymentIntents.retrieve(
+          booking.payment_intent_id,
+      );
+      if (paymentIntent.status !== "succeeded") {
+        throw new HttpsError("failed-precondition", "Payment has not succeeded");
+      }
+
+      await bookingDoc.ref.update({
+        status: "completed",
+        updated_at: FieldValue.serverTimestamp(),
+      });
+
+      return {success: true};
+    }),
+);
+
 module.exports = {
   createVendorProfile,
   createVendorListing,
@@ -423,4 +540,6 @@ module.exports = {
   deleteVendorListing,
   createBooking,
   respondToBooking,
+  getBookingPaymentSheet,
+  completeBookingPayment,
 };

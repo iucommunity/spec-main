@@ -2,10 +2,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_stripe/flutter_stripe.dart' hide Card;
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/expandable_text.dart';
+import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/core/models/user_model.dart';
+import 'package:spectraven/core/services/vendor_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
@@ -21,27 +24,19 @@ class BookingResponsePage extends StatefulWidget {
 }
 
 class _BookingResponsePageState extends State<BookingResponsePage> {
-  Map<String, dynamic>? _booking;
   Map<String, dynamic>? _event;
   UserModel? _vendor;
-  bool _loading = true;
+  bool _loadingExtras = true;
+  bool _paying = false;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadExtras(Map<String, dynamic> booking) async {
+    if (!_loadingExtras) return;
     try {
-      final bookingDoc = await FirebaseFirestore.instance
-          .collection('bookings')
-          .doc(widget.bookingId)
-          .get();
-
-      if (!bookingDoc.exists || !mounted) return;
-      final booking = bookingDoc.data()!;
-
       final eventId = booking['event_id'] as String?;
       final vendorId = booking['vendor_id'] as String?;
 
@@ -69,14 +64,13 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
 
       if (mounted) {
         setState(() {
-          _booking = booking;
           _event = eventData;
           _vendor = vendor;
-          _loading = false;
+          _loadingExtras = false;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _loadingExtras = false);
     }
   }
 
@@ -90,57 +84,98 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
           onPressed: () => context.pop(),
         ),
       ),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
-          : _booking == null
-              ? const Center(
-                  child: Text('Booking not found',
-                      style: TextStyle(color: AppColors.textMuted)))
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 16,
-                    children: [
-                      _buildStatusCard(),
-                      if (_booking!['vendor_message'] != null &&
-                          (_booking!['vendor_message'] as String).isNotEmpty)
-                        _buildVendorMessageSection(),
-                      _buildBookingInfoSection(),
-                      if (_event != null) _buildEventSection(),
-                      if (_vendor != null) _buildVendorSection(),
-                    ],
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('bookings')
+            .doc(widget.bookingId)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+                child: CircularProgressIndicator(color: AppColors.primary));
+          }
+
+          if (!snapshot.hasData || !snapshot.data!.exists) {
+            return const Center(
+                child: Text('Booking not found',
+                    style: TextStyle(color: AppColors.textMuted)));
+          }
+
+          final booking = snapshot.data!.data() as Map<String, dynamic>;
+
+          // Load extras on first data
+          if (_loadingExtras) {
+            _loadExtras(booking);
+          }
+
+          return Stack(
+            children: [
+              SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 16,
+                  children: [
+                    _buildStatusCard(booking),
+                    if (booking['status'] == 'confirmed')
+                      _buildPaymentWidget(booking),
+                    if (booking['vendor_message'] != null &&
+                        (booking['vendor_message'] as String).isNotEmpty)
+                      _buildVendorMessageSection(booking),
+                    _buildBookingInfoSection(booking),
+                    if (_event != null) _buildEventSection(),
+                    if (_vendor != null) _buildVendorSection(),
+                  ],
+                ),
+              ),
+              if (_paying)
+                Container(
+                  color: Colors.black.withValues(alpha: 0.3),
+                  child: const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
                   ),
                 ),
+            ],
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildStatusCard() {
-    final status = _booking!['status'] ?? 'pending';
+  Widget _buildStatusCard(Map<String, dynamic> booking) {
+    final status = booking['status'] ?? 'pending';
     final isConfirmed = status == 'confirmed';
+    final isCompleted = status == 'completed';
     final isCancelled = status == 'cancelled';
 
-    final (Color bg, Color fg, IconData icon, String label) = isConfirmed
+    final (Color bg, Color fg, IconData icon, String label) = isCompleted
         ? (
             AppColors.primary.withValues(alpha: 0.12),
             AppColors.primary,
             Icons.check_circle_rounded,
-            'Booking Confirmed',
+            'Booking Completed',
           )
-        : isCancelled
+        : isConfirmed
             ? (
-                AppColors.error.withValues(alpha: 0.12),
-                AppColors.error,
-                Icons.cancel_rounded,
-                'Booking Declined',
+                AppColors.success.withValues(alpha: 0.12),
+                AppColors.success,
+                Icons.check_circle_rounded,
+                'Booking Confirmed',
               )
-            : (
-                AppColors.warning.withValues(alpha: 0.12),
-                AppColors.warning,
-                Icons.schedule_rounded,
-                'Pending',
-              );
+            : isCancelled
+                ? (
+                    AppColors.error.withValues(alpha: 0.12),
+                    AppColors.error,
+                    Icons.cancel_rounded,
+                    'Booking Declined',
+                  )
+                : (
+                    AppColors.warning.withValues(alpha: 0.12),
+                    AppColors.warning,
+                    Icons.schedule_rounded,
+                    'Pending',
+                  );
 
     return Container(
       width: double.infinity,
@@ -167,7 +202,166 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
     );
   }
 
-  Widget _buildVendorMessageSection() {
+  Widget _buildPaymentWidget(Map<String, dynamic> booking) {
+    final price = (booking['price'] ?? 0).toDouble();
+
+    return GlassCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 14,
+        children: [
+          Row(
+            spacing: 10,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                ),
+                child: const Icon(Icons.payment_rounded,
+                    size: 20, color: AppColors.warning),
+              ),
+              const Expanded(
+                child: Text(
+                  'Payment Required',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Text(
+            'Your booking has been confirmed by the vendor. '
+            'Please complete the payment to finalize your booking.',
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Amount Due',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  '\$${price.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          GestureDetector(
+            onTap: _paying ? null : () => _handlePayment(booking),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                gradient: AppGradients.primary,
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                boxShadow: AppEffects.glowShadow,
+              ),
+              alignment: Alignment.center,
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 8,
+                children: [
+                  Icon(Icons.lock_rounded, size: 18, color: Colors.white),
+                  Text(
+                    'Pay Now',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handlePayment(Map<String, dynamic> booking) async {
+    setState(() => _paying = true);
+    try {
+      // Get payment sheet parameters
+      final paymentData = await VendorService.getBookingPaymentSheet(
+        bookingId: widget.bookingId,
+      );
+
+      // Initialize payment sheet
+      await Stripe.instance.initPaymentSheet(
+        paymentSheetParameters: SetupPaymentSheetParameters(
+          paymentIntentClientSecret: paymentData['clientSecret'],
+          customerId: paymentData['customer'],
+          customerEphemeralKeySecret: paymentData['ephemeralKey'],
+          merchantDisplayName: 'SpectraVen',
+          allowsDelayedPaymentMethods: false,
+          applePay: const PaymentSheetApplePay(
+            merchantCountryCode: 'US',
+          ),
+          googlePay: const PaymentSheetGooglePay(
+            merchantCountryCode: 'US',
+            currencyCode: 'USD',
+            testEnv: true,
+          ),
+          style: ThemeMode.light,
+        ),
+      );
+
+      // Present payment sheet
+      try {
+        await Stripe.instance.presentPaymentSheet();
+      } on StripeException {
+        // User cancelled
+        if (mounted) setState(() => _paying = false);
+        return;
+      }
+
+      // Payment succeeded — mark booking as completed
+      await VendorService.completeBookingPayment(
+        bookingId: widget.bookingId,
+      );
+
+      if (mounted) {
+        setState(() => _paying = false);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _paying = false);
+        AppHelper.showAlert(
+          context: context,
+          content: 'Payment failed. Please try again.',
+        );
+      }
+    }
+  }
+
+  Widget _buildVendorMessageSection(Map<String, dynamic> booking) {
     return GlassCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -183,7 +377,7 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
             ),
           ),
           Text(
-            _booking!['vendor_message'],
+            booking['vendor_message'],
             style: const TextStyle(
               fontSize: 13,
               color: AppColors.textSecondary,
@@ -195,10 +389,10 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
     );
   }
 
-  Widget _buildBookingInfoSection() {
-    final price = (_booking!['price'] ?? 0).toDouble();
-    final persons = _booking!['persons'] as int?;
-    final listingTitle = _booking!['listing_title'] ?? '';
+  Widget _buildBookingInfoSection(Map<String, dynamic> booking) {
+    final price = (booking['price'] ?? 0).toDouble();
+    final persons = booking['persons'] as int?;
+    final listingTitle = booking['listing_title'] ?? '';
 
     return GlassCard(
       padding: const EdgeInsets.all(16),

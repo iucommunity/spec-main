@@ -86,9 +86,9 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
             ),
             Expanded(
               child: _buildEarningCard(
-                'Pending',
+                'Incoming',
                 '\$${pendingPayout.toStringAsFixed(2)}',
-                Icons.schedule_rounded,
+                Icons.arrow_downward_rounded,
                 AppColors.warning,
               ),
             ),

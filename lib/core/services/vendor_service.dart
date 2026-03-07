@@ -147,4 +147,21 @@ class VendorService {
         .call();
     return result.data as String;
   }
+
+  static Future<Map<String, dynamic>> getBookingPaymentSheet({
+    required String bookingId,
+  }) async {
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('getBookingPaymentSheet')
+        .call({'booking_id': bookingId});
+    return Map<String, dynamic>.from(result.data);
+  }
+
+  static Future<void> completeBookingPayment({
+    required String bookingId,
+  }) async {
+    await FirebaseFunctions.instance
+        .httpsCallable('completeBookingPayment')
+        .call({'booking_id': bookingId});
+  }
 }

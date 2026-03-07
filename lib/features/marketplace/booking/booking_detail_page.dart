@@ -24,28 +24,19 @@ class BookingDetailPage extends StatefulWidget {
 }
 
 class _BookingDetailPageState extends State<BookingDetailPage> {
-  Map<String, dynamic>? _booking;
   Map<String, dynamic>? _event;
   UserModel? _organizer;
-  bool _loading = true;
+  bool _loadingExtras = true;
   bool _responding = false;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadExtras(Map<String, dynamic> booking) async {
+    if (!_loadingExtras) return;
     try {
-      final bookingDoc = await FirebaseFirestore.instance
-          .collection('bookings')
-          .doc(widget.bookingId)
-          .get();
-
-      if (!bookingDoc.exists || !mounted) return;
-      final booking = bookingDoc.data()!;
-
       final eventId = booking['event_id'] as String?;
       final customerId = booking['customer_id'] as String?;
 
@@ -73,14 +64,13 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
 
       if (mounted) {
         setState(() {
-          _booking = booking;
           _event = eventData;
           _organizer = organizer;
-          _loading = false;
+          _loadingExtras = false;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _loadingExtras = false);
     }
   }
 
@@ -94,19 +84,38 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
           onPressed: () => context.pop(),
         ),
       ),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
-          : _booking == null
-              ? const Center(
-                  child: Text('Booking not found',
-                      style: TextStyle(color: AppColors.textMuted)))
-              : _buildContent(),
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('bookings')
+            .doc(widget.bookingId)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+                child: CircularProgressIndicator(color: AppColors.primary));
+          }
+
+          if (!snapshot.hasData || !snapshot.data!.exists) {
+            return const Center(
+                child: Text('Booking not found',
+                    style: TextStyle(color: AppColors.textMuted)));
+          }
+
+          final booking = snapshot.data!.data() as Map<String, dynamic>;
+
+          if (_loadingExtras) {
+            _loadExtras(booking);
+          }
+
+          return _buildContent(booking);
+        },
+      ),
     );
   }
 
-  Widget _buildContent() {
-    final status = _booking!['status'] ?? 'pending';
+  Widget _buildContent(Map<String, dynamic> booking) {
+    final status = booking['status'] ?? 'pending';
     final isPending = status == 'pending';
 
     return Stack(
@@ -127,12 +136,12 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                 if (_organizer != null) _buildOrganizerSection(),
 
                 // Booking details
-                _buildBookingInfoSection(),
+                _buildBookingInfoSection(booking),
 
                 // Organizer's message
-                if (_booking!['notes'] != null &&
-                    (_booking!['notes'] as String).isNotEmpty)
-                  _buildMessageSection(),
+                if (booking['notes'] != null &&
+                    (booking['notes'] as String).isNotEmpty)
+                  _buildMessageSection(booking),
               ],
             ),
           ),
@@ -338,12 +347,12 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     );
   }
 
-  Widget _buildBookingInfoSection() {
-    final price = (_booking!['price'] ?? 0).toDouble();
-    final persons = _booking!['persons'] as int?;
-    final vendorPayout = (_booking!['vendor_payout'] ?? 0).toDouble();
-    final status = _booking!['status'] ?? 'pending';
-    final listingTitle = _booking!['listing_title'] ?? '';
+  Widget _buildBookingInfoSection(Map<String, dynamic> booking) {
+    final price = (booking['price'] ?? 0).toDouble();
+    final persons = booking['persons'] as int?;
+    final vendorPayout = (booking['vendor_payout'] ?? 0).toDouble();
+    final status = booking['status'] ?? 'pending';
+    final listingTitle = booking['listing_title'] ?? '';
 
     final (Color bg, Color fg) = switch (status) {
       'pending' => (
@@ -425,7 +434,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     );
   }
 
-  Widget _buildMessageSection() {
+  Widget _buildMessageSection(Map<String, dynamic> booking) {
     return GlassCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -441,7 +450,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             ),
           ),
           Text(
-            _booking!['notes'],
+            booking['notes'],
             style: const TextStyle(
               fontSize: 13,
               color: AppColors.textSecondary,
@@ -539,13 +548,10 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
         message: message.isNotEmpty ? message : null,
       );
       if (mounted) {
-        if (accept) {
-          setState(() {
-            _booking!['status'] = 'confirmed';
-            _responding = false;
-          });
-        } else {
+        if (!accept) {
           context.pop();
+        } else {
+          setState(() => _responding = false);
         }
       }
     } catch (e) {
