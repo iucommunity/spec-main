@@ -183,6 +183,7 @@ class _ContactListState extends State<ContactList> {
           avatarUrl: avatarUrl,
           firstName: firstName,
           lastName: lastName,
+          onTap: () => context.push('/browse_profile/$userId'),
           trailing: widget.type == ContactListType.requestsReceived
               ? Row(
                   mainAxisSize: MainAxisSize.min,

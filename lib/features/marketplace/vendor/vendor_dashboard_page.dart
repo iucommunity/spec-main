@@ -144,13 +144,29 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Upcoming Bookings',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Upcoming Bookings',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            GestureDetector(
+              onTap: () => context.push('/marketplace/vendor/all-bookings'),
+              child: const Text(
+                'View All',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         StreamBuilder<QuerySnapshot>(
@@ -197,8 +213,10 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
               );
             }
 
+            final hasPending = docs.any((d) =>
+                (d.data() as Map<String, dynamic>)['status'] == 'pending');
             return SizedBox(
-              height: 280,
+              height: hasPending ? 320 : 260,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: docs.length,
@@ -206,14 +224,17 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
                 itemBuilder: (context, index) {
                   final doc = docs[index];
                   final data = doc.data() as Map<String, dynamic>;
-                  return BookingCard(
-                    booking: data,
-                    bookingId: doc.id,
-                    onTap: () => context.push(
-                      '/marketplace/vendor/booking/${doc.id}',
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: BookingCard(
+                      booking: data,
+                      bookingId: doc.id,
+                      onTap: () => context.push(
+                        '/marketplace/vendor/booking/${doc.id}',
+                      ),
+                      onAccept: () => _respondBooking(doc.id, true),
+                      onDecline: () => _respondBooking(doc.id, false),
                     ),
-                    onAccept: () => _respondBooking(doc.id, true),
-                    onDecline: () => _respondBooking(doc.id, false),
                   );
                 },
               ),

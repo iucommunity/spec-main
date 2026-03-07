@@ -9,15 +9,20 @@ class ContactItem extends StatelessWidget {
     required this.firstName,
     required this.lastName,
     this.trailing,
+    this.onTap,
   });
   final String avatarUrl;
   final String firstName;
   final String lastName;
   final Widget? trailing;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
@@ -41,6 +46,7 @@ class ContactItem extends StatelessWidget {
           ],
         ],
       ),
+    ),
     );
   }
 }

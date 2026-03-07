@@ -76,6 +76,9 @@ class BookingCard extends StatelessWidget {
                   _buildStatusBadge(status),
                 ],
               ),
+              // Event title
+              if (booking['event_id'] != null)
+                _BookingEventName(eventId: booking['event_id'] as String),
               const SizedBox(height: 6),
               // Price + persons
               Row(
@@ -317,6 +320,52 @@ class _BookingImage extends StatelessWidget {
                 ),
               ),
           ],
+        );
+      },
+    );
+  }
+}
+
+class _BookingEventName extends StatelessWidget {
+  final String eventId;
+
+  const _BookingEventName({required this.eventId});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<DocumentSnapshot>(
+      future: FirebaseFirestore.instance
+          .collection('events')
+          .doc(eventId)
+          .get(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || !snapshot.data!.exists) {
+          return const SizedBox.shrink();
+        }
+        final data = snapshot.data!.data() as Map<String, dynamic>;
+        final name = data['name'] ?? '';
+        if (name.isEmpty) return const SizedBox.shrink();
+
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            children: [
+              const Icon(Icons.event_outlined,
+                  size: 13, color: AppColors.textMuted),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         );
       },
     );

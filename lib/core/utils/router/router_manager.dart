@@ -43,6 +43,7 @@ import 'package:spectraven/features/marketplace/venue/venue_details.dart';
 import 'package:spectraven/features/marketplace/venue/venues_dashboard.dart';
 import 'package:spectraven/features/marketplace/vendor/vendor_registration_page.dart';
 import 'package:spectraven/features/marketplace/vendor/vendor_dashboard_page.dart';
+import 'package:spectraven/features/marketplace/vendor/vendor_all_bookings_page.dart';
 import 'package:spectraven/features/marketplace/vendor/vendor_listings_page.dart';
 import 'package:spectraven/features/marketplace/vendor/create_listing_page.dart';
 import 'package:spectraven/features/marketplace/booking/booking_request_page.dart';
@@ -203,6 +204,12 @@ final class RouterManager {
                       path: 'vendor/dashboard',
                       builder: (context, state) =>
                           const VendorDashboardPage(),
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'vendor/all-bookings',
+                      builder: (context, state) =>
+                          const VendorAllBookingsPage(),
                     ),
                     GoRoute(
                       parentNavigatorKey: rootNavigatorKey,

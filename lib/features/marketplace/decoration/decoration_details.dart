@@ -95,6 +95,8 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                                     color: AppColors.primary, size: 18)
                               ])
                             ]),
+                        if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
+                          _buildVendorOwnerSection(vendorId),
                         Row(
                             spacing: 8,
                             crossAxisAlignment: CrossAxisAlignment.center,
@@ -113,8 +115,6 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                                 fontSize: 14,
                                 color: AppColors.textSecondary)),
                         _buildDetailSection(decoration),
-                        if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
-                          _buildVendorOwnerSection(vendorId),
                         if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                           _buildBookNowButton(
                             vendorId: vendorId,

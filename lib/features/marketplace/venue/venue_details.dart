@@ -103,6 +103,8 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                                     color: AppColors.primary, size: 18)
                               ])
                             ]),
+                        if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
+                          _buildVendorOwnerSection(vendorId),
                         Row(
                             spacing: 8,
                             crossAxisAlignment:
@@ -143,8 +145,6 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                                 fontSize: 14,
                                 color: AppColors.textSecondary)),
                         _buildDetailSection(venue),
-                        if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
-                          _buildVendorOwnerSection(vendorId),
                         if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                           _buildBookNowButton(
                             vendorId: vendorId,

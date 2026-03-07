@@ -123,8 +123,8 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
 
     final (Color bg, Color fg, IconData icon, String label) = isConfirmed
         ? (
-            AppColors.success.withValues(alpha: 0.12),
-            AppColors.success,
+            AppColors.primary.withValues(alpha: 0.12),
+            AppColors.primary,
             Icons.check_circle_rounded,
             'Booking Confirmed',
           )
