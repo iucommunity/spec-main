@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_stripe/flutter_stripe.dart' hide Card;
 
@@ -81,7 +82,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
                             });
                           },
                           options: List.generate(
-                            widget.event.maxTicketsPerUser!,
+                            widget.event.maxTicketsPerUser ?? 10,
                             (index) => MapEntry(
                               (index + 1).toString(),
                               index + 1,
@@ -374,10 +375,12 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
       await newDoc
           .snapshots()
           .firstWhere((doc) => doc.exists)
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 30));
       context.pop();
       AppHelper.popAllAndPush(context, route: '/tickets/${newDoc.id}');
     } on ReownAppKitModalException catch (_) {
+      // User cancelled wallet interaction
+      return;
     } on FirebaseFunctionsException catch (e) {
       String errMsg;
       if ((e.message ?? '').startsWith('ERC')) {
@@ -386,6 +389,14 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
         errMsg = e.message ?? 'Failed to purchase';
       }
       AppHelper.showAlert(context: context, content: errMsg);
+    } on TimeoutException {
+      if (mounted) {
+        context.pop();
+        AppHelper.showAlert(
+          context: context,
+          content: 'Payment is processing. Check your tickets shortly.',
+        );
+      }
     } catch (e) {
       AppHelper.showAlert(context: context, content: 'Failed to purchase');
     } finally {
@@ -457,15 +468,25 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
           .doc(newDocId)
           .snapshots()
           .firstWhere((doc) => doc.exists)
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 30));
       context.pop();
       AppHelper.popAllAndPush(context, route: '/tickets/$newDocId');
     } catch (e) {
+      // Release reservation on any failure after reserve
+      try {
+        await FirebaseFunctions.instance
+            .httpsCallable('releaseReservedTicket')
+            .call({'eventId': widget.event.id});
+      } catch (_) {}
       String msg = "Failed to purchase";
-      if (e is FirebaseFunctionsException && e.message != null) {
+      if (e is TimeoutException) {
+        msg = "Payment is processing. Check your tickets shortly.";
+      } else if (e is FirebaseFunctionsException && e.message != null) {
         msg = e.message!;
       }
-      AppHelper.showAlert(context: context, content: msg);
+      if (mounted) {
+        AppHelper.showAlert(context: context, content: msg);
+      }
       return;
     } finally {
       AppHelper.setShowLoading(false);

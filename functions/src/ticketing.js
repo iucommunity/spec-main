@@ -269,8 +269,13 @@ const releaseReservedTicket = onCall(
           relayerWallet,
       );
 
-      const tx = await contract.releaseReserved(walletAddress);
-      await tx.wait();
+      try {
+        const tx = await contract.releaseReserved(walletAddress);
+        await tx.wait();
+      } catch (e) {
+        logger.error("Failed to release reservation:", e);
+        throw new HttpsError("aborted", e.reason ?? "Failed to release reservation");
+      }
     }),
 );
 const chargeTip = onCall(
@@ -286,11 +291,17 @@ const chargeTip = onCall(
         const searchResult = await stripe.customers.search({
           query: `email:"${request.auth.token.email}"`,
         });
+        if (!searchResult.data.length) {
+          throw new HttpsError("not-found", "No payment method on file");
+        }
         const customer = searchResult.data[0];
         // should use latest payment method
         const paymentMethods = await stripe.paymentMethods.list({
           customer: customer.id,
         });
+        if (!paymentMethods.data.length) {
+          throw new HttpsError("not-found", "No payment method on file");
+        }
         const paymentMethod = paymentMethods.data[0];
         await stripe.paymentIntents.create({
           amount: request.data.amount * 100,

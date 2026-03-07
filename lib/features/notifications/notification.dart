@@ -252,7 +252,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           color: AppColors.textMuted,
                         ),
                       ),
-                      date: (data['created_at'] as Timestamp).toDate(),
+                      date: (data['created_at'] as Timestamp?)?.toDate() ?? DateTime.now(),
                     ),
                   ],
                 ),
