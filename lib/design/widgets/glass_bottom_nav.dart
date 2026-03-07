@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:spectraven/design/tokens.dart';
@@ -82,7 +83,7 @@ class GlassBottomNavBar extends StatelessWidget {
   }
 }
 
-/// Icon with in-place glow highlight and tap-scale feedback.
+/// Icon with in-place glow highlight, bounce animation, and sunbeam effect.
 class _NavIcon extends StatefulWidget {
   final IconData icon;
   final bool isActive;
@@ -100,8 +101,65 @@ class _NavIcon extends StatefulWidget {
   State<_NavIcon> createState() => _NavIconState();
 }
 
-class _NavIconState extends State<_NavIcon> {
+class _NavIconState extends State<_NavIcon> with TickerProviderStateMixin {
   double _scale = 1.0;
+
+  // Bounce animation when becoming active
+  late final AnimationController _bounceController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 400),
+  );
+  late final Animation<double> _bounceAnim = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.25), weight: 30),
+    TweenSequenceItem(tween: Tween(begin: 1.25, end: 0.9), weight: 30),
+    TweenSequenceItem(tween: Tween(begin: 0.9, end: 1.0), weight: 40),
+  ]).animate(CurvedAnimation(
+    parent: _bounceController,
+    curve: Curves.easeOutCubic,
+  ));
+
+  // Sunbeam rotation for active state
+  late final AnimationController _sunbeamController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2000),
+  );
+
+  bool _wasActive = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isActive && !widget.isAction) {
+      _sunbeamController.repeat();
+      _wasActive = true;
+    }
+  }
+
+  @override
+  void didUpdateWidget(_NavIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !widget.isAction) {
+      if (!_wasActive) {
+        // Just became active — trigger bounce and start sunbeam
+        _bounceController.forward(from: 0);
+        _sunbeamController.repeat();
+        _wasActive = true;
+      }
+    } else {
+      if (_wasActive) {
+        _sunbeamController.stop();
+        _sunbeamController.value = 0;
+        _wasActive = false;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _bounceController.dispose();
+    _sunbeamController.dispose();
+    super.dispose();
+  }
 
   void _onTapDown(TapDownDetails _) => setState(() => _scale = 0.85);
   void _onTapUp(TapUpDetails _) {
@@ -113,6 +171,12 @@ class _NavIconState extends State<_NavIcon> {
 
   @override
   Widget build(BuildContext context) {
+    final isActive = widget.isActive && !widget.isAction;
+    final iconSize = widget.isAction ? 28.0 : 22.0;
+    // Circle inner radius = padding + half icon
+    const padding = 10.0;
+    final circleSize = iconSize + padding * 2;
+
     return GestureDetector(
       onTapDown: _onTapDown,
       onTapUp: _onTapUp,
@@ -123,34 +187,109 @@ class _NavIconState extends State<_NavIcon> {
           scale: _scale,
           duration: const Duration(milliseconds: 120),
           curve: Curves.easeOutCubic,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOut,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: widget.isActive ? AppGradients.primary : null,
-              boxShadow: widget.isActive
-                  ? [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.45),
-                        blurRadius: 14,
+          child: AnimatedBuilder(
+            animation: _bounceAnim,
+            builder: (context, child) {
+              return Transform.scale(
+                scale: _bounceController.isAnimating ? _bounceAnim.value : 1.0,
+                child: child,
+              );
+            },
+            child: SizedBox(
+              width: circleSize + 6,
+              height: circleSize + 6,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Sunbeam ring (only when active)
+                  if (isActive)
+                    Positioned.fill(
+                      child: AnimatedBuilder(
+                        animation: _sunbeamController,
+                        builder: (context, _) {
+                          return CustomPaint(
+                            painter: _SunbeamPainter(
+                              progress: _sunbeamController.value,
+                              radius: (circleSize + 4) / 2,
+                            ),
+                          );
+                        },
                       ),
-                    ]
-                  : null,
-            ),
-            child: Icon(
-              widget.icon,
-              size: widget.isAction ? 28 : 22,
-              color: widget.isActive
-                  ? Colors.white
-                  : Colors.white.withValues(alpha: 0.45),
+                    ),
+                  // Main circle
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOut,
+                    padding: const EdgeInsets.all(padding),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: isActive ? AppGradients.primary : null,
+                      boxShadow: isActive
+                          ? [
+                              BoxShadow(
+                                color:
+                                    AppColors.primary.withValues(alpha: 0.45),
+                                blurRadius: 14,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Icon(
+                      widget.icon,
+                      size: iconSize,
+                      color: isActive
+                          ? Colors.white
+                          : Colors.white.withValues(alpha: 0.45),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Paints a rotating white arc (sunbeam) around the circle edge.
+class _SunbeamPainter extends CustomPainter {
+  final double progress;
+  final double radius;
+
+  _SunbeamPainter({required this.progress, required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final startAngle = progress * 2 * math.pi - math.pi / 2;
+    const sweepAngle = math.pi * 0.4; // ~72° arc
+
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    // Gradient arc from transparent → white → transparent
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round
+      ..shader = SweepGradient(
+        center: Alignment.center,
+        startAngle: startAngle,
+        endAngle: startAngle + sweepAngle,
+        colors: [
+          Colors.white.withValues(alpha: 0.0),
+          Colors.white.withValues(alpha: 0.8),
+          Colors.white.withValues(alpha: 0.0),
+        ],
+        stops: const [0.0, 0.5, 1.0],
+      ).createShader(rect);
+
+    canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
+  }
+
+  @override
+  bool shouldRepaint(_SunbeamPainter old) =>
+      old.progress != progress || old.radius != radius;
 }
 
 /// Data class for a bottom nav item.
