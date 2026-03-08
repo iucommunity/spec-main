@@ -283,6 +283,10 @@ const chargeTip = onCall(
       secrets: [STRIPE_SECRET_KEY],
     },
     withAuth(async (request) => {
+      const {amount} = request.data;
+      if (!amount || typeof amount !== "number" || amount <= 0 || amount > 1000) {
+        throw new HttpsError("invalid-argument", "Invalid tip amount");
+      }
       try {
       // find customer with above email and do recieve tip from any of customer's saved paymenet methods
         const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
@@ -304,7 +308,7 @@ const chargeTip = onCall(
         }
         const paymentMethod = paymentMethods.data[0];
         await stripe.paymentIntents.create({
-          amount: request.data.amount * 100,
+          amount: Math.round(amount * 100),
           currency: "usd",
           customer: customer.id,
           payment_method: paymentMethod.id,

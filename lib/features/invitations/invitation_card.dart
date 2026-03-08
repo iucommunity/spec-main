@@ -16,7 +16,7 @@ class InvitationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final eventStart = (event['start'] as Timestamp).toDate();
+    final eventStart = (event['start'] as Timestamp?)?.toDate() ?? DateTime.now();
     final venueTitle = event['venue_title'] as String? ?? '';
     final imageUrl = event['image_url'] as String? ?? '';
     final bool isEventPast = eventStart.isBefore(DateTime.now());

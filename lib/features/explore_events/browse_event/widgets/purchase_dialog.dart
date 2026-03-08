@@ -376,6 +376,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
           .snapshots()
           .firstWhere((doc) => doc.exists)
           .timeout(const Duration(seconds: 30));
+      if (!mounted) return;
       context.pop();
       AppHelper.popAllAndPush(context, route: '/tickets/${newDoc.id}');
     } on ReownAppKitModalException catch (_) {
@@ -388,7 +389,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
       } else {
         errMsg = e.message ?? 'Failed to purchase';
       }
-      AppHelper.showAlert(context: context, content: errMsg);
+      if (mounted) AppHelper.showAlert(context: context, content: errMsg);
     } on TimeoutException {
       if (mounted) {
         context.pop();
@@ -398,7 +399,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
         );
       }
     } catch (e) {
-      AppHelper.showAlert(context: context, content: 'Failed to purchase');
+      if (mounted) AppHelper.showAlert(context: context, content: 'Failed to purchase');
     } finally {
       AppHelper.setShowLoading(false);
     }
@@ -421,10 +422,12 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
 
     if (result == null) {
       AppHelper.setShowLoading(false);
-      AppHelper.showAlert(
-        context: context,
-        content: 'Failed to create payment intent',
-      );
+      if (mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: 'Failed to create payment intent',
+        );
+      }
       return;
     }
     try {
@@ -433,7 +436,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
           paymentIntentClientSecret: result['clientSecret'],
           customerId: result['customer'],
           customerEphemeralKeySecret: result['ephemeralKey'],
-          merchantDisplayName: "John Doe",
+          merchantDisplayName: 'SpectraVen',
           allowsDelayedPaymentMethods: false,
           applePay: const PaymentSheetApplePay(
             merchantCountryCode: 'US',
@@ -469,6 +472,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
           .snapshots()
           .firstWhere((doc) => doc.exists)
           .timeout(const Duration(seconds: 30));
+      if (!mounted) return;
       context.pop();
       AppHelper.popAllAndPush(context, route: '/tickets/$newDocId');
     } catch (e) {

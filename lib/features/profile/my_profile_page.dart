@@ -271,7 +271,7 @@ class MyProfilePageState extends State<MyProfilePage> {
                   return Text(
                     snapshot.hasData
                         ? NumberFormat('#,###').format(
-                            snapshot.data!.getSum('total_attendees')!.toInt())
+                            (snapshot.data!.getSum('total_attendees') ?? 0).toInt())
                         : '-',
                     style: const TextStyle(
                       fontSize: 16,

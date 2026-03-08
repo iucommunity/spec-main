@@ -46,24 +46,24 @@ const relayTransaction = onCall(
           data: functionSignature,
         });
         if (transaction.name == "cancelEvent") {
-          const eventDoc = (
-            await db
-                .collection("events")
-                .where("contract_address", "==", contractAddress)
-                .get()
-          ).docs[0];
-          await eventDoc.ref.update("status", "cancelled");
+          const eventSnap = await db
+              .collection("events")
+              .where("contract_address", "==", contractAddress)
+              .get();
+          if (eventSnap.docs.length > 0) {
+            await eventSnap.docs[0].ref.update("status", "cancelled");
+          }
         } else if (transaction.name == "updateTime") {
-          const eventDoc = (
-            await db
-                .collection("events")
-                .where("contract_address", "==", contractAddress)
-                .get()
-          ).docs[0];
-          await eventDoc.ref.update({
-            start: Timestamp.fromMillis(Number(transaction.args[0])),
-            end: Timestamp.fromMillis(Number(transaction.args[1])),
-          });
+          const eventSnap = await db
+              .collection("events")
+              .where("contract_address", "==", contractAddress)
+              .get();
+          if (eventSnap.docs.length > 0) {
+            await eventSnap.docs[0].ref.update({
+              start: Timestamp.fromMillis(Number(transaction.args[0])),
+              end: Timestamp.fromMillis(Number(transaction.args[1])),
+            });
+          }
         }
       } catch (e) {
         logger.error(e);

@@ -32,8 +32,8 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
   bool isFilterActive = false;
 
   // Location
-  final double userLocationLatitude = AuthService.meDetail!.latitude;
-  final double userLocationLongitude = AuthService.meDetail!.longitude;
+  final double userLocationLatitude = AuthService.meDetail?.latitude ?? 0;
+  final double userLocationLongitude = AuthService.meDetail?.longitude ?? 0;
 
   // Pagination state
   PagingState<int, EventModel> _pagingState = PagingState(
@@ -114,7 +114,7 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
     if (currentFilters['Location Radius'] != null) {
       String distanceString =
           currentFilters['Location Radius'].replaceAll('miles', '').trim();
-      double radiusInDegrees = double.tryParse(distanceString)! / 69;
+      double radiusInDegrees = (double.tryParse(distanceString) ?? 50) / 69;
       double latMin = userLocationLatitude - radiusInDegrees;
       double latMax = userLocationLatitude + radiusInDegrees;
       double lonMin = userLocationLongitude -

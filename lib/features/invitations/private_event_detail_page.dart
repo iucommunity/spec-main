@@ -26,8 +26,8 @@ class PrivateEventDetailPage extends StatelessWidget {
     final imageUrl = eventData['image_url'] as String? ?? '';
     final status = eventData['status'] as String? ?? '';
     final isCancelled = status == 'cancelled';
-    final start = (eventData['start'] as Timestamp).toDate();
-    final end = (eventData['end'] as Timestamp).toDate();
+    final start = (eventData['start'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final end = (eventData['end'] as Timestamp?)?.toDate() ?? DateTime.now();
 
     return Container(
       decoration: const BoxDecoration(gradient: AppGradients.background),

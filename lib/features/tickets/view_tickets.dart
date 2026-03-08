@@ -53,7 +53,8 @@ class _ViewTicketsState extends State<ViewTickets> {
                 const NoDataWidget(text: 'No Tickets'),
             itemBuilder: (context, snapshot) {
               final ticket = snapshot.data();
-              final imageUrl = ticket['event']['image_url'] as String? ?? '';
+              final event = ticket['event'] as Map<String, dynamic>? ?? {};
+              final imageUrl = event['image_url'] as String? ?? '';
               return GestureDetector(
                   onTap: () {
                     context.push('/tickets/${snapshot.id}');
@@ -100,7 +101,7 @@ class _ViewTicketsState extends State<ViewTickets> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                ticket['event']['name'],
+                                event['name'] as String? ?? 'Event',
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
@@ -119,9 +120,11 @@ class _ViewTicketsState extends State<ViewTickets> {
                                   ),
                                   Expanded(
                                     child: Text(
-                                      AppHelper.formatDateTime(
-                                        ticket['event']['start'].toDate(),
-                                      ),
+                                      event['start'] != null
+                                          ? AppHelper.formatDateTime(
+                                              (event['start'] as Timestamp).toDate(),
+                                            )
+                                          : '',
                                       style: const TextStyle(
                                         fontSize: 13,
                                         color: AppColors.textSecondary,
@@ -142,10 +145,9 @@ class _ViewTicketsState extends State<ViewTickets> {
                                   ),
                                   Expanded(
                                     child: Text(
-                                      ticket['event']['venue_title'] == ''
-                                          ? 'Not Set'
-                                          : ticket['event']
-                                              ['venue_title'],
+                                      (event['venue_title'] as String?)?.isNotEmpty == true
+                                          ? event['venue_title']
+                                          : 'Not Set',
                                       style: const TextStyle(
                                         fontSize: 13,
                                         color: AppColors.textSecondary,

@@ -49,13 +49,15 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
                 const NoDataWidget(text: 'No Transactions'),
             itemBuilder: (context, snapshot) {
               final transaction = snapshot.data();
-              final date = transaction['created_at'].toDate();
+              final date = (transaction['created_at'] as Timestamp?)?.toDate() ?? DateTime.now();
+              final event = transaction['event'] as Map<String, dynamic>? ?? {};
+              final eventName = event['name'] as String? ?? 'Event';
               var quantity;
               var amount;
               if (transaction['type'] == 'fund') {
               } else {
-                quantity = transaction['quantity'];
-                amount = transaction['price'] * quantity;
+                quantity = transaction['quantity'] ?? 0;
+                amount = (transaction['price'] ?? 0) * quantity;
               }
               if (transaction['type'] == 'refund' &&
                   transaction['is_fiat']) {
@@ -103,12 +105,12 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
                         children: [
                           Text(
                             transaction['type'] == 'refund'
-                                ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']} has been successfully initiated.'
+                                ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${eventName} has been successfully initiated.'
                                 : transaction['type'] == 'refund-fail'
-                                    ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']} has failed.'
+                                    ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${eventName} has failed.'
                                     : transaction['type'] == 'purchase'
-                                        ? 'Purchased $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${transaction['event']['name']}'
-                                        : 'Received fund for ${transaction['event']['name']}.\n${AppHelper.formatDouble(transaction['usdc_amount'])}USDC\n${NumberFormat.compactSimpleCurrency(name: 'USD').format(transaction['fiat_amount'] / 100)}',
+                                        ? 'Purchased $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${eventName}'
+                                        : 'Received fund for ${eventName}.\n${AppHelper.formatDouble(transaction['usdc_amount'])}USDC\n${NumberFormat.compactSimpleCurrency(name: 'USD').format((transaction['fiat_amount'] ?? 0) / 100)}',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w400,

@@ -106,10 +106,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                   }
                   ticketData =
                       snapshot.data!.data() as Map<String, dynamic>;
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    setState(() {});
-                  });
-                  final eventData = ticketData['event'];
+                  final eventData = ticketData['event'] as Map<String, dynamic>? ?? {};
                   return Center(
                     child: Stack(
                       clipBehavior: Clip.none,
@@ -161,7 +158,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                                       CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      eventData['name'],
+                                      eventData['name'] as String? ?? 'Event',
                                       style: const TextStyle(
                                         fontSize: 22,
                                         fontWeight: FontWeight.bold,
@@ -173,15 +170,17 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                                       children: [
                                         _buildInfoColumn(
                                             'Date',
-                                            DateFormat('MMM dd, y').format(
-                                                eventData['start']
-                                                    .toDate())),
+                                            eventData['start'] != null
+                                                ? DateFormat('MMM dd, y').format(
+                                                    (eventData['start'] as Timestamp).toDate())
+                                                : '-'),
                                         const SizedBox(width: 20),
                                         _buildInfoColumn(
                                             'Time',
-                                            DateFormat('hh:mm a').format(
-                                                eventData['start']
-                                                    .toDate())),
+                                            eventData['start'] != null
+                                                ? DateFormat('hh:mm a').format(
+                                                    (eventData['start'] as Timestamp).toDate())
+                                                : '-'),
                                         const SizedBox(width: 20),
                                         _buildInfoColumn(
                                             'Price',

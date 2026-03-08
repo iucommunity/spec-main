@@ -559,7 +559,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 }

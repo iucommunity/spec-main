@@ -105,9 +105,6 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
 
             isEditable = event.userId == AuthService.me!.uid &&
                 event.status == 'editable';
-            WidgetsBinding.instance.addPostFrameCallback((d) {
-              setState(() {});
-            });
 
             return Column(children: [
               Expanded(

@@ -270,7 +270,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
         );
       }
     } finally {
-      setState(() => _responding = false);
+      if (mounted) setState(() => _responding = false);
     }
   }
 

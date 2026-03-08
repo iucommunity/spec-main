@@ -22,7 +22,7 @@ class _PrivacySettingsState extends State<PrivacySettings> {
   @override
   void initState() {
     super.initState();
-    allowed = widget.setting['allowedUsers'] as List<ContactModel>;
+    allowed = (widget.setting['allowedUsers'] as List<ContactModel>?) ?? [];
   }
 
   @override
