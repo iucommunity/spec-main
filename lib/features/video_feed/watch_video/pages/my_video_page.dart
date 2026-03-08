@@ -7,6 +7,7 @@ import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_list_item.dart';
 import 'package:flutter/material.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:preload_page_view/preload_page_view.dart';
 
 class MyVideoPage extends StatefulWidget {
@@ -147,7 +148,9 @@ class _MyVideoPageState extends State<MyVideoPage> {
                           separatorBuilder: (context, index) =>
                               const SizedBox(height: 16),
                           itemBuilder: (context, index) =>
-                              Row(spacing: 8, children: [
+                              AnimatedListItem(
+                              index: index,
+                              child: Row(spacing: 8, children: [
                                 if (isSelectionMode)
                                   Checkbox(
                                       activeColor: AppColors.primary,
@@ -187,7 +190,7 @@ class _MyVideoPageState extends State<MyVideoPage> {
                                                 HitTestBehavior.translucent,
                                             child: VideoListItem(
                                                 video: videos[index]))))
-                              ]))))
+                              ])),))))
         ]));
   }
 

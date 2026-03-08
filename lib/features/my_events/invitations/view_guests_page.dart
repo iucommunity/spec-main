@@ -10,6 +10,7 @@ import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:spectraven/design/widgets/glass_chips.dart';
 import 'package:spectraven/design/widgets/primary_cta_button.dart';
 import 'package:spectraven/features/video_feed/upload_video/contact_select.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/my_events/invitations/widget/guest_card.dart';
 
 class ViewGuestsPage extends StatefulWidget {
@@ -108,10 +109,13 @@ class _ViewGuestsPageState extends State<ViewGuestsPage> {
                               const SizedBox(height: AppSpacing.sm),
                           itemBuilder: (context, index) {
                             final doc = filteredDocs[index];
-                            return GuestCard(
-                              guest: InvitationModel.fromMap(
-                                doc.data() as Map<String, dynamic>,
-                                doc.id,
+                            return AnimatedListItem(
+                              index: index,
+                              child: GuestCard(
+                                guest: InvitationModel.fromMap(
+                                  doc.data() as Map<String, dynamic>,
+                                  doc.id,
+                                ),
                               ),
                             );
                           },

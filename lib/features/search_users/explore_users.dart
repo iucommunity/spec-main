@@ -14,6 +14,7 @@ import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/models/user_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 
 class ExploreUsersPage extends StatefulWidget {
   const ExploreUsersPage({super.key});
@@ -172,11 +173,13 @@ class _ExploreUsersPageState extends State<ExploreUsersPage> {
           if (user.id == AuthService.me!.uid) {
             return const SizedBox.shrink();
           }
-          return GestureDetector(
-              onTap: () {
-                context.push('browse_profile/${user.id}');
-              },
-              child: _UserTile(user: user));
+          return AnimatedListItem(
+              index: index,
+              child: GestureDetector(
+                onTap: () {
+                  context.push('browse_profile/${user.id}');
+                },
+                child: _UserTile(user: user)));
         },
       ),
     );

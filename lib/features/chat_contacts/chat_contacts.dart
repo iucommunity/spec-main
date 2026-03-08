@@ -8,6 +8,7 @@ import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/features/chat_contacts/widget/chat_contact_item.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 
 class ChatContacts extends StatefulWidget {
   const ChatContacts({super.key});
@@ -17,6 +18,7 @@ class ChatContacts extends StatefulWidget {
 }
 
 class ChatContactsState extends State<ChatContacts> {
+  final _anim = ListAnimationTracker();
   late Query<Map<String, dynamic>> query;
   TextEditingController userNameController = TextEditingController();
 
@@ -102,7 +104,7 @@ class ChatContactsState extends State<ChatContacts> {
             }
           }
 
-          return GestureDetector(
+          return _anim.wrap(GestureDetector(
             onTap: () {
               context.push('/chats/${snapshot.id}');
             },
@@ -112,7 +114,7 @@ class ChatContactsState extends State<ChatContacts> {
               avatarUrl: contactInfo['avatar_url'] ?? '',
               unreadCount: myInfo['unread_count'] ?? 0,
             ),
-          );
+          ));
         },
         separatorBuilder: (context, index) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),

@@ -8,6 +8,7 @@ import 'package:spectraven/core/services/user_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/segmented_tabs.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/contacts/contact_item.dart';
 import 'package:iconly/iconly.dart';
 
@@ -136,6 +137,7 @@ class ContactList extends StatefulWidget {
 }
 
 class _ContactListState extends State<ContactList> {
+  final _anim = ListAnimationTracker();
   final Set<String> _processedIds = {};
 
   @override
@@ -179,7 +181,7 @@ class _ContactListState extends State<ContactList> {
             break;
         }
 
-        return ContactItem(
+        return _anim.wrap(ContactItem(
           avatarUrl: avatarUrl,
           firstName: firstName,
           lastName: lastName,
@@ -210,7 +212,7 @@ class _ContactListState extends State<ContactList> {
                   ],
                 )
               : null,
-        );
+        ));
       },
       emptyBuilder: (_) => Center(
         child: Text(

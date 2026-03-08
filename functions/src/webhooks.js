@@ -163,11 +163,12 @@ const StripeWebhook = onRequest(
                   is_fiat: true,
                   created_at: admin.firestore.FieldValue.serverTimestamp(),
                 });
+                // Deterministic ID prevents duplicate if both webhooks fire
                 const transactionDocRef = db
                     .collection("users")
                     .doc(userId)
                     .collection("transactions")
-                    .doc();
+                    .doc(`purchase_${docId}`);
                 transaction.set(transactionDocRef, {
                   user_id: userId,
                   event: {
@@ -269,6 +270,7 @@ const AlchemyWebhook = onRequest(async (req, res) => {
               wallet_address: parsed.args[0],
               event: {
                 id: eventDoc.id,
+                image_url: eventData.image_urls?.[0] ?? "",
                 name: eventData.name,
                 start: eventData.start,
                 end: eventData.end,
@@ -285,18 +287,20 @@ const AlchemyWebhook = onRequest(async (req, res) => {
             });
           }
 
+          // Deterministic ID prevents duplicate if both webhooks fire
+          const txType = parsed.name === "TicketPurchased" ? "purchase" : "refund";
           const transactionDocRef = db
               .collection("users")
               .doc(userDoc.id)
               .collection("transactions")
-              .doc();
+              .doc(`${txType}_${parsed.args[3]}`);
           transaction.set(transactionDocRef, {
             user_id: userDoc.id,
             event: {
               id: eventDoc.id,
               name: eventData.name,
             },
-            type: parsed.name === "TicketPurchased" ? "purchase" : "refund",
+            type: txType,
             transaction_hash: hash,
             quantity: parsed.args[2],
             price: eventData.tickets[parsed.args[1]].price,

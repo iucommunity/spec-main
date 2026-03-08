@@ -7,6 +7,7 @@ import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/segmented_tabs.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/invitations/invitation_card.dart';
 
 class InvitationsPage extends StatefulWidget {
@@ -18,6 +19,7 @@ class InvitationsPage extends StatefulWidget {
 }
 
 class _InvitationsPageState extends State<InvitationsPage> {
+  final _anim = ListAnimationTracker();
   late int _selectedSegment = widget.initialTab;
 
   final receivedQuery = FirebaseFirestore.instance
@@ -69,11 +71,11 @@ class _InvitationsPageState extends State<InvitationsPage> {
               ),
               itemBuilder: (context, snapshot) {
                 final data = snapshot.data();
-                return InvitationCard(
+                return _anim.wrap(InvitationCard(
                   event: data['event'] as Map<String, dynamic>,
                   status: data['attending_status'] as String? ?? 'Pending',
                   invitedBy: data['invited_by'] as String? ?? '',
-                );
+                ));
               },
               separatorBuilder: (context, index) =>
                   const SizedBox(height: 12),

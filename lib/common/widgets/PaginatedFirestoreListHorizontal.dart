@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:flutter/material.dart';
 
 typedef ItemBuilder<T> = Widget Function(T item, int index);
@@ -176,7 +177,11 @@ class _PaginatedFirestoreListHorizontalState<T>
               child: Center(child: LoadingOverlay()),
             );
           }
-          return widget.itemBuilder(_items[index], index);
+          return AnimatedListItem(
+            index: index,
+            axis: Axis.horizontal,
+            child: widget.itemBuilder(_items[index], index),
+          );
         },
       ),
     );

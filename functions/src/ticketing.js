@@ -118,13 +118,7 @@ const refundTicket = onCall(
             "Blockchain service unavailable. Please try again later.");
       }
       try {
-        const tx = await contract.refundTicketsFiat(
-            ticketData.wallet_address,
-            ticketData.ticket_id,
-            ticketData.quantity,
-        );
-        await tx.wait();
-
+        // Stripe refund first — if it fails, no on-chain state changes occur
         const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
           apiVersion: "2024-06-20",
         });
@@ -132,6 +126,14 @@ const refundTicket = onCall(
           charge: ticketData.charge_id,
           amount: ticketData.actual_amount,
         });
+
+        // Blockchain refund after Stripe succeeds
+        const tx = await contract.refundTicketsFiat(
+            ticketData.wallet_address,
+            ticketData.ticket_id,
+            ticketData.quantity,
+        );
+        await tx.wait();
 
         const batch = db.batch();
         batch.set(

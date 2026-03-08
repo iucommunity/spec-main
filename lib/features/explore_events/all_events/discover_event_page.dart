@@ -16,6 +16,7 @@ import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/explore_events/all_events/widgets/discover_bar.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/explore_events/all_events/widgets/discover_event_item.dart';
 
 class DiscoverEventsPage extends StatefulWidget {
@@ -298,11 +299,14 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
           firstPageProgressIndicatorBuilder: (context) =>
               const LoadingOverlay(),
           newPageProgressIndicatorBuilder: (context) => const LoadingOverlay(),
-          itemBuilder: (context, event, index) => GestureDetector(
-                onTap: () {
-                  context.push('/my_events/${event.id}');
-                },
-                child: DiscoverEventItem(event: event),
+          itemBuilder: (context, event, index) => AnimatedListItem(
+                index: index,
+                child: GestureDetector(
+                  onTap: () {
+                    context.push('/my_events/${event.id}');
+                  },
+                  child: DiscoverEventItem(event: event),
+                ),
               )),
     );
   }

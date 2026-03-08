@@ -9,6 +9,7 @@ import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:spectraven/features/marketplace/vendor/widget/booking_card.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/marketplace/vendor/widget/listing_card.dart';
 
 class VendorDashboardPage extends StatefulWidget {
@@ -225,7 +226,10 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
                 itemBuilder: (context, index) {
                   final doc = docs[index];
                   final data = doc.data() as Map<String, dynamic>;
-                  return Align(
+                  return AnimatedListItem(
+                    index: index,
+                    axis: Axis.horizontal,
+                    child: Align(
                     alignment: Alignment.topCenter,
                     child: BookingCard(
                       booking: data,
@@ -236,7 +240,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
                       onAccept: () => _respondBooking(doc.id, true),
                       onDecline: () => _respondBooking(doc.id, false),
                     ),
-                  );
+                  ));
                 },
               ),
             );

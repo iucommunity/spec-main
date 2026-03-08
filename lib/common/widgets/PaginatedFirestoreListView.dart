@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:flutter/material.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
@@ -135,8 +136,10 @@ class _PaginatedFirestoreListViewState<T>
           firstPageProgressIndicatorBuilder: (context) =>
               const LoadingOverlay(),
           newPageProgressIndicatorBuilder: (context) => const LoadingOverlay(),
-          itemBuilder: (context, item, index) =>
-              widget.itemBuilder(item, index),
+          itemBuilder: (context, item, index) => AnimatedListItem(
+              index: index,
+              child: widget.itemBuilder(item, index),
+            ),
         ),
       ),
     );

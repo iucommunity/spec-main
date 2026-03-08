@@ -8,10 +8,12 @@ import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:timeago_flutter/timeago_flutter.dart';
 
 class VendorAllBookingsPage extends StatelessWidget {
-  const VendorAllBookingsPage({super.key});
+  final _anim = ListAnimationTracker();
+  VendorAllBookingsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +62,7 @@ class VendorAllBookingsPage extends StatelessWidget {
               _ => (AppColors.glassFill, AppColors.textMuted),
             };
 
-            return GestureDetector(
+            return _anim.wrap(GestureDetector(
               onTap: () => context.push(
                 '/marketplace/vendor/booking/${snapshot.id}',
               ),
@@ -148,7 +150,7 @@ class VendorAllBookingsPage extends StatelessWidget {
                   ],
                 ),
               ),
-            );
+            ));
           },
         ),
       ),

@@ -196,21 +196,24 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
   );
   const refundResults = await Promise.all(refundPromises);
 
-  const batch = db.batch();
   logger.info("--------after refund");
   const notifiedUsers = new Set();
   tickets.forEach((ticket) => {
     notifiedUsers.add(ticket.data().user_id);
   });
+
+  // Collect all writes, then chunk into batches of 450 (Firestore limit is 500)
+  const writes = [];
   notifiedUsers.forEach((user_id) => {
-    batch.set(
-        db.collection("users").doc(user_id).collection("notifications").doc(),
-        {
-          created_at: admin.firestore.FieldValue.serverTimestamp(),
-          message: `The event '${event.name}' has been canceled.`,
-          read: false,
-        },
-    );
+    writes.push({
+      type: "set",
+      ref: db.collection("users").doc(user_id).collection("notifications").doc(),
+      data: {
+        created_at: admin.firestore.FieldValue.serverTimestamp(),
+        message: `The event '${event.name}' has been canceled.`,
+        read: false,
+      },
+    });
   });
   logger.info("--------before processing");
   for (const result of refundResults) {
@@ -218,29 +221,28 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
     const total_price = ticketData.price * ticketData.quantity;
 
     if (result.refunded) {
-      batch.delete(result.ticket.ref);
-
-      const data = {
-        user_id: ticketData.user_id,
-        event: {
-          id: eventDoc.id,
-          name: event.name,
+      writes.push({type: "delete", ref: result.ticket.ref});
+      writes.push({
+        type: "set",
+        ref: db
+            .collection("users")
+            .doc(ticketData.user_id)
+            .collection("transactions")
+            .doc(),
+        data: {
+          user_id: ticketData.user_id,
+          event: {
+            id: eventDoc.id,
+            name: event.name,
+          },
+          type: "refund",
+          price: ticketData.price,
+          is_fiat: ticketData.is_fiat,
+          actual_amount: ticketData.actual_amount ?? 0,
+          quantity: ticketData.quantity,
+          created_at: admin.firestore.FieldValue.serverTimestamp(),
         },
-        type: "refund",
-        price: ticketData.price,
-        is_fiat: ticketData.is_fiat,
-        actual_amount: ticketData.actual_amount ?? 0,
-        quantity: ticketData.quantity,
-        created_at: admin.firestore.FieldValue.serverTimestamp(),
-      };
-      batch.set(
-          db
-              .collection("users")
-              .doc(ticketData.user_id)
-              .collection("transactions")
-              .doc(),
-          data,
-      );
+      });
     }
     // Send notification for refund status
     const refundMessage = `Refund of ${ticketData.is_fiat ?
@@ -251,27 +253,36 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
         total_price + " USDC"
     } for the event '${event.name}' has ${result.refunded ? "been successfully initiated." : "failed."
     }`;
-    batch.set(
-        db
-            .collection("users")
-            .doc(ticketData.user_id)
-            .collection("notifications")
-            .doc(),
-        {
-          created_at: admin.firestore.FieldValue.serverTimestamp(),
-          message: refundMessage,
-          read: false,
-        },
-    );
+    writes.push({
+      type: "set",
+      ref: db
+          .collection("users")
+          .doc(ticketData.user_id)
+          .collection("notifications")
+          .doc(),
+      data: {
+        created_at: admin.firestore.FieldValue.serverTimestamp(),
+        message: refundMessage,
+        read: false,
+      },
+    });
   }
 
   logger.info("--------after processing");
-  // Delete event only if all refunds were successful
-  // if (allRefunded) {
-  //   batch.delete(db.collection('events').doc(eventId));
-  // }
-
-  await batch.commit();
+  // Commit in chunks of 450 to stay under Firestore's 500-write batch limit
+  const BATCH_LIMIT = 450;
+  for (let i = 0; i < writes.length; i += BATCH_LIMIT) {
+    const chunk = writes.slice(i, i + BATCH_LIMIT);
+    const batch = db.batch();
+    for (const op of chunk) {
+      if (op.type === "delete") {
+        batch.delete(op.ref);
+      } else {
+        batch.set(op.ref, op.data);
+      }
+    }
+    await batch.commit();
+  }
 };
 async function processRefund(stripe, ticket) {
   try {

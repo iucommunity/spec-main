@@ -9,6 +9,7 @@ import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 
 class ViewTransactionHistory extends StatefulWidget {
   const ViewTransactionHistory({super.key});
@@ -18,6 +19,7 @@ class ViewTransactionHistory extends StatefulWidget {
 }
 
 class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
+  final _anim = ListAnimationTracker();
   final query = FirebaseFirestore.instance
       .collection('users')
       .doc(AuthService.me!.uid)
@@ -81,7 +83,7 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
                 iconColor = AppColors.error;
               }
 
-              return Container(
+              return _anim.wrap(Container(
                   decoration: BoxDecoration(
                     color: AppColors.glassFill,
                     borderRadius: BorderRadius.circular(AppRadii.md),
@@ -129,7 +131,7 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
                         ],
                       ),
                     )
-                  ]));
+                  ])));
             },
             separatorBuilder: (context, index) =>
                 const SizedBox(height: 12)));

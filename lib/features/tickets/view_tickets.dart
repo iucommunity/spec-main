@@ -7,6 +7,7 @@ import 'package:spectraven/common/helpers/app_helper.dart';
 
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 
@@ -21,6 +22,7 @@ class ViewTickets extends StatefulWidget {
 }
 
 class _ViewTicketsState extends State<ViewTickets> {
+  final _anim = ListAnimationTracker();
   final query = FirebaseFirestore.instance
       .collection('users')
       .doc(AuthService.me!.uid)
@@ -55,7 +57,7 @@ class _ViewTicketsState extends State<ViewTickets> {
               final ticket = snapshot.data();
               final event = ticket['event'] as Map<String, dynamic>? ?? {};
               final imageUrl = event['image_url'] as String? ?? '';
-              return GestureDetector(
+              return _anim.wrap(GestureDetector(
                   onTap: () {
                     context.push('/tickets/${snapshot.id}');
                   },
@@ -163,7 +165,7 @@ class _ViewTicketsState extends State<ViewTickets> {
                             color: AppColors.textMuted, size: 18),
                       ],
                     ),
-                  ));
+                  )));
             },
             separatorBuilder: (context, index) =>
                 const SizedBox(height: 12)));

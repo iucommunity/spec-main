@@ -9,6 +9,7 @@ import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/video_service.dart';
 import 'package:spectraven/core/models/comment_model.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/comment_item.dart';
 import 'package:flutter/material.dart';
 
@@ -120,7 +121,10 @@ class _CommentSheetState extends State<CommentSheet> {
                             shrinkWrap: true,
                             itemCount: comments.length,
                             itemBuilder: (context, index) {
-                              return CommentItem(comment: comments[index]);
+                              return AnimatedListItem(
+                                index: index,
+                                child: CommentItem(comment: comments[index]),
+                              );
                             }),
                     if (isLoading) const LoadingOverlay(),
                   ]),

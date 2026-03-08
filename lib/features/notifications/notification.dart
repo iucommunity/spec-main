@@ -4,6 +4,7 @@ import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/notifications/notification_detail_dialog.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
@@ -20,6 +21,7 @@ class NotificationsPage extends StatefulWidget {
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
+  final _anim = ListAnimationTracker();
   Query query = FirebaseFirestore.instance
       .collection('users')
       .doc(AuthService.me!.uid)
@@ -67,7 +69,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             emptyBuilder: (context) =>
                 const NoDataWidget(text: 'No Notifications'),
             itemBuilder: (context, snapshot) =>
-                _buildNotificationTile(snapshot),
+                _anim.wrap(_buildNotificationTile(snapshot)),
             separatorBuilder: (context, index) => const SizedBox(height: 10),
           ),
         ),

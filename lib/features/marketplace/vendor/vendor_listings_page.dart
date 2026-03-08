@@ -8,6 +8,7 @@ import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/design/widgets/glass_card.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/marketplace/vendor/widget/listing_card.dart';
 
 class VendorListingsPage extends StatelessWidget {
@@ -93,11 +94,14 @@ class VendorListingsPage extends StatelessWidget {
               final listingId = data['listing_id'] ?? doc.id;
               final listingType = data['listing_type'] ?? '';
 
-              return _ListingFetcher(
-                listingId: listingId,
-                listingType: listingType,
-                onDelete: () =>
-                    _confirmDelete(context, listingId),
+              return AnimatedListItem(
+                index: index,
+                child: _ListingFetcher(
+                  listingId: listingId,
+                  listingType: listingType,
+                  onDelete: () =>
+                      _confirmDelete(context, listingId),
+                ),
               );
             },
           );

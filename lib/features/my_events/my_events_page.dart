@@ -15,6 +15,7 @@ import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/my_events/widgets/myevents_event_item.dart';
 import 'package:spectraven/features/my_events/widgets/no_events_widget.dart';
 import 'package:spectraven/features/my_events/widgets/segmented_tab.dart';
@@ -27,6 +28,7 @@ class MyEventsPage extends StatefulWidget {
 }
 
 class _MyEventsPageState extends State<MyEventsPage> {
+  final _anim = ListAnimationTracker();
   PagingState<int, EventModel> _eventPagingState = PagingState(
     hasNextPage: true,
     isLoading: false,
@@ -155,14 +157,14 @@ class _MyEventsPageState extends State<MyEventsPage> {
                         const NoDataWidget(text: "Error"),
                     emptyBuilder: (context) =>
                         const Center(child: NoEventsWidget()),
-                    itemBuilder: (context, snapshot) => GestureDetector(
+                    itemBuilder: (context, snapshot) => _anim.wrap(GestureDetector(
                       onTap: () {
                         context.push('/my_events/${snapshot.id}');
                       },
                       child: MyEventsEventItem(
                         event: EventModel.fromMap(snapshot.data(), snapshot.id),
                       ),
-                    ),
+                    )),
                     separatorBuilder: (context, index) =>
                         const SizedBox(height: 12),
                   )
@@ -185,11 +187,14 @@ class _MyEventsPageState extends State<MyEventsPage> {
                           const LoadingOverlay(),
                       newPageProgressIndicatorBuilder: (context) =>
                           const LoadingOverlay(),
-                      itemBuilder: (_, item, __) => GestureDetector(
-                        onTap: () {
-                          context.push('/my_events/${item.id}');
-                        },
-                        child: MyEventsEventItem(event: item),
+                      itemBuilder: (_, item, index) => AnimatedListItem(
+                        index: index,
+                        child: GestureDetector(
+                          onTap: () {
+                            context.push('/my_events/${item.id}');
+                          },
+                          child: MyEventsEventItem(event: item),
+                        ),
                       ),
                     ),
                   ),

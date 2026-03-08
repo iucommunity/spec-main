@@ -97,12 +97,20 @@ const checkEventTime = onSchedule(
               const userDoc = await userRef.get();
               const stripeAccountId = userDoc.data()?.stripe_account_id;
 
-              // Process fiat refunds/releases
+              // Process fiat releases only if organizer has a Stripe account
               const fiatTickets = tickets.filter((doc) => doc.data().is_fiat);
-              const releasePromises = fiatTickets.map((ticket) =>
-                limit(() => processRelease(stripe, ticket, stripeAccountId)),
-              );
-              const fiatAmounts = await Promise.all(releasePromises);
+              let fiatAmounts = [];
+              if (stripeAccountId && fiatTickets.length > 0) {
+                const releasePromises = fiatTickets.map((ticket) =>
+                  limit(() => processRelease(stripe, ticket, stripeAccountId)),
+                );
+                fiatAmounts = await Promise.all(releasePromises);
+              } else if (fiatTickets.length > 0) {
+                logger.error(
+                    `Event ${eventId}: organizer ${eventData.user_id} has no Stripe account. ` +
+                    `${fiatTickets.length} fiat ticket payouts skipped.`,
+                );
+              }
 
               // Calculate USDC amount
               const usdcAmount = tickets
@@ -135,13 +143,16 @@ const checkEventTime = onSchedule(
               });
               await batch.commit();
             } else {
-              await eventDoc.ref.update({status: "cancelled"});
+              // Cancel on-chain first, then update Firestore status
+              // (status change triggers cancelPublicEvent which refunds tickets)
               try {
                 const tx = await contract.cancelEvent();
                 await tx.wait();
               } catch (e) {
                 logger.error("cancel event failed", eventDoc.id, e);
+                return; // Don't update Firestore if blockchain cancel failed
               }
+              await eventDoc.ref.update({status: "cancelled"});
             }
           } catch (e) {
             logger.error(`error event ${eventId} finishing`);

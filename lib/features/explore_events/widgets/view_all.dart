@@ -2,6 +2,7 @@ import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/common/widgets/searchbar_widget.dart';
 import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/explore_events/widgets/event_item.dart';
 import 'package:flutter/material.dart';
 
@@ -46,9 +47,11 @@ class _ViewAllState extends State<ViewAll> {
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
               itemBuilder: (context, index) {
-                return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: EventUIItem(event: widget.events[index]));
+                return AnimatedListItem(
+                    index: index,
+                    child: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: EventUIItem(event: widget.events[index])));
               },
               itemCount: widget.events.length),
     ]);

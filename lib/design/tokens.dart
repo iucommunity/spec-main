@@ -214,6 +214,12 @@ class AppDurations {
   static const Duration fast = Duration(milliseconds: 160);
   static const Duration normal = Duration(milliseconds: 240);
   static const Duration slow = Duration(milliseconds: 360);
+
+  /// Stagger entrance animation for list items.
+  static const Duration stagger = Duration(milliseconds: 500);
+
+  /// Delay between each item in a staggered list.
+  static const Duration staggerInterval = Duration(milliseconds: 60);
 }
 
 class AppCurves {
@@ -222,6 +228,9 @@ class AppCurves {
   static const Curve standard = Curves.easeOutCubic;
   static const Curve enter = Curves.easeOut;
   static const Curve exit = Curves.easeIn;
+
+  /// Cartoon pop-in with slight overshoot (like items bouncing into place).
+  static const Curve popIn = Curves.easeOutBack;
 }
 
 // ──────────────────────────── PRESS SCALE ────────────────────────────

@@ -8,10 +8,12 @@ import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:timeago_flutter/timeago_flutter.dart';
 
 class MyBookingsPage extends StatelessWidget {
-  const MyBookingsPage({super.key});
+  final _anim = ListAnimationTracker();
+  MyBookingsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +49,7 @@ class MyBookingsPage extends StatelessWidget {
               const NoDataWidget(text: 'No bookings yet'),
           separatorBuilder: (context, index) => const SizedBox(height: 10),
           itemBuilder: (context, snapshot) =>
-              _BookingListItem(doc: snapshot),
+              _anim.wrap(_BookingListItem(doc: snapshot)),
         ),
       ),
     );
