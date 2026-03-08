@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/features/auth/login/widget/sso_buttons.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -24,10 +25,7 @@ class _LoginViewState extends State<LoginView> with LoginViewMixin {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-      child: Container(
-        decoration: const BoxDecoration(gradient: AppGradients.background),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
+      child: AppScaffold(
           body: SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -124,7 +122,6 @@ class _LoginViewState extends State<LoginView> with LoginViewMixin {
               ),
             ),
           ),
-        ),
       ),
     );
   }

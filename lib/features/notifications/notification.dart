@@ -5,6 +5,7 @@ import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/animated_list_item.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/notifications/notification_detail_dialog.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
@@ -52,10 +53,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(gradient: AppGradients.background),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
+    return AppScaffold(
         appBar: const GlassAppBar(title: 'Notifications'),
         body: SafeArea(
           top: false,
@@ -73,7 +71,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
             separatorBuilder: (context, index) => const SizedBox(height: 10),
           ),
         ),
-      ),
     );
   }
 

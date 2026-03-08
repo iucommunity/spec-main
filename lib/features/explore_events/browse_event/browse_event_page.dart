@@ -14,6 +14,7 @@ import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/models/user_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/explore_events/browse_event/widgets/purchase_dialog.dart';
 import 'package:spectraven/features/video_feed/attached_videos.dart';
@@ -40,10 +41,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(gradient: AppGradients.background),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
+    return AppScaffold(
         appBar: const GlassAppBar(title: "Event Details"),
         body: SafeArea(
           top: false,
@@ -250,7 +248,6 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
             },
           ),
         ),
-      ),
     );
   }
 

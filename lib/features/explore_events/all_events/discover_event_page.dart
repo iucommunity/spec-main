@@ -14,6 +14,7 @@ import 'package:spectraven/common/widgets/searchbar_widget.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/explore_events/all_events/widgets/discover_bar.dart';
 import 'package:spectraven/design/widgets/animated_list_item.dart';
@@ -220,10 +221,7 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(gradient: AppGradients.background),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
+    return AppScaffold(
         appBar: const GlassAppBar(title: "Discover"),
         body: SafeArea(
           top: false,
@@ -244,7 +242,6 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
             ),
           ),
         ),
-      ),
     );
   }
 

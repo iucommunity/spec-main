@@ -6,6 +6,7 @@ import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/core/services/auth_service.dart';
@@ -57,10 +58,7 @@ class MyProfilePageState extends State<MyProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(gradient: AppGradients.background),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
+    return AppScaffold(
         appBar: GlassAppBar(
           title: "My Profile",
           actions: [
@@ -179,7 +177,6 @@ class MyProfilePageState extends State<MyProfilePage> {
             },
           ),
         ),
-      ),
     );
   }
 

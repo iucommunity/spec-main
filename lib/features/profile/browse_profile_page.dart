@@ -8,6 +8,7 @@ import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
@@ -206,10 +207,7 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(gradient: AppGradients.background),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
+    return AppScaffold(
         appBar: const GlassAppBar(title: "Profile"),
         body: SafeArea(
           top: false,
@@ -240,7 +238,6 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
             },
           ),
         ),
-      ),
     );
   }
 

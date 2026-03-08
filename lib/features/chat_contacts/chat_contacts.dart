@@ -9,6 +9,7 @@ import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/features/chat_contacts/widget/chat_contact_item.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:spectraven/design/widgets/animated_list_item.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 
 class ChatContacts extends StatefulWidget {
   const ChatContacts({super.key});
@@ -41,10 +42,7 @@ class ChatContactsState extends State<ChatContacts> {
   Widget build(BuildContext context) {
     final myId = AuthService.me!.uid;
 
-    return Container(
-      decoration: const BoxDecoration(gradient: AppGradients.background),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
+    return AppScaffold(
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
@@ -123,7 +121,6 @@ class ChatContactsState extends State<ChatContacts> {
             height: 1,
           ),
         ),
-      ),
       ),
     );
   }

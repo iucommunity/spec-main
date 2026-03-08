@@ -7,6 +7,7 @@ import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/core/models/user_model.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 
 class PrivateEventDetailPage extends StatelessWidget {
@@ -29,10 +30,7 @@ class PrivateEventDetailPage extends StatelessWidget {
     final start = (eventData['start'] as Timestamp?)?.toDate() ?? DateTime.now();
     final end = (eventData['end'] as Timestamp?)?.toDate() ?? DateTime.now();
 
-    return Container(
-      decoration: const BoxDecoration(gradient: AppGradients.background),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
+    return AppScaffold(
         appBar: const GlassAppBar(title: "Event Details"),
         body: SafeArea(
           top: false,
@@ -232,7 +230,6 @@ class PrivateEventDetailPage extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 

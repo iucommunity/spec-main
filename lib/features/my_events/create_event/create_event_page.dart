@@ -19,6 +19,7 @@ import 'package:spectraven/core/services/event_service.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 part 'create_event_page_mixin.dart';
 
 class CreateEventPage extends StatefulWidget {
@@ -32,12 +33,9 @@ class _CreateEventPageState extends State<CreateEventPage>
     with CreateEventPageMixin {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(gradient: AppGradients.background),
-      child: GestureDetector(
+    return GestureDetector(
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
+        child: AppScaffold(
         appBar: AppBar(
           backgroundColor: AppColors.surface,
           surfaceTintColor: Colors.transparent,
@@ -532,7 +530,6 @@ class _CreateEventPageState extends State<CreateEventPage>
             ],
           ),
         ),
-      ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:iconly/iconly.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/app_logo.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
@@ -21,10 +22,7 @@ class _RegisterViewState extends State<RegisterView> with RegisterViewMixin {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-      child: Container(
-        decoration: const BoxDecoration(gradient: AppGradients.background),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
+      child: AppScaffold(
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
@@ -158,7 +156,6 @@ class _RegisterViewState extends State<RegisterView> with RegisterViewMixin {
               ),
             ),
           ),
-        ),
       ),
     );
   }

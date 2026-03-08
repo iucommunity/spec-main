@@ -7,6 +7,7 @@ import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/core/models/user_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
@@ -30,10 +31,7 @@ class _ProfileCompletePageState extends State<ProfileCompletePage>
   Widget build(context) {
     return GestureDetector(
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: Container(
-            decoration: const BoxDecoration(gradient: AppGradients.background),
-            child: Scaffold(
-                backgroundColor: Colors.transparent,
+        child: AppScaffold(
                 appBar: const GlassAppBar(
                   title: "Complete Profile",
                 ),
@@ -120,6 +118,6 @@ class _ProfileCompletePageState extends State<ProfileCompletePage>
                           child: MyButton(onPressed: onContinue))
                     ]),
                   ),
-                ))));
+                )));
   }
 }
