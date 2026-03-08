@@ -32,6 +32,7 @@ class _SlideWidgetState extends State<SlideWidget> {
 
   void _startAutoSlide() {
     _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (!mounted) return;
       if (_currentPage < widget.imageUrls.length - 1) {
         _currentPage++;
       } else {

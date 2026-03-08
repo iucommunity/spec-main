@@ -20,7 +20,7 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
   DateTime end = DateTime.now();
   bool supportUSD = false,
       supportUSDC = false,
-      onboardingFinished = AuthService.meDetail!.onboardingFinished;
+      onboardingFinished = AuthService.meDetail?.onboardingFinished ?? false;
   List<String> eventTypes = const [
     'Music & Concerts',
     'Sports & Fitness',

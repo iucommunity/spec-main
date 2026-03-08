@@ -62,6 +62,10 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                     return const LoadingOverlay();
                   }
 
+                  if (!snapshot.hasData || snapshot.data?.data() == null) {
+                    return const NoDataWidget();
+                  }
+
                   final venue = VenueModel.fromMap(
                       snapshot.data!.data() as Map<String, dynamic>,
                       snapshot.data!.id);

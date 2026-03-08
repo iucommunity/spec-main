@@ -38,7 +38,7 @@ class _MyEventsPageState extends State<MyEventsPage> {
   int curTab = 0;
   Query<Map<String, dynamic>> events = FirebaseFirestore.instance
       .collection('events')
-      .where('user_id', isEqualTo: AuthService.me!.uid)
+      .where('user_id', isEqualTo: AuthService.me?.uid ?? '')
       .where('status', isEqualTo: 'editable')
       .orderBy('start');
   Future<void> _onSearchEvents(int pageKey) async {
@@ -99,6 +99,7 @@ class _MyEventsPageState extends State<MyEventsPage> {
           .get()
           .then((snapshot) {
         AppHelper.setShowLoading(false);
+        if (!mounted) return;
         if (!snapshot.exists || snapshot.data() == null) {
           context.push('/profile_complete');
           return;
@@ -110,6 +111,7 @@ class _MyEventsPageState extends State<MyEventsPage> {
         }
       }, onError: (e) {
         AppHelper.setShowLoading(false);
+        if (!mounted) return;
         AppHelper.showAlert(
             context: context, content: 'Failed to get user info');
       });
@@ -139,7 +141,7 @@ class _MyEventsPageState extends State<MyEventsPage> {
                 curTab = index;
                 events = FirebaseFirestore.instance
                     .collection('events')
-                    .where('user_id', isEqualTo: AuthService.me!.uid)
+                    .where('user_id', isEqualTo: AuthService.me?.uid ?? '')
                     .where('status',
                         isEqualTo: curTab == 0 ? 'editable' : 'finished')
                     .orderBy('start');

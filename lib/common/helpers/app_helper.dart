@@ -179,6 +179,7 @@ class AppHelper {
     setShowLoading(true);
     String url = await FirebaseService.getOnboardingLink();
     setShowLoading(false);
+    if (!context.mounted) return;
     if (url == '') {
       AppHelper.showAlert(
           context: context, content: 'Failed to get onboarding link');
@@ -218,7 +219,9 @@ class AppHelper {
           AuthService.meDetail =
               UserModel.fromJson(snapshot.data()!, snapshot.id);
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Failed to refresh user data: $e');
+      }
     }
     return result;
   }
@@ -227,6 +230,7 @@ class AppHelper {
     setShowLoading(true);
     String url = await FirebaseService.getStripeLoginLink();
     setShowLoading(false);
+    if (!context.mounted) return;
     if (url == '') {
       AppHelper.showAlert(
           context: context, content: 'Failed to get login link');

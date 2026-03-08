@@ -59,6 +59,10 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                     return const LoadingOverlay();
                   }
 
+                  if (!snapshot.hasData || snapshot.data?.data() == null) {
+                    return const NoDataWidget();
+                  }
+
                   final rawData = snapshot.data!.data() as Map<String, dynamic>;
                   final vendorId = rawData['vendor_id'] as String?;
                   final currentUid = AuthService.me?.uid;

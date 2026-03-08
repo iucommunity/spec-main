@@ -134,8 +134,8 @@ class _CommentSheetState extends State<CommentSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AvatarWidget(
-                        avatarUrl: AuthService.meDetail!.avatarUrl,
-                        name: AuthService.meDetail!.firstName,
+                        avatarUrl: AuthService.meDetail?.avatarUrl ?? '',
+                        name: AuthService.meDetail?.firstName ?? '',
                         radius: 20),
                     const SizedBox(width: 8),
                     Flexible(

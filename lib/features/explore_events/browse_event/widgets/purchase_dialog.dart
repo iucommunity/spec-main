@@ -30,6 +30,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
   int ticketCount = 1;
   int selectedIndex = 0;
   String? selectedPaymentMethod;
+  bool _isProcessing = false;
 
   @override
   void initState() {
@@ -254,7 +255,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
         const SizedBox(height: 24),
         // Checkout button
         GestureDetector(
-          onTap: onCheckout,
+          onTap: _isProcessing ? null : onCheckout,
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 16),
@@ -286,10 +287,16 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
   }
 
   onCheckout() async {
-    if (selectedPaymentMethod == "USDC") {
-      onWalletPay();
-    } else {
-      onStripePay();
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+    try {
+      if (selectedPaymentMethod == "USDC") {
+        await onWalletPay();
+      } else {
+        await onStripePay();
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
     }
   }
 
@@ -307,7 +314,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
             .appKitModal
             .openModalView(const ReownAppKitModalMainWalletsPage());
         setState(() {
-          AuthService.meDetail!.walletAddress =
+          AuthService.meDetail?.walletAddress =
               ReownHelper().getWalletAddress() ?? '';
         });
       }
@@ -321,22 +328,29 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
         walletAddress,
       );
       AppHelper.setShowLoading(false);
+      final session = ReownHelper().appKitModal.session;
+      if (session == null) {
+        if (mounted) AppHelper.showAlert(context: context, content: 'Wallet not connected');
+        return;
+      }
       final signature = await ReownHelper().appKitModal.request(
-            topic: ReownHelper().appKitModal.session!.topic ?? '',
+            topic: session.topic ?? '',
             chainId: 'eip155:${result.data['params']['domain']['chainId']}',
             request: SessionRequestParams(
               method: 'eth_signTypedData_v4',
               params: [
-                ReownHelper().appKitModal.session!.getAddress('eip155'),
+                session.getAddress('eip155'),
                 jsonEncode(result.data['params'])
               ],
             ),
           );
       AppHelper.setShowLoading(true);
       final splitted = AppHelper().splitSignature(signature);
+      final uid = AuthService.me?.uid;
+      if (uid == null) return;
       final newDoc = FirebaseFirestore.instance
           .collection('users')
-          .doc(AuthService.me!.uid)
+          .doc(uid)
           .collection('tickets')
           .doc();
       result = await BlockchainService.generateTransactionParams(
@@ -355,7 +369,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
       );
       AppHelper.setShowLoading(false);
       final sig = await ReownHelper().appKitModal.request(
-            topic: ReownHelper().appKitModal.session!.topic ?? '',
+            topic: session.topic ?? '',
             chainId: 'eip155:${result.data['domain']['chainId']}',
             request: SessionRequestParams(
               method: 'eth_signTypedData_v4',
@@ -406,9 +420,11 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
   }
 
   onStripePay() async {
+    final uid = AuthService.me?.uid;
+    if (uid == null) return;
     String newDocId = FirebaseFirestore.instance
         .collection('users')
-        .doc(AuthService.me!.uid)
+        .doc(uid)
         .collection('tickets')
         .doc()
         .id;
@@ -466,7 +482,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
 
       await FirebaseFirestore.instance
           .collection('users')
-          .doc(AuthService.me!.uid)
+          .doc(uid)
           .collection('tickets')
           .doc(newDocId)
           .snapshots()
@@ -481,7 +497,9 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
         await FirebaseFunctions.instance
             .httpsCallable('releaseReservedTicket')
             .call({'eventId': widget.event.id});
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Failed to release reserved ticket: $e');
+      }
       String msg = "Failed to purchase";
       if (e is TimeoutException) {
         msg = "Payment is processing. Check your tickets shortly.";

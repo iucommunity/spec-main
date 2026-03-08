@@ -28,6 +28,7 @@ class _QrScannerState extends State<QrScanner> {
   @override
   void reassemble() {
     super.reassemble();
+    if (controller == null) return;
     if (Platform.isAndroid) {
       controller!.pauseCamera();
     }
@@ -180,32 +181,33 @@ class _QrScannerState extends State<QrScanner> {
         setState(() {
           scanned = true;
         });
-        print('-------------------${prevCode}');
         try {
           await FirebaseFunctions.instance
               .httpsCallable('verifyTicketQR')
               .call({'token': prevCode, 'eventId': widget.eventId});
-          if (mounted)
+          if (mounted) {
             AppHelper.showAlert(context: context, content: 'Verified');
+          }
         } on FirebaseFunctionsException catch (e) {
-          if (mounted)
+          if (mounted) {
             AppHelper.showAlert(context: context, content: e.message);
+          }
         } finally {
-          setState(() {
-            scanned = false;
-          });
+          if (mounted) {
+            setState(() {
+              scanned = false;
+            });
+          }
         }
-        print('------------------');
         controller.resumeCamera();
       }
     });
   }
 
   void _onPermissionSet(BuildContext context, QRViewController ctrl, bool p) {
-    // log('${DateTime.now().toIso8601String()}_onPermissionSet $p');
-    if (!p) {
+    if (!p && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('no Permission')),
+        const SnackBar(content: Text('Camera permission denied')),
       );
     }
   }

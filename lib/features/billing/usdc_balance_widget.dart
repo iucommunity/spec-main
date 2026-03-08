@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:spectraven/common/helpers/reown_helper.dart';
 import 'package:spectraven/design/tokens.dart';
 
@@ -27,7 +28,7 @@ class _USDCBalanceWidgetState extends State<USDCBalanceWidget> {
   void initState() {
     super.initState();
     _web3client = Web3Client(
-        "https://polygon-amoy.g.alchemy.com/v2/CJXtLQD3l3tgn5_lQgcpz",
+        dotenv.env['RPC_URL'] ?? '',
         Client());
     _fetchBalance();
     _timer = Timer.periodic(Duration(seconds: 5),

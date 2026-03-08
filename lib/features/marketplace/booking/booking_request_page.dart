@@ -66,7 +66,9 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
       if (mounted) {
         setState(() => _bookingSent = snapshot.docs.isNotEmpty);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to check pending booking: $e');
+    }
   }
 
   Future<void> _loadUserEvents() async {
@@ -123,7 +125,9 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
           }
         });
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to load booked event IDs: $e');
+    }
   }
 
   @override

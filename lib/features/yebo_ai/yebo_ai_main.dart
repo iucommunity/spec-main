@@ -197,7 +197,10 @@ class _YeboAiMainState extends State<YeboAiMain> {
                             AppHelper.setShowLoading(true);
                             await _sendMessage('');
                             AppHelper.setShowLoading(false);
-                          } catch (e) {}
+                          } catch (e) {
+                            AppHelper.setShowLoading(false);
+                            debugPrint('Failed to clear chat: $e');
+                          }
                         }
                       });
                     },
@@ -461,6 +464,7 @@ class _YeboAiMainState extends State<YeboAiMain> {
       });
     } else if (href == 'connect_stripe') {
       final result = await FirebaseService.checkAccountCreated();
+      if (!mounted) return;
       if (result == true) {
         AppHelper.showAlert(
             context: context, content: 'You\'ve already connected.');

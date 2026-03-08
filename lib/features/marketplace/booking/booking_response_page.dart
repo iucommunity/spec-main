@@ -313,6 +313,10 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
         bookingId: widget.bookingId,
       );
 
+      if (paymentData['clientSecret'] == null || paymentData['customer'] == null || paymentData['ephemeralKey'] == null) {
+        throw Exception('Invalid payment data from server');
+      }
+
       // Initialize payment sheet
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(

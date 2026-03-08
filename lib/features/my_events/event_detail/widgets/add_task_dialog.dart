@@ -54,10 +54,12 @@ class AddTaskDialogState extends State<AddTaskDialog> {
                     TaskModel(name: _nameController.text, isDone: false).toMap()
                   ])
                 });
-                context.pop(_nameController.text);
+                if (context.mounted) context.pop(_nameController.text);
               } catch (e) {
-                AppHelper.showAlert(
-                    context: context, content: 'Failed to add task');
+                if (context.mounted) {
+                  AppHelper.showAlert(
+                      context: context, content: 'Failed to add task');
+                }
                 return;
               }
             },

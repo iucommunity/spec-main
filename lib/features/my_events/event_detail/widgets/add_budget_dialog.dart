@@ -86,10 +86,12 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                         ).toMap()
                       ])
                     });
-                    context.pop();
+                    if (context.mounted) context.pop();
                   } catch (e) {
-                    AppHelper.showAlert(
-                        context: context, content: 'Failed to add expense');
+                    if (context.mounted) {
+                      AppHelper.showAlert(
+                          context: context, content: 'Failed to add expense');
+                    }
                   }
                 },
               ),

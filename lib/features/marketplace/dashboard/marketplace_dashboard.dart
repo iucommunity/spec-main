@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
-import 'package:spectraven/features/marketplace/dashboard/widget/animated_category_icon.dart';
-
 class MarketplaceDashboard extends StatefulWidget {
   const MarketplaceDashboard({super.key});
 
@@ -80,21 +78,21 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
                 _buildMarketPlaceItem(
                   "Catering",
                   "Discover a wide range of catering services for your events. From gourmet meals to casual buffets, find the perfect match for your occasion and dietary needs.",
-                  CategoryType.catering,
+                  Icons.restaurant_rounded,
                   () => context.push('/marketplace/caterings'),
                 ),
                 const SizedBox(height: 16),
                 _buildMarketPlaceItem(
                   "Decorations",
                   "Explore creative and elegant decoration options to transform your venue. Choose from themes, lighting, and custom setups to make your event unforgettable.",
-                  CategoryType.decoration,
+                  Icons.palette_rounded,
                   () => context.push('/marketplace/decorations'),
                 ),
                 const SizedBox(height: 16),
                 _buildMarketPlaceItem(
                   "Venues",
                   "Browse our curated list of venues for weddings, parties, and corporate events. Filter by capacity, location, and amenities to find your ideal space.",
-                  CategoryType.venue,
+                  Icons.location_city_rounded,
                   () => context.push('/marketplace/venues'),
                 ),
               ],
@@ -160,7 +158,7 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
   Widget _buildMarketPlaceItem(
     String title,
     String description,
-    CategoryType categoryType,
+    IconData icon,
     GestureTapCallback onTap,
   ) {
     return GestureDetector(
@@ -186,7 +184,7 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
                 boxShadow: AppEffects.glowShadow,
               ),
               child: Center(
-                child: AnimatedCategoryIcon(type: categoryType, size: 24),
+                child: Icon(icon, color: Colors.white, size: 24),
               ),
             ),
             const SizedBox(width: 16),

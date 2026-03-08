@@ -29,8 +29,8 @@ class _NearEventsState extends State<NearEvents> {
   ];
 
   Query _buildQuery() {
-    double userLocationLatitude = AuthService.meDetail!.latitude;
-    double userLocationLongitude = AuthService.meDetail!.longitude;
+    double userLocationLatitude = AuthService.meDetail?.latitude ?? 0;
+    double userLocationLongitude = AuthService.meDetail?.longitude ?? 0;
 
     // Default radius of 25 miles for near events
     double radiusInMiles = 25;

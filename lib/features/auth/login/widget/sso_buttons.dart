@@ -163,12 +163,14 @@ class SSOButtons extends StatelessWidget {
       user = await AuthService.signInWithApple();
       AppHelper.setShowLoading(false);
       if (user != null) {
-        context.go("/my_events");
+        if (context.mounted) context.go("/my_events");
       }
     } catch (e) {
       AppHelper.setShowLoading(false);
-      print(e);
-      AppHelper.showAlert(context: context, content: 'Failed to login');
+      debugPrint('Apple sign-in error: $e');
+      if (context.mounted) {
+        AppHelper.showAlert(context: context, content: 'Failed to login');
+      }
     }
   }
 
@@ -179,11 +181,13 @@ class SSOButtons extends StatelessWidget {
       user = await AuthService.signInWithFacebook();
       AppHelper.setShowLoading(false);
       if (user != null) {
-        context.go("/my_events");
+        if (context.mounted) context.go("/my_events");
       }
     } catch (e) {
       AppHelper.setShowLoading(false);
-      AppHelper.showAlert(context: context, content: 'Failed to login');
+      if (context.mounted) {
+        AppHelper.showAlert(context: context, content: 'Failed to login');
+      }
     }
   }
 }
