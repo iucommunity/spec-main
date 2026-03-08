@@ -190,7 +190,7 @@ class _MyVideoPageState extends State<MyVideoPage> {
                                                 HitTestBehavior.translucent,
                                             child: VideoListItem(
                                                 video: videos[index]))))
-                              ])),))))
+                              ])))))
         ]));
   }
 

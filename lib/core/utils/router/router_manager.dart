@@ -209,7 +209,7 @@ final class RouterManager {
                       parentNavigatorKey: rootNavigatorKey,
                       path: 'vendor/all-bookings',
                       builder: (context, state) =>
-                          const VendorAllBookingsPage(),
+                          VendorAllBookingsPage(),
                     ),
                     GoRoute(
                       parentNavigatorKey: rootNavigatorKey,
@@ -348,7 +348,7 @@ final class RouterManager {
         ),
         GoRoute(
           path: '/bookings',
-          builder: (context, state) => const MyBookingsPage(),
+          builder: (context, state) => MyBookingsPage(),
           routes: [
             GoRoute(
               path: 'response/:bookingId',
