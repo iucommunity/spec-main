@@ -50,220 +50,222 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: const Text(
-          'Event Detail',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+    return StreamBuilder<DocumentSnapshot>(
+      stream: stream,
+      builder: (context, snapshot) {
+        EventModel? event;
+        bool editable = false;
+        if (snapshot.hasData && snapshot.data!.exists) {
+          event = EventModel.fromMap(
+            snapshot.data!.data() as Map<String, dynamic>,
+            widget.eventId,
+          );
+          _currentEvent = event;
+          editable = event.userId == AuthService.me!.uid &&
+              event.status == 'editable';
+          isEditable = editable;
+        }
+
+        return AppScaffold(
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            centerTitle: true,
+            title: const Text(
+              'Event Detail',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            iconTheme: const IconThemeData(color: AppColors.textPrimary),
+            actions: [
+              if (editable &&
+                  event != null &&
+                  event.visibility == 'public' &&
+                  event.payType != null &&
+                  event.payType != 'Free')
+                IconButton(
+                  onPressed: () => _showQrScanner(event!),
+                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 24),
+                ),
+              if (editable && event != null)
+                IconButton(
+                  onPressed: () => onDelete(event!),
+                  icon: const Icon(IconlyLight.delete, size: 24),
+                ),
+            ],
           ),
-        ),
-        iconTheme: const IconThemeData(color: AppColors.textPrimary),
-        actions: [
-          if (isEditable &&
-              _currentEvent != null &&
-              _currentEvent!.visibility == 'public' &&
-              _currentEvent!.payType != null &&
-              _currentEvent!.payType != 'Free')
-            IconButton(
-              onPressed: () => _showQrScanner(_currentEvent!),
-              icon: const Icon(Icons.qr_code_scanner_rounded, size: 24),
-            ),
-          if (isEditable)
-            IconButton(
-              onPressed: () {
-                if (_currentEvent != null) {
-                  onDelete(_currentEvent!);
-                } else {
-                  AppHelper.showAlert(
-                      context: context, content: 'Event not loaded yet');
-                }
-              },
-              icon: const Icon(IconlyLight.delete, size: 24),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: StreamBuilder<DocumentSnapshot>(
-          stream: stream,
-          builder: (context, snapshot) {
-            if (!snapshot.hasData || !snapshot.data!.exists) {
-              return const NoDataWidget();
-            }
+          body: SafeArea(
+            top: false,
+            child: event == null
+                ? const NoDataWidget()
+                : _buildEventContent(event),
+          ),
+        );
+      },
+    );
+  }
 
-            EventModel event = EventModel.fromMap(
-              snapshot.data!.data() as Map<String, dynamic>,
-              widget.eventId,
-            );
-            _currentEvent = event;
+  Widget _buildEventContent(EventModel event) {
+    final bool isEditable = event.userId == AuthService.me!.uid &&
+        event.status == 'editable';
 
-            isEditable = event.userId == AuthService.me!.uid &&
-                event.status == 'editable';
-
-            return Column(children: [
-              Expanded(
-                  child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  spacing: 24,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(children: [
+      Expanded(
+          child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          spacing: 24,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Image slider ──
+            if (event.imageUrls.isNotEmpty)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                child: Stack(
                   children: [
-                    // ── Image slider ──
-                    if (event.imageUrls.isNotEmpty)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        child: Stack(
-                          children: [
-                            SlideWidget(imageUrls: event.imageUrls),
-                            if (isEditable)
-                              Positioned(
-                                right: 8,
-                                top: 8,
-                                child: IconButton(
-                                  style: IconButton.styleFrom(
-                                    backgroundColor:
-                                        Colors.black.withValues(alpha: 0.4),
-                                  ),
-                                  onPressed: () => onEditImages(event),
-                                  icon: const Icon(
-                                    IconlyLight.edit,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-
-                    // ── Title ──
-                    RichText(
-                        text: TextSpan(children: [
-                      TextSpan(
-                        text: event.name,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      if (isEditable)
-                        WidgetSpan(
-                            child: _buildEditButton(
-                                onTap: () => onEditTitle(event))),
-                    ])),
-
-                    // ── Attendees ──
-                    EventAttendeesWidget(
-                      eventId: widget.eventId,
-                      attendeeCount: event.attendeeCount,
-                      recentAttendees: event.recentAttendees,
-                      showViewAll: true,
-                      avatarRadius: 16,
-                    ),
-
-                    // ── Date/time & venue ──
-                    Column(
-                      spacing: 8,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(IconlyLight.calendar,
-                                size: 20, color: AppColors.textSecondary),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: RichText(
-                                  text: TextSpan(children: [
-                                TextSpan(
-                                  text: formatDateTimeRange(
-                                      event.start, event.end),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                if (isEditable)
-                                  WidgetSpan(
-                                      alignment: PlaceholderAlignment.middle,
-                                      child: _buildEditButton(
-                                          onTap: () => onEditDateTime(event))),
-                              ])),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(IconlyLight.location,
-                                size: 20, color: AppColors.textSecondary),
-                            const SizedBox(width: 8),
-                            Expanded(child: _buildVenue(event, isEditable)),
-                          ],
-                        ),
-                      ],
-                    ),
-
-                    // ── Description ──
-                    Column(
-                        spacing: 8,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'About Event',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
+                    SlideWidget(imageUrls: event.imageUrls),
+                    if (isEditable)
+                      Positioned(
+                        right: 8,
+                        top: 8,
+                        child: IconButton(
+                          style: IconButton.styleFrom(
+                            backgroundColor:
+                                Colors.black.withValues(alpha: 0.4),
                           ),
-                          RichText(
-                              text: TextSpan(children: [
-                            TextSpan(
-                              text: event.description,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: AppColors.textSecondary,
-                                height: 1.5,
-                              ),
-                            ),
-                            if (isEditable)
-                              WidgetSpan(
-                                  child: _buildEditButton(
-                                      onTap: () => onEditDescription(event))),
-                          ])),
-                        ]),
-
-                    // ── Attached Video ──
-                    _buildAttachedVideoRow(event.id),
-
-                    // ── Sections ──
-                    if (event.status == 'editable')
-                      EventTasksWidget(
-                        event: event,
-                        isEditable: isEditable,
+                          onPressed: () => onEditImages(event),
+                          icon: const Icon(
+                            IconlyLight.edit,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
-                    EventBudgetWidget(
-                      event: event,
-                      isEditable: isEditable,
-                    ),
-                    if (event.payType != 'Free')
-                      event.visibility == "private"
-                          ? EventGuestWidget(event: event)
-                          : TicketSalesWidget(event: event),
                   ],
                 ),
-              )),
-            ]);
-          },
+              ),
+
+            // ── Title ──
+            RichText(
+                text: TextSpan(children: [
+              TextSpan(
+                text: event.name,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              if (isEditable)
+                WidgetSpan(
+                    child: _buildEditButton(
+                        onTap: () => onEditTitle(event))),
+            ])),
+
+            // ── Attendees ──
+            EventAttendeesWidget(
+              eventId: widget.eventId,
+              attendeeCount: event.attendeeCount,
+              recentAttendees: event.recentAttendees,
+              showViewAll: true,
+              avatarRadius: 16,
+            ),
+
+            // ── Date/time & venue ──
+            Column(
+              spacing: 8,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(IconlyLight.calendar,
+                        size: 20, color: AppColors.textSecondary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: RichText(
+                          text: TextSpan(children: [
+                        TextSpan(
+                          text: formatDateTimeRange(
+                              event.start, event.end),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        if (isEditable)
+                          WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: _buildEditButton(
+                                  onTap: () => onEditDateTime(event))),
+                      ])),
+                    ),
+                  ],
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(IconlyLight.location,
+                        size: 20, color: AppColors.textSecondary),
+                    const SizedBox(width: 8),
+                    Expanded(child: _buildVenue(event, isEditable)),
+                  ],
+                ),
+              ],
+            ),
+
+            // ── Description ──
+            Column(
+                spacing: 8,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'About Event',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  RichText(
+                      text: TextSpan(children: [
+                    TextSpan(
+                      text: event.description,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textSecondary,
+                        height: 1.5,
+                      ),
+                    ),
+                    if (isEditable)
+                      WidgetSpan(
+                          child: _buildEditButton(
+                              onTap: () => onEditDescription(event))),
+                  ])),
+                ]),
+
+            // ── Attached Video ──
+            _buildAttachedVideoRow(event.id),
+
+            // ── Sections ──
+            if (event.status == 'editable')
+              EventTasksWidget(
+                event: event,
+                isEditable: isEditable,
+              ),
+            EventBudgetWidget(
+              event: event,
+              isEditable: isEditable,
+            ),
+            if (event.payType != 'Free')
+              event.visibility == "private"
+                  ? EventGuestWidget(event: event)
+                  : TicketSalesWidget(event: event),
+          ],
         ),
-      ),
-    );
+      )),
+    ]);
   }
 
   Widget _buildAttachedVideoRow(String eventId) {
