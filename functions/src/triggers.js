@@ -117,6 +117,28 @@ const onEventReviewed = onDocumentCreated(
       });
     },
 );
+
+const createServiceReviewTrigger = (collectionName) =>
+  onDocumentCreated(
+      `${collectionName}/{listingId}/reviews/{reviewId}`,
+      async (event) => {
+        await db.runTransaction(async (transaction) => {
+          const listingDoc = await transaction.get(
+              db.collection(collectionName).doc(event.params.listingId),
+          );
+          const reviewCount = listingDoc.data().review_count ?? 0;
+          const rating = listingDoc.data().rating ?? 0;
+          const newRating = event.data.data().rating;
+          transaction.update(listingDoc.ref, {
+            review_count: FieldValue.increment(1),
+            rating: (rating * reviewCount + newRating) / (reviewCount + 1),
+          });
+        });
+      },
+  );
+const onVenueReviewed = createServiceReviewTrigger("venues");
+const onCateringReviewed = createServiceReviewTrigger("caterings");
+const onDecorationReviewed = createServiceReviewTrigger("decorations");
 const onTicketCreated = onDocumentCreated(
     "users/{userId}/tickets/{ticketId}",
     async (e) => {
@@ -382,6 +404,85 @@ const onEventUpdate = onDocumentUpdated(
             }
           } catch (err) {
             logger.error("Failed to process booking payouts:", err);
+          }
+
+          // Send review notifications to attendees/ticket buyers
+          try {
+            const reviewBatch = db.batch();
+            const uniqueBuyerIds = new Set();
+
+            if (after.visibility === "private") {
+              const attendingDocs = await db
+                  .collection("events").doc(eventId)
+                  .collection("invitations")
+                  .where("attending_status", "==", "Attending")
+                  .get();
+              attendingDocs.forEach((doc) => {
+                const guestId = doc.data().contact_id || doc.data().user_id;
+                if (guestId && guestId !== after.user_id) uniqueBuyerIds.add(guestId);
+              });
+            } else {
+              const ticketDocs = await db
+                  .collectionGroup("tickets")
+                  .where("event.id", "==", eventId)
+                  .get();
+              ticketDocs.forEach((doc) => {
+                const buyerId = doc.ref.parent.parent.id;
+                if (buyerId && buyerId !== after.user_id) uniqueBuyerIds.add(buyerId);
+              });
+            }
+
+            for (const buyerId of uniqueBuyerIds) {
+              reviewBatch.set(
+                  db.collection("users").doc(buyerId)
+                      .collection("notifications").doc(`event_review_${eventId}_${buyerId}`),
+                  {
+                    created_at: FieldValue.serverTimestamp(),
+                    read: false,
+                    type: "event_review",
+                    message: `How was ${after.name}? Leave a review!`,
+                    data: {
+                      event_id: eventId,
+                      event_name: after.name,
+                      organizer_id: after.user_id,
+                    },
+                  },
+              );
+            }
+
+            // Send service review notifications to event organizer for booked services
+            const eventBookings = await db
+                .collection("bookings")
+                .where("event_id", "==", eventId)
+                .where("status", "==", "completed")
+                .get();
+
+            for (const bookingDoc of eventBookings.docs) {
+              const booking = bookingDoc.data();
+              reviewBatch.set(
+                  db.collection("users").doc(after.user_id)
+                      .collection("notifications").doc(`service_review_${bookingDoc.id}`),
+                  {
+                    created_at: FieldValue.serverTimestamp(),
+                    read: false,
+                    type: "service_review",
+                    message: `Rate your experience with ${booking.listing_title}`,
+                    data: {
+                      booking_id: bookingDoc.id,
+                      listing_id: booking.listing_id,
+                      listing_type: booking.listing_type,
+                      listing_title: booking.listing_title,
+                      vendor_id: booking.vendor_id,
+                      event_id: eventId,
+                      event_name: after.name,
+                    },
+                  },
+              );
+            }
+
+            await reviewBatch.commit();
+          } catch (err) {
+            logger.error("Failed to send review notifications:", err);
           }
         }
       }
@@ -651,4 +752,7 @@ module.exports = {
   onNotificationCreated,
   onBookingCreated,
   onBookingUpdated,
+  onVenueReviewed,
+  onCateringReviewed,
+  onDecorationReviewed,
 };

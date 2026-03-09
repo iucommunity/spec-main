@@ -463,7 +463,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.15),
+                          color: AppColors.primary.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(AppRadii.pill),
                         ),
                         child: const Text(
@@ -471,7 +471,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.success,
+                            color: AppColors.primary,
                           ),
                         ),
                       ),

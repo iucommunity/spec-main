@@ -14,6 +14,7 @@ import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/user_service.dart';
 import 'package:spectraven/features/my_events/widgets/myevents_event_item.dart';
+import 'package:spectraven/features/marketplace/vendor/widget/listing_card.dart';
 
 // Data Transfer Object to bundle initial fetch results
 class ProfileData {
@@ -26,6 +27,7 @@ class ProfileData {
   final bool isFollowing;
   final bool isContact;
   final bool isContactRequestSent;
+  final List<Map<String, dynamic>> vendorServices;
 
   ProfileData({
     required this.user,
@@ -37,6 +39,7 @@ class ProfileData {
     required this.isFollowing,
     required this.isContact,
     required this.isContactRequestSent,
+    this.vendorServices = const [],
   });
 }
 
@@ -123,8 +126,42 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
 
     final userDoc = results[0] as DocumentSnapshot;
     if (!userDoc.exists) throw Exception("User not found");
+    final userData = userDoc.data() as Map<String, dynamic>;
+
+    // Fetch vendor services if user is a verified vendor
+    List<Map<String, dynamic>> vendorServices = [];
+    if (userData['is_vendor'] == true) {
+      final serviceRefs = await db
+          .collection('users')
+          .doc(widget.userId)
+          .collection('services')
+          .orderBy('created_at', descending: true)
+          .get();
+
+      for (final doc in serviceRefs.docs) {
+        final refData = doc.data();
+        final listingType = refData['listing_type'] ?? '';
+        final listingId = refData['listing_id'] ?? doc.id;
+        final collection = switch (listingType) {
+          'venue' => 'venues',
+          'catering' => 'caterings',
+          'decoration' => 'decorations',
+          _ => 'venues',
+        };
+        final listingDoc =
+            await db.collection(collection).doc(listingId).get();
+        if (listingDoc.exists) {
+          final listing = listingDoc.data() as Map<String, dynamic>;
+          listing['listing_type'] = listingType;
+          listing['listing_id'] = listingId;
+          listing['collection'] = collection;
+          vendorServices.add(listing);
+        }
+      }
+    }
+
     final data = ProfileData(
-      user: userDoc.data() as Map<String, dynamic>,
+      user: userData,
       totalEvents: (results[1] as AggregateQuerySnapshot).count ?? 0,
       averageRating:
           (results[2] as AggregateQuerySnapshot).getAverage('rating') ?? 0.0,
@@ -138,6 +175,7 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
       isFollowing: (results[6] as QuerySnapshot).docs.isNotEmpty,
       isContact: (results[7] as DocumentSnapshot).exists,
       isContactRequestSent: (results[8] as QuerySnapshot).docs.isNotEmpty,
+      vendorServices: vendorServices,
     );
 
     // Initialize local state so buttons work instantly
@@ -231,6 +269,8 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
                   children: [
                     _buildUserInfo(data),
                     _buildEventStatistics(data),
+                    if (data.vendorServices.isNotEmpty)
+                      _buildVendorServices(data.vendorServices),
                     _buildRecentEvents(data.recentEvents),
                   ],
                 ),
@@ -487,6 +527,30 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
               )),
         ],
       ),
+    );
+  }
+
+  Widget _buildVendorServices(List<Map<String, dynamic>> services) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        const Text("Services",
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            )),
+        ...services.map((listing) {
+          final listingId = listing['listing_id'] ?? '';
+          final collection = listing['collection'] ?? 'venues';
+          return ListingCard(
+            listing: listing,
+            listingId: listingId,
+            onTap: () => context.push('/marketplace/$collection/$listingId'),
+          );
+        }),
+      ],
     );
   }
 

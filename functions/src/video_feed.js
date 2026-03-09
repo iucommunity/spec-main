@@ -35,41 +35,54 @@ const createVideo = onCall(
       }
 
       const videoDoc = db.collection("videos").doc();
+
+      if (!process.env.MUX_TOKEN_ID || !process.env.MUX_TOKEN_SECRET) {
+        throw new HttpsError("failed-precondition", "Video streaming service is not configured");
+      }
+
       const muxClient = new Mux({
         tokenId: process.env.MUX_TOKEN_ID,
         secretKey: process.env.MUX_TOKEN_SECRET,
       });
       let result;
-      if (isLive) {
-        result = await muxClient.video.liveStreams.create({
-          playback_policy: ["public"],
-          latency_mode: "low",
-          reconnect_window: 60,
-          reconnect_slate_url:
-          "https://firebasestorage.googleapis.com/v0/b/endless-matter-433118-b3.appspot.com/o/system%2Fslate.png?alt=media&token=c9eb2899-0460-46cf-9461-a30e6330b4e5",
-          new_asset_settings: {
+      try {
+        if (isLive) {
+          result = await muxClient.video.liveStreams.create({
             playback_policy: ["public"],
-            meta: {
-              title: "live",
-              creator_id: req.auth.uid,
-              external_id: videoDoc.id,
-            },
-          },
-          passthrough: whoCanSee,
-        });
-      } else {
-        result = await muxClient.video.uploads.create({
-          new_asset_settings: {
-            playback_policy: ["public"],
-            meta: {
-              title: "ondemand",
-              creator_id: req.auth.uid,
-              external_id: videoDoc.id,
+            latency_mode: "low",
+            reconnect_window: 60,
+            reconnect_slate_url:
+            "https://firebasestorage.googleapis.com/v0/b/endless-matter-433118-b3.appspot.com/o/system%2Fslate.png?alt=media&token=c9eb2899-0460-46cf-9461-a30e6330b4e5",
+            new_asset_settings: {
+              playback_policy: ["public"],
+              meta: {
+                title: "live",
+                creator_id: req.auth.uid,
+                external_id: videoDoc.id,
+              },
             },
             passthrough: whoCanSee,
-          },
-          timeout: 3600,
-        });
+          });
+        } else {
+          result = await muxClient.video.uploads.create({
+            new_asset_settings: {
+              playback_policy: ["public"],
+              meta: {
+                title: "ondemand",
+                creator_id: req.auth.uid,
+                external_id: videoDoc.id,
+              },
+              passthrough: whoCanSee,
+            },
+            timeout: 3600,
+          });
+        }
+      } catch (muxError) {
+        console.error("Mux API error:", muxError);
+        throw new HttpsError(
+          "unavailable",
+          "Failed to initialize video streaming. Please try again.",
+        );
       }
       await db.runTransaction(async (transaction) => {
         const userDoc = db.collection("users").doc(req.auth.uid);
@@ -95,8 +108,8 @@ const createVideo = onCall(
           video_status: isLive ? "idle" : "pending",
         };
         if (isLive) {
-          data.live_playback_id = result.playback_ids[0].id;
-          data.live_stream_id = result.id;
+          data["live_playback_id"] = result.playback_ids[0].id;
+          data["live_stream_id"] = result.id;
         }
         transaction.create(videoDoc, data);
       });

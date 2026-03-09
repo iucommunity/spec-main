@@ -289,8 +289,8 @@ class MyProfilePageState extends State<MyProfilePage> {
                         ? snapshot.data!
                                 .getAverage('rating')
                                 ?.toStringAsFixed(1) ??
-                            '0'
-                        : '-',
+                            '0.0'
+                        : '0.0',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w400,

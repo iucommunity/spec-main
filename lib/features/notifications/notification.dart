@@ -8,6 +8,7 @@ import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/notifications/notification_detail_dialog.dart';
+import 'package:spectraven/features/notifications/review_dialog.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -88,8 +89,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
     return null;
   }
 
-  void _onNotificationTap(Map<String, dynamic> data) {
+  void _onNotificationTap(Map<String, dynamic> data, DocumentReference docRef) {
     final type = data['type'] as String?;
+
+    // Review notifications
+    if (type == 'event_review' || type == 'service_review') {
+      final reviewed = data['reviewed'] == true;
+      if (reviewed) return;
+      final notifData = data['data'] as Map<String, dynamic>? ?? {};
+      AppHelper.showPopup(
+        context,
+        ReviewDialog(
+          type: type!,
+          data: notifData,
+          notificationRef: docRef,
+        ),
+      );
+      return;
+    }
 
     // Structured notifications with detail dialogs
     if (type == 'ticket_purchase' || type == 'refund') {
@@ -176,7 +193,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       ),
       onDismissed: (_) => doc.reference.delete(),
       child: GestureDetector(
-        onTap: () => _onNotificationTap(data),
+        onTap: () => _onNotificationTap(data, doc.reference),
         behavior: HitTestBehavior.opaque,
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -243,15 +260,39 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Timeago(
-                      builder: (context, value) => Text(
-                        value,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
+                    Row(
+                      children: [
+                        Timeago(
+                          builder: (context, value) => Text(
+                            value,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                          date: (data['created_at'] as Timestamp?)?.toDate() ?? DateTime.now(),
                         ),
-                      ),
-                      date: (data['created_at'] as Timestamp?)?.toDate() ?? DateTime.now(),
+                        if (data['reviewed'] == true) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.15),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadii.pill),
+                            ),
+                            child: const Text(
+                              'Reviewed',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
@@ -297,6 +338,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'booking_declined' => IconlyLight.close_square,
       'booking_completed' => Icons.check_circle_rounded,
       'booking_payout' => Icons.account_balance_wallet_rounded,
+      'event_review' => Icons.star_outline_rounded,
+      'service_review' => Icons.rate_review_outlined,
       _ => null,
     };
   }
