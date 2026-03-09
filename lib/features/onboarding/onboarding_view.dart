@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:spectraven/design/design_system.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/features/onboarding/widgets/onboarding_page.dart';
 
 part 'onboarding_view_mixin.dart';
@@ -38,7 +38,8 @@ class _OnboardingViewState extends State<OnboardingView>
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
+    return Scaffold(
+      backgroundColor: AppColors.backgroundDeep,
       body: PageView.builder(
         controller: _controller,
         physics: const NeverScrollableScrollPhysics(),
