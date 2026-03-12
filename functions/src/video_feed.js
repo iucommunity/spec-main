@@ -42,7 +42,7 @@ const createVideo = onCall(
 
       const muxClient = new Mux({
         tokenId: process.env.MUX_TOKEN_ID,
-        secretKey: process.env.MUX_TOKEN_SECRET,
+        tokenSecret: process.env.MUX_TOKEN_SECRET,
       });
       let result;
       try {
@@ -133,7 +133,7 @@ const stopLiveStreaming = onCall(
       const {videoId} = req.data;
       const muxClient = new Mux({
         tokenId: process.env.MUX_TOKEN_ID,
-        secretKey: process.env.MUX_TOKEN_SECRET,
+        tokenSecret: process.env.MUX_TOKEN_SECRET,
         webhookSecret: process.env.MUX_WEBHOOK_SECRET,
       });
       const videoDoc = await db.collection("videos").doc(videoId).get();
