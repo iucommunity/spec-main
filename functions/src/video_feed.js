@@ -74,6 +74,7 @@ const createVideo = onCall(
               },
               passthrough: whoCanSee,
             },
+            cors_origin: "*",
             timeout: 3600,
           });
         }
