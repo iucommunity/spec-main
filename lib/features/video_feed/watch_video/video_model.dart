@@ -20,6 +20,7 @@ class VideoModel {
   final List<String> allowedUsers;
   final VideoUserModel user;
   final bool isLive;
+  final String publishStatus;
   VideoModel(
       {required this.id,
       required this.description,
@@ -37,6 +38,7 @@ class VideoModel {
       this.livePlaybackId,
       this.totalComments,
       this.isLive = false,
+      this.publishStatus = 'approved',
       required this.thumbUrl});
 
   factory VideoModel.fromJson(Map<String, dynamic> json, String id) =>
@@ -57,6 +59,7 @@ class VideoModel {
           totalComments: json['total_comments'],
           score: double.parse((json['score'] ?? 0).toString()),
           thumbUrl: json['thumb_url'],
+          publishStatus: json['publish_status'] ?? 'approved',
           user: VideoUserModel.fromJson(json['user']));
 }
 

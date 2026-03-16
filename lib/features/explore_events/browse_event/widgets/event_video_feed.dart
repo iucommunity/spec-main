@@ -40,6 +40,7 @@ class _EventVideoFeedState extends State<EventVideoFeed> {
     final snapshot = await FirebaseFirestore.instance
         .collection('videos')
         .where('event_id', isEqualTo: widget.eventId)
+        .where('publish_status', isEqualTo: 'approved')
         .where(Filter.or(
           Filter('who_can_see', isEqualTo: 'everyone'),
           Filter('user.id', isEqualTo: _me),
@@ -172,7 +173,7 @@ class _EventVideoFeedState extends State<EventVideoFeed> {
                       Icon(Icons.videocam_rounded,
                           size: 20, color: AppColors.primary),
                       Text(
-                        'Record a Video',
+                        'Submit Video Feed',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,

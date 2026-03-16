@@ -9,6 +9,7 @@ const {
 const {db} = require("./common/firebase");
 const {Mux} = require("@mux/mux-node");
 const {FieldValue} = require("firebase-admin/firestore");
+const {getStorage} = require("firebase-admin/storage");
 
 const createVideo = onCall(
     withAuth(async (req) => {
@@ -89,7 +90,17 @@ const createVideo = onCall(
         const userDoc = db.collection("users").doc(req.auth.uid);
         const userData = await transaction.get(userDoc);
         if (!userData.exists) throw new UserNotFound();
-        const data = {
+        // Determine publish_status for event-attached videos
+      let publishStatus = "approved";
+      if (eventId) {
+        const eventDoc = await transaction.get(db.collection("events").doc(eventId));
+        if (eventDoc.exists && eventDoc.data().user_id !== req.auth.uid) {
+          // Attendee video: requires organizer approval
+          publishStatus = "pending_approval";
+        }
+      }
+
+      const data = {
           event_id: eventId,
           user: {
             id: req.auth.uid,
@@ -107,6 +118,7 @@ const createVideo = onCall(
           allowed_users: allowedUsers,
           who_can_see: whoCanSee,
           video_status: isLive ? "idle" : "pending",
+          publish_status: publishStatus,
         };
         if (isLive) {
           data["live_playback_id"] = result.playback_ids[0].id;
@@ -223,9 +235,128 @@ const likeVideo = onCall(
       } else throw new PermissionDenied();
     }),
 );
+const deleteVideo = onCall(
+    withAuth(async (req) => {
+      const {videoId} = req.data;
+      if (!videoId) throw new InvalidArgumentError();
+
+      const videoDoc = await db.collection("videos").doc(videoId).get();
+      if (!videoDoc.exists) throw new HttpsError("not-found", "Video not found");
+
+      const video = videoDoc.data();
+
+      // Only the video owner OR the event organizer can delete
+      let authorized = video.user.id === req.auth.uid;
+      if (!authorized && video.event_id) {
+        const eventDoc = await db.collection("events").doc(video.event_id).get();
+        if (eventDoc.exists && eventDoc.data().user_id === req.auth.uid) {
+          authorized = true;
+        }
+      }
+      if (!authorized) throw new PermissionDenied();
+
+      // Delete Mux asset
+      if (video.asset_id) {
+        try {
+          const muxClient = new Mux({
+            tokenId: process.env.MUX_TOKEN_ID,
+            tokenSecret: process.env.MUX_TOKEN_SECRET,
+          });
+          await muxClient.video.assets.delete(video.asset_id);
+        } catch (e) {
+          console.error("Failed to delete Mux asset:", e);
+        }
+      }
+
+      // Delete Mux live stream if applicable
+      if (video.live_stream_id) {
+        try {
+          const muxClient = new Mux({
+            tokenId: process.env.MUX_TOKEN_ID,
+            tokenSecret: process.env.MUX_TOKEN_SECRET,
+          });
+          await muxClient.video.liveStreams.delete(video.live_stream_id);
+        } catch (e) {
+          console.error("Failed to delete Mux live stream:", e);
+        }
+      }
+
+      // Delete thumbnail from Storage
+      try {
+        const file = getStorage().bucket().file("videos/" + videoId + ".png");
+        await file.delete();
+      } catch (e) {
+        console.error("Failed to delete thumbnail:", e);
+      }
+
+      // Delete subcollections (comments, likes)
+      const batch = db.batch();
+      const comments = await videoDoc.ref.collection("comments").get();
+      comments.docs.forEach((doc) => batch.delete(doc.ref));
+      const likes = await videoDoc.ref.collection("likes").get();
+      likes.docs.forEach((doc) => batch.delete(doc.ref));
+      batch.delete(videoDoc.ref);
+      await batch.commit();
+
+      // Clean up feed references
+      const feedDocs = await db.collectionGroup("feeds")
+          .where("id", "==", videoId).get();
+      if (!feedDocs.empty) {
+        const feedBatch = db.batch();
+        feedDocs.docs.forEach((doc) => feedBatch.delete(doc.ref));
+        await feedBatch.commit();
+      }
+    }),
+);
+
+const approveVideo = onCall(
+    withAuth(async (req) => {
+      const {videoId} = req.data;
+      if (!videoId) throw new InvalidArgumentError();
+
+      const videoDoc = await db.collection("videos").doc(videoId).get();
+      if (!videoDoc.exists) throw new HttpsError("not-found", "Video not found");
+
+      const video = videoDoc.data();
+      if (!video.event_id) throw new PermissionDenied();
+
+      // Only event organizer can approve
+      const eventDoc = await db.collection("events").doc(video.event_id).get();
+      if (!eventDoc.exists || eventDoc.data().user_id !== req.auth.uid) {
+        throw new PermissionDenied();
+      }
+
+      await videoDoc.ref.update({publish_status: "approved"});
+    }),
+);
+
+const rejectVideo = onCall(
+    withAuth(async (req) => {
+      const {videoId} = req.data;
+      if (!videoId) throw new InvalidArgumentError();
+
+      const videoDoc = await db.collection("videos").doc(videoId).get();
+      if (!videoDoc.exists) throw new HttpsError("not-found", "Video not found");
+
+      const video = videoDoc.data();
+      if (!video.event_id) throw new PermissionDenied();
+
+      // Only event organizer can reject
+      const eventDoc = await db.collection("events").doc(video.event_id).get();
+      if (!eventDoc.exists || eventDoc.data().user_id !== req.auth.uid) {
+        throw new PermissionDenied();
+      }
+
+      await videoDoc.ref.update({publish_status: "rejected"});
+    }),
+);
+
 module.exports = {
   createVideo,
   stopLiveStreaming,
   addComment,
   likeVideo,
+  deleteVideo,
+  approveVideo,
+  rejectVideo,
 };

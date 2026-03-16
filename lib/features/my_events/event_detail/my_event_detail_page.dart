@@ -26,6 +26,8 @@ import 'package:spectraven/features/my_events/event_detail/widgets/ticket_sales_
 import 'package:flutter/material.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/venue_dropdown.dart';
 import 'package:spectraven/features/video_feed/attached_videos.dart';
+import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
+import 'package:spectraven/core/services/video_service.dart';
 
 class MyEventDetailPage extends StatefulWidget {
   final String eventId;
@@ -339,6 +341,8 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
             );
           },
         ),
+        // Pending approval videos (organizer only)
+        if (isEditable) _buildPendingVideos(event),
         // Record Event Video button (organizer only)
         if (isEditable)
           GestureDetector(
@@ -373,6 +377,148 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
           ),
       ],
     );
+  }
+
+  Widget _buildPendingVideos(EventModel event) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('videos')
+          .where('event_id', isEqualTo: event.id)
+          .where('publish_status', isEqualTo: 'pending_approval')
+          .orderBy('created_at', descending: true)
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? [];
+        if (docs.isEmpty) return const SizedBox.shrink();
+
+        final videos = docs
+            .map((doc) =>
+                VideoModel.fromJson(doc.data() as Map<String, dynamic>, doc.id))
+            .toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            Text(
+              'Pending Approval (${videos.length})',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.warning,
+              ),
+            ),
+            ...videos.map((video) => _buildPendingVideoRow(video)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPendingVideoRow(VideoModel video) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      child: Row(
+        children: [
+          // Video info
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(
+                  '${video.user.firstName} ${video.user.lastName}',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  video.description,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Approve button
+          GestureDetector(
+            onTap: () => _approveVideo(video.id),
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.check_rounded,
+                  size: 20, color: AppColors.success),
+            ),
+          ),
+          const SizedBox(width: 4),
+          // Reject/delete button
+          GestureDetector(
+            onTap: () => _deleteVideo(video.id),
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.close_rounded,
+                  size: 20, color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _approveVideo(String videoId) async {
+    AppHelper.setShowLoading(true);
+    try {
+      await VideoService.approveVideo(videoId);
+    } catch (e) {
+      if (mounted) {
+        AppHelper.showAlert(
+            context: context, content: 'Failed to approve video');
+      }
+    } finally {
+      AppHelper.setShowLoading(false);
+    }
+  }
+
+  Future<void> _deleteVideo(String videoId) async {
+    final result = await AppHelper.showAlert(
+      context: context,
+      title: 'Delete Video',
+      content: 'Are you sure you want to delete this video?',
+      showCancelButton: true,
+    );
+    if (result == 'Cancel' || result == null) return;
+    AppHelper.setShowLoading(true);
+    try {
+      await VideoService.deleteVideo(videoId);
+    } catch (e) {
+      if (mounted) {
+        AppHelper.showAlert(
+            context: context, content: 'Failed to delete video');
+      }
+    } finally {
+      AppHelper.setShowLoading(false);
+    }
   }
 
   Widget _buildEditButton({required VoidCallback onTap}) {
