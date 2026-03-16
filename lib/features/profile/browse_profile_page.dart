@@ -129,35 +129,44 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
     final userData = userDoc.data() as Map<String, dynamic>;
 
     // Fetch vendor services if user is a verified vendor
+    // Query top-level marketplace collections directly by vendor_id
+    // to avoid permission issues with another user's subcollection
     List<Map<String, dynamic>> vendorServices = [];
     if (userData['is_vendor'] == true) {
-      final serviceRefs = await db
-          .collection('users')
-          .doc(widget.userId)
-          .collection('services')
-          .orderBy('created_at', descending: true)
-          .get();
+      final collections = {
+        'venues': 'venue',
+        'caterings': 'catering',
+        'decorations': 'decoration',
+      };
 
-      for (final doc in serviceRefs.docs) {
-        final refData = doc.data();
-        final listingType = refData['listing_type'] ?? '';
-        final listingId = refData['listing_id'] ?? doc.id;
-        final collection = switch (listingType) {
-          'venue' => 'venues',
-          'catering' => 'caterings',
-          'decoration' => 'decorations',
-          _ => 'venues',
-        };
-        final listingDoc =
-            await db.collection(collection).doc(listingId).get();
-        if (listingDoc.exists) {
-          final listing = listingDoc.data() as Map<String, dynamic>;
-          listing['listing_type'] = listingType;
-          listing['listing_id'] = listingId;
-          listing['collection'] = collection;
+      final listingResults = await Future.wait(
+        collections.entries.map((entry) => db
+            .collection(entry.key)
+            .where('vendor_id', isEqualTo: widget.userId)
+            .orderBy('created_at', descending: true)
+            .get()),
+      );
+
+      for (var i = 0; i < listingResults.length; i++) {
+        final entry = collections.entries.elementAt(i);
+        for (final doc in listingResults[i].docs) {
+          final listing = doc.data();
+          listing['listing_type'] = entry.value;
+          listing['listing_id'] = doc.id;
+          listing['collection'] = entry.key;
           vendorServices.add(listing);
         }
       }
+
+      // Sort all services by created_at descending
+      vendorServices.sort((a, b) {
+        final aTime = a['created_at'] as Timestamp?;
+        final bTime = b['created_at'] as Timestamp?;
+        if (aTime == null && bTime == null) return 0;
+        if (aTime == null) return 1;
+        if (bTime == null) return -1;
+        return bTime.compareTo(aTime);
+      });
     }
 
     final data = ProfileData(

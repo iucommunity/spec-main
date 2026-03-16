@@ -245,8 +245,8 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                   ])),
                 ]),
 
-            // ── Attached Video ──
-            _buildAttachedVideoRow(event.id),
+            // ── Event Videos ──
+            _buildEventVideoSection(event),
 
             // ── Sections ──
             if (event.status == 'editable')
@@ -268,72 +268,107 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     ]);
   }
 
-  Widget _buildAttachedVideoRow(String eventId) {
-    return FutureBuilder<QuerySnapshot>(
-      future: FirebaseFirestore.instance
-          .collection('videos')
-          .where('event_id', isEqualTo: eventId)
-          .where(Filter.or(
-            Filter('who_can_see', isEqualTo: 'everyone'),
-            Filter('user.id', isEqualTo: AuthService.me!.uid),
-            Filter('allowed_users', arrayContains: AuthService.me!.uid),
-          ))
-          .limit(1)
-          .get(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const SizedBox.shrink();
-        }
-        final hasVideo =
-            snapshot.hasData && snapshot.data!.docs.isNotEmpty;
-        if (hasVideo) {
-          return GestureDetector(
-            onTap: () {
-              Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => AttachedVideos(eventId: eventId),
-              ));
-            },
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.success,
-                  size: 20,
+  Widget _buildEventVideoSection(EventModel event) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        const Text(
+          'Event Videos',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        // Video count indicator
+        FutureBuilder<AggregateQuerySnapshot>(
+          future: FirebaseFirestore.instance
+              .collection('videos')
+              .where('event_id', isEqualTo: event.id)
+              .count()
+              .get(),
+          builder: (context, snapshot) {
+            final count = snapshot.data?.count ?? 0;
+            return GestureDetector(
+              onTap: count > 0
+                  ? () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => AttachedVideos(eventId: event.id),
+                      ))
+                  : null,
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.glassFillLight,
+                  border: Border.all(color: AppColors.glassBorder),
+                  borderRadius: BorderRadius.circular(AppRadii.md),
                 ),
-                SizedBox(width: 8),
-                Text(
-                  'Attached Video',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.success,
+                child: Row(
+                  children: [
+                    Icon(
+                      count > 0
+                          ? Icons.videocam_rounded
+                          : Icons.videocam_off_outlined,
+                      size: 20,
+                      color: count > 0
+                          ? AppColors.success
+                          : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        count > 0
+                            ? '$count video${count == 1 ? '' : 's'} uploaded'
+                            : 'No videos yet',
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: count > 0
+                              ? AppColors.textPrimary
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    if (count > 0)
+                      const Icon(IconlyLight.arrow_right_2,
+                          size: 16, color: AppColors.textMuted),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        // Record Event Video button (organizer only)
+        if (isEditable)
+          GestureDetector(
+            onTap: () => context.push('/record_video'),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                gradient: AppGradients.primary,
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                boxShadow: AppEffects.glowShadow,
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 8,
+                children: [
+                  Icon(Icons.videocam_rounded, size: 20, color: Colors.white),
+                  Text(
+                    'Record Event Video',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          );
-        } else {
-          return const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.videocam_off_outlined,
-                color: AppColors.textSecondary,
-                size: 20,
-              ),
-              SizedBox(width: 8),
-              Text(
-                'No video attached',
-                style: TextStyle(
-                  fontSize: 17,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          );
-        }
-      },
+          ),
+      ],
     );
   }
 

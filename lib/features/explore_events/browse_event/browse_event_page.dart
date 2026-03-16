@@ -12,12 +12,11 @@ import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/common/widgets/slide_widget.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/models/user_model.dart';
-import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/explore_events/browse_event/widgets/purchase_dialog.dart';
-import 'package:spectraven/features/video_feed/attached_videos.dart';
+import 'package:spectraven/features/explore_events/browse_event/widgets/event_video_feed.dart';
 
 class BrowseEventPage extends StatefulWidget {
   final String eventId;
@@ -234,8 +233,11 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                               ),
                             ],
                           ),
-                          // Attached Video
-                          _buildAttachedVideoRow(event.id),
+                          // Event Videos
+                          EventVideoFeed(
+                            eventId: event.id,
+                            organizerId: event.userId,
+                          ),
                         ],
                       ),
                     ),
@@ -248,75 +250,6 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
             },
           ),
         ),
-    );
-  }
-
-  Widget _buildAttachedVideoRow(String eventId) {
-    return FutureBuilder<QuerySnapshot>(
-      future: FirebaseFirestore.instance
-          .collection('videos')
-          .where('event_id', isEqualTo: eventId)
-          .where(Filter.or(
-            Filter('who_can_see', isEqualTo: 'everyone'),
-            Filter('user.id', isEqualTo: AuthService.me!.uid),
-            Filter('allowed_users', arrayContains: AuthService.me!.uid),
-          ))
-          .limit(1)
-          .get(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const SizedBox.shrink();
-        }
-        final hasVideo =
-            snapshot.hasData && snapshot.data!.docs.isNotEmpty;
-        if (hasVideo) {
-          return GestureDetector(
-            onTap: () {
-              Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => AttachedVideos(eventId: eventId),
-              ));
-            },
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.success,
-                  size: 20,
-                ),
-                SizedBox(width: 8),
-                Text(
-                  'Attached Video',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.success,
-                  ),
-                ),
-              ],
-            ),
-          );
-        } else {
-          return const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.videocam_off_outlined,
-                color: AppColors.textSecondary,
-                size: 20,
-              ),
-              SizedBox(width: 8),
-              Text(
-                'No video attached',
-                style: TextStyle(
-                  fontSize: 17,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          );
-        }
-      },
     );
   }
 
