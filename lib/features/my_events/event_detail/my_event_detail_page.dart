@@ -380,12 +380,11 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
   }
 
   Widget _buildPendingVideos(EventModel event) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
+    return FutureBuilder<QuerySnapshot>(
+      future: FirebaseFirestore.instance
           .collection('videos')
           .where('event_id', isEqualTo: event.id)
-          .orderBy('created_at', descending: true)
-          .snapshots(),
+          .get(),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
         if (docs.isEmpty) return const SizedBox.shrink();
@@ -397,6 +396,9 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
             .toList();
 
         if (videos.isEmpty) return const SizedBox.shrink();
+
+        // Sort client-side by createdAt descending
+        videos.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
