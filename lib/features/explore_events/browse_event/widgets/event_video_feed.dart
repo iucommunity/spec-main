@@ -40,19 +40,21 @@ class _EventVideoFeedState extends State<EventVideoFeed> {
     final snapshot = await FirebaseFirestore.instance
         .collection('videos')
         .where('event_id', isEqualTo: widget.eventId)
-        .where('publish_status', isEqualTo: 'approved')
         .where(Filter.or(
           Filter('who_can_see', isEqualTo: 'everyone'),
           Filter('user.id', isEqualTo: _me),
           Filter('allowed_users', arrayContains: _me),
         ))
         .orderBy('score', descending: true)
-        .limit(10)
+        .limit(20)
         .get();
 
     return snapshot.docs
-        .map((doc) =>
-            VideoModel.fromJson(doc.data(), doc.id))
+        .map((doc) => VideoModel.fromJson(doc.data(), doc.id))
+        .where((v) =>
+            (v.publishStatus == 'approved') ||
+            (v.publishStatus != 'approved' && v.user.id == _me))
+        .take(10)
         .toList();
   }
 

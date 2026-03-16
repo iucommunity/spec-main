@@ -384,7 +384,6 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
       stream: FirebaseFirestore.instance
           .collection('videos')
           .where('event_id', isEqualTo: event.id)
-          .where('publish_status', isEqualTo: 'pending_approval')
           .orderBy('created_at', descending: true)
           .snapshots(),
       builder: (context, snapshot) {
@@ -394,7 +393,10 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
         final videos = docs
             .map((doc) =>
                 VideoModel.fromJson(doc.data() as Map<String, dynamic>, doc.id))
+            .where((v) => v.publishStatus == 'pending_approval')
             .toList();
+
+        if (videos.isEmpty) return const SizedBox.shrink();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
