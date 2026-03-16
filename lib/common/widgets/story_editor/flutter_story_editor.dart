@@ -41,8 +41,14 @@ class FlutterStoryEditor extends StatefulWidget {
   final XFile video; // Holds the files selected for editing.
   final FlutterStoryEditorController
       controller; // Custom controller for managing editor state.
+  final String? eventId;
+  final String? eventName;
   const FlutterStoryEditor(
-      {super.key, required this.video, required this.controller});
+      {super.key,
+      required this.video,
+      required this.controller,
+      this.eventId,
+      this.eventName});
 
   @override
   State<FlutterStoryEditor> createState() => _FlutterStoryEditorState();
@@ -175,7 +181,11 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
   void onCompleted(String path) {
     _isExporting.value = false;
     if (!mounted) return;
-    context.push('/post_video', extra: {'videoPath': path});
+    context.push('/post_video', extra: {
+      'videoPath': path,
+      'eventId': widget.eventId,
+      'eventName': widget.eventName,
+    });
   }
 
   String formatter(Duration duration) =>
@@ -199,7 +209,11 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
       log('FFmpeg not available on iOS simulator - using original video');
       // On simulator, just navigate with original video (no processing)
       if (!mounted) return;
-      context.push('/post_video', extra: {'videoPath': widget.video.path});
+      context.push('/post_video', extra: {
+        'videoPath': widget.video.path,
+        'eventId': widget.eventId,
+        'eventName': widget.eventName,
+      });
       return;
     }
 

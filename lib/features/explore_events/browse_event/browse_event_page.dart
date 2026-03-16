@@ -16,6 +16,7 @@ import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/explore_events/browse_event/widgets/purchase_dialog.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/features/explore_events/browse_event/widgets/event_video_feed.dart';
 
 class BrowseEventPage extends StatefulWidget {
@@ -237,6 +238,9 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                           EventVideoFeed(
                             eventId: event.id,
                             organizerId: event.userId,
+                            isAttendee: event.recentAttendees.any(
+                              (a) => a.id == AuthService.me!.uid,
+                            ),
                           ),
                         ],
                       ),

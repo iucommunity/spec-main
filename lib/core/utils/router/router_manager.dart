@@ -275,13 +275,24 @@ final class RouterManager {
         ),
         GoRoute(
             path: '/record_video',
-            builder: (context, state) => RecordVideo(),
+            builder: (context, state) {
+              final extra = state.extra as Map<String, dynamic>?;
+              return RecordVideo(
+                eventId: extra?['eventId'] as String?,
+                eventName: extra?['eventName'] as String?,
+              );
+            },
             routes: [
               GoRoute(
                 path: 'edit',
-                builder: (context, state) => ExploreVideoEdit(
-                  file: (state.extra as Map<String, dynamic>)['file'],
-                ),
+                builder: (context, state) {
+                  final extra = state.extra as Map<String, dynamic>;
+                  return ExploreVideoEdit(
+                    file: extra['file'],
+                    eventId: extra['eventId'] as String?,
+                    eventName: extra['eventName'] as String?,
+                  );
+                },
               )
             ]),
         GoRoute(
@@ -296,8 +307,14 @@ final class RouterManager {
         ),
         GoRoute(
             path: '/post_video',
-            builder: (context, state) => PostVideo(
-                videoPath: (state.extra as Map<String, dynamic>)['videoPath']),
+            builder: (context, state) {
+              final extra = state.extra as Map<String, dynamic>;
+              return PostVideo(
+                videoPath: extra['videoPath'],
+                eventId: extra['eventId'] as String?,
+                eventName: extra['eventName'] as String?,
+              );
+            },
             routes: [
               GoRoute(
                 path: 'privacy_setting',

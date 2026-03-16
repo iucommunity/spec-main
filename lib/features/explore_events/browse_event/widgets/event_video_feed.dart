@@ -13,11 +13,13 @@ import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_pa
 class EventVideoFeed extends StatefulWidget {
   final String eventId;
   final String organizerId;
+  final bool isAttendee;
 
   const EventVideoFeed({
     super.key,
     required this.eventId,
     required this.organizerId,
+    this.isAttendee = false,
   });
 
   @override
@@ -26,14 +28,12 @@ class EventVideoFeed extends StatefulWidget {
 
 class _EventVideoFeedState extends State<EventVideoFeed> {
   late Future<List<VideoModel>> _videosFuture;
-  late Future<bool> _isAttendeeFuture;
   final _me = AuthService.me!.uid;
 
   @override
   void initState() {
     super.initState();
     _videosFuture = _fetchVideos();
-    _isAttendeeFuture = _checkIsAttendee();
   }
 
   Future<List<VideoModel>> _fetchVideos() async {
@@ -53,18 +53,6 @@ class _EventVideoFeedState extends State<EventVideoFeed> {
         .map((doc) =>
             VideoModel.fromJson(doc.data(), doc.id))
         .toList();
-  }
-
-  Future<bool> _checkIsAttendee() async {
-    if (_me == widget.organizerId) return false;
-    final snapshot = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(_me)
-        .collection('tickets')
-        .where('event.id', isEqualTo: widget.eventId)
-        .limit(1)
-        .get();
-    return snapshot.docs.isNotEmpty;
   }
 
   @override
@@ -162,44 +150,39 @@ class _EventVideoFeedState extends State<EventVideoFeed> {
               ),
 
             // Submit Video button for attendees
-            FutureBuilder<bool>(
-              future: _isAttendeeFuture,
-              builder: (context, attendeeSnapshot) {
-                if (attendeeSnapshot.data != true) {
-                  return const SizedBox.shrink();
-                }
-                return GestureDetector(
-                  onTap: () => context.push('/record_video'),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: 8,
-                      children: [
-                        Icon(Icons.videocam_rounded,
-                            size: 20, color: AppColors.primary),
-                        Text(
-                          'Record a Video',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
+            if (widget.isAttendee && _me != widget.organizerId)
+              GestureDetector(
+                onTap: () => context.push('/record_video', extra: {
+                  'eventId': widget.eventId,
+                }),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.3),
                     ),
                   ),
-                );
-              },
-            ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 8,
+                    children: [
+                      Icon(Icons.videocam_rounded,
+                          size: 20, color: AppColors.primary),
+                      Text(
+                        'Record a Video',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         );
       },

@@ -6,7 +6,14 @@ import 'package:image_picker/image_picker.dart';
 
 class ExploreVideoEdit extends StatefulWidget {
   final XFile file;
-  const ExploreVideoEdit({required this.file, super.key});
+  final String? eventId;
+  final String? eventName;
+  const ExploreVideoEdit({
+    required this.file,
+    this.eventId,
+    this.eventName,
+    super.key,
+  });
 
   @override
   _ExploreVideoEditState createState() => _ExploreVideoEditState();
@@ -30,6 +37,8 @@ class _ExploreVideoEditState extends State<ExploreVideoEdit> {
     return FlutterStoryEditor(
       controller: controller,
       video: widget.file,
+      eventId: widget.eventId,
+      eventName: widget.eventName,
     );
   }
 }

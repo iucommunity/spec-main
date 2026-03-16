@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
@@ -23,7 +25,14 @@ import 'package:percent_indicator/circular_percent_indicator.dart';
 
 class PostVideo extends StatefulWidget {
   final String videoPath;
-  const PostVideo({super.key, required this.videoPath});
+  final String? eventId;
+  final String? eventName;
+  const PostVideo({
+    super.key,
+    required this.videoPath,
+    this.eventId,
+    this.eventName,
+  });
   @override
   PostVideoState createState() => PostVideoState();
 }
@@ -36,11 +45,31 @@ class PostVideoState extends State<PostVideo> {
   double progress = 0;
   EventModel? attachedEvent;
   bool isPosting = false;
+  bool _eventLocked = false;
 
   @override
   void initState() {
     super.initState();
     descriptionController = TextEditingController();
+    if (widget.eventId != null) {
+      _eventLocked = true;
+      _loadPreAttachedEvent();
+    }
+  }
+
+  Future<void> _loadPreAttachedEvent() async {
+    final doc = await FirebaseFirestore.instance
+        .collection('events')
+        .doc(widget.eventId)
+        .get();
+    if (doc.exists && mounted) {
+      setState(() {
+        attachedEvent = EventModel.fromMap(
+          doc.data() as Map<String, dynamic>,
+          doc.id,
+        );
+      });
+    }
   }
 
   @override
@@ -73,38 +102,46 @@ class PostVideoState extends State<PostVideo> {
                       const SizedBox(height: AppSpacing.xxl),
                       Divider(color: AppColors.divider, height: 1),
                       const SizedBox(height: AppSpacing.xxl),
-                      _buildOptionRow(
-                        icon: IconlyLight.paper_negative,
-                        label: attachedEvent == null
-                            ? 'Attach Event'
-                            : 'Attached (${attachedEvent!.name})',
-                        onTap: () {
-                          if (FocusScope.of(context).hasFocus) {
-                            FocusScope.of(context).unfocus();
-                          } else {
-                            AppHelper.showPopup(
-                                context, const EventSelectModal(),
-                                onPop: (data) {
-                              if (mounted) {
-                                setState(() {
-                                  attachedEvent = data;
-                                });
-                              }
-                            });
-                          }
-                        },
-                        trailing: attachedEvent != null
-                            ? GestureDetector(
-                                onTap: () {
+                      if (_eventLocked)
+                        _buildOptionRow(
+                          icon: IconlyLight.paper_negative,
+                          label: attachedEvent != null
+                              ? 'Event: ${attachedEvent!.name}'
+                              : 'Loading event...',
+                        )
+                      else
+                        _buildOptionRow(
+                          icon: IconlyLight.paper_negative,
+                          label: attachedEvent == null
+                              ? 'Attach Event'
+                              : 'Attached (${attachedEvent!.name})',
+                          onTap: () {
+                            if (FocusScope.of(context).hasFocus) {
+                              FocusScope.of(context).unfocus();
+                            } else {
+                              AppHelper.showPopup(
+                                  context, const EventSelectModal(),
+                                  onPop: (data) {
+                                if (mounted) {
                                   setState(() {
-                                    attachedEvent = null;
+                                    attachedEvent = data;
                                   });
-                                },
-                                child: const Icon(Icons.close_rounded,
-                                    color: AppColors.textMuted, size: 20))
-                            : const Icon(Icons.keyboard_arrow_right_rounded,
-                                color: AppColors.textMuted, size: 22),
-                      ),
+                                }
+                              });
+                            }
+                          },
+                          trailing: attachedEvent != null
+                              ? GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      attachedEvent = null;
+                                    });
+                                  },
+                                  child: const Icon(Icons.close_rounded,
+                                      color: AppColors.textMuted, size: 20))
+                              : const Icon(Icons.keyboard_arrow_right_rounded,
+                                  color: AppColors.textMuted, size: 22),
+                        ),
                       const SizedBox(height: AppSpacing.sm),
                       _buildOptionRow(
                         icon: IconlyLight.chat,

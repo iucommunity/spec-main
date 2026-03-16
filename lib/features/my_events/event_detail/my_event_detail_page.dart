@@ -342,7 +342,10 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
         // Record Event Video button (organizer only)
         if (isEditable)
           GestureDetector(
-            onTap: () => context.push('/record_video'),
+            onTap: () => context.push('/record_video', extra: {
+              'eventId': event.id,
+              'eventName': event.name,
+            }),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 14),

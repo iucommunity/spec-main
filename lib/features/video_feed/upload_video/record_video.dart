@@ -10,8 +10,10 @@ import 'package:video_player/video_player.dart';
 
 /// Camera example home widget.
 class RecordVideo extends StatefulWidget {
+  final String? eventId;
+  final String? eventName;
   /// Default Constructor
-  const RecordVideo({super.key});
+  const RecordVideo({super.key, this.eventId, this.eventName});
 
   @override
   State<RecordVideo> createState() {
@@ -587,8 +589,11 @@ class _RecordVideoState extends State<RecordVideo>
       }
       if (file != null) {
         videoFile = file;
-        context
-            .pushReplacement('/record_video/edit', extra: {'file': videoFile});
+        context.pushReplacement('/record_video/edit', extra: {
+          'file': videoFile,
+          'eventId': widget.eventId,
+          'eventName': widget.eventName,
+        });
       }
     });
   }
