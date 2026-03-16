@@ -90,13 +90,21 @@ const createVideo = onCall(
         const userDoc = db.collection("users").doc(req.auth.uid);
         const userData = await transaction.get(userDoc);
         if (!userData.exists) throw new UserNotFound();
-        // Determine publish_status for event-attached videos
+        // Determine publish_status and ensure organizer can see event videos
       let publishStatus = "approved";
+      const finalAllowedUsers = [...allowedUsers];
       if (eventId) {
         const eventDoc = await transaction.get(db.collection("events").doc(eventId));
-        if (eventDoc.exists && eventDoc.data().user_id !== req.auth.uid) {
-          // Attendee video: requires organizer approval
-          publishStatus = "pending_approval";
+        if (eventDoc.exists) {
+          const organizerId = eventDoc.data().user_id;
+          if (organizerId !== req.auth.uid) {
+            // Attendee video: requires organizer approval
+            publishStatus = "pending_approval";
+          }
+          // Add organizer to allowed_users so they can always query event videos
+          if (!finalAllowedUsers.includes(organizerId)) {
+            finalAllowedUsers.push(organizerId);
+          }
         }
       }
 
@@ -115,7 +123,7 @@ const createVideo = onCall(
           total_likes: 0,
           score: 0.0,
           allow_comments: allowComments,
-          allowed_users: allowedUsers,
+          allowed_users: finalAllowedUsers,
           who_can_see: whoCanSee,
           video_status: isLive ? "idle" : "pending",
           publish_status: publishStatus,

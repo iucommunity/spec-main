@@ -283,16 +283,74 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
             color: AppColors.textPrimary,
           ),
         ),
-        // Video count indicator
-        FutureBuilder<AggregateQuerySnapshot>(
-          future: FirebaseFirestore.instance
-              .collection('videos')
-              .where('event_id', isEqualTo: event.id)
-              .count()
-              .get(),
-          builder: (context, snapshot) {
-            final count = snapshot.data?.count ?? 0;
-            return GestureDetector(
+        // Video count + pending approval
+        _buildVideoCountAndPending(event),
+        // Record Event Video button (organizer only)
+        if (isEditable)
+          GestureDetector(
+            onTap: () => context.push('/record_video', extra: {
+              'eventId': event.id,
+              'eventName': event.name,
+            }),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                gradient: AppGradients.primary,
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                boxShadow: AppEffects.glowShadow,
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 8,
+                children: [
+                  Icon(Icons.videocam_rounded, size: 20, color: Colors.white),
+                  Text(
+                    'Record Event Video',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildVideoCountAndPending(EventModel event) {
+    final me = AuthService.me!.uid;
+    return FutureBuilder<QuerySnapshot>(
+      future: FirebaseFirestore.instance
+          .collection('videos')
+          .where('event_id', isEqualTo: event.id)
+          .where(Filter.or(
+            Filter('who_can_see', isEqualTo: 'everyone'),
+            Filter('user.id', isEqualTo: me),
+            Filter('allowed_users', arrayContains: me),
+          ))
+          .get(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? [];
+        final allVideos = docs
+            .map((doc) =>
+                VideoModel.fromJson(doc.data() as Map<String, dynamic>, doc.id))
+            .toList();
+        final count = allVideos.length;
+        final pendingVideos = allVideos
+            .where((v) => v.publishStatus == 'pending_approval')
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            // Video count indicator
+            GestureDetector(
               onTap: count > 0
                   ? () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => AttachedVideos(eventId: event.id),
@@ -338,81 +396,19 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                   ],
                 ),
               ),
-            );
-          },
-        ),
-        // Pending approval videos (organizer only)
-        if (isEditable) _buildPendingVideos(event),
-        // Record Event Video button (organizer only)
-        if (isEditable)
-          GestureDetector(
-            onTap: () => context.push('/record_video', extra: {
-              'eventId': event.id,
-              'eventName': event.name,
-            }),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                gradient: AppGradients.primary,
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                boxShadow: AppEffects.glowShadow,
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 8,
-                children: [
-                  Icon(Icons.videocam_rounded, size: 20, color: Colors.white),
-                  Text(
-                    'Record Event Video',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
             ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildPendingVideos(EventModel event) {
-    return FutureBuilder<QuerySnapshot>(
-      future: FirebaseFirestore.instance
-          .collection('videos')
-          .where('event_id', isEqualTo: event.id)
-          .get(),
-      builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? [];
-        if (docs.isEmpty) return const SizedBox.shrink();
-
-        final videos = docs
-            .map((doc) =>
-                VideoModel.fromJson(doc.data() as Map<String, dynamic>, doc.id))
-            .where((v) => v.publishStatus == 'pending_approval')
-            .toList();
-
-        if (videos.isEmpty) return const SizedBox.shrink();
-
-        // Sort client-side by createdAt descending
-        videos.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
-          children: [
-            Text(
-              'Pending Approval (${videos.length})',
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.warning,
+            // Pending approval section
+            if (isEditable && pendingVideos.isNotEmpty) ...[
+              Text(
+                'Pending Approval (${pendingVideos.length})',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.warning,
+                ),
               ),
-            ),
-            ...videos.map((video) => _buildPendingVideoRow(video)),
+              ...pendingVideos.map((video) => _buildPendingVideoRow(video)),
+            ],
           ],
         );
       },
