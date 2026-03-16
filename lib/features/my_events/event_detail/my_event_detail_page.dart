@@ -344,6 +344,10 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
             .where((v) => v.publishStatus == 'pending_approval')
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final publishedVideos = allVideos
+            .where((v) => v.publishStatus == 'approved')
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -408,6 +412,18 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                 ),
               ),
               ...pendingVideos.map((video) => _buildPendingVideoRow(video)),
+            ],
+            // Published videos with delete option
+            if (isEditable && publishedVideos.isNotEmpty) ...[
+              Text(
+                'Published Videos (${publishedVideos.length})',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              ...publishedVideos.map((video) => _buildPublishedVideoRow(video)),
             ],
           ],
         );
@@ -479,6 +495,64 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
               ),
               child: const Icon(Icons.close_rounded,
                   size: 20, color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPublishedVideoRow(VideoModel video) {
+    final isOrganizerVideo = video.user.id == AuthService.me!.uid;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        border: Border.all(color: AppColors.glassBorder),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(
+                  isOrganizerVideo
+                      ? 'Ad Video'
+                      : '${video.user.firstName} ${video.user.lastName}',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  video.description,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () => _deleteVideo(video.id),
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(IconlyLight.delete,
+                  size: 18, color: AppColors.error),
             ),
           ),
         ],

@@ -93,10 +93,13 @@ const createVideo = onCall(
         // Determine publish_status and ensure organizer can see event videos
       let publishStatus = "approved";
       const finalAllowedUsers = [...allowedUsers];
+      let eventData = null;
+      let organizerId = null;
       if (eventId) {
         const eventDoc = await transaction.get(db.collection("events").doc(eventId));
         if (eventDoc.exists) {
-          const organizerId = eventDoc.data().user_id;
+          eventData = eventDoc.data();
+          organizerId = eventData.user_id;
           if (organizerId !== req.auth.uid) {
             // Attendee video: requires organizer approval
             publishStatus = "pending_approval";
@@ -133,6 +136,30 @@ const createVideo = onCall(
           data["live_stream_id"] = result.id;
         }
         transaction.create(videoDoc, data);
+
+        // Notify organizer when attendee submits a video
+        if (publishStatus === "pending_approval" && organizerId) {
+          const notifRef = db
+              .collection("users")
+              .doc(organizerId)
+              .collection("notifications")
+              .doc(`video_submission_${videoDoc.id}`);
+          transaction.create(notifRef, {
+            created_at: FieldValue.serverTimestamp(),
+            read: false,
+            type: "video_submission",
+            message: `${userData.data().first_name} ${userData.data().last_name} submitted a video for ${eventData.name}`,
+            data: {
+              video_id: videoDoc.id,
+              event_id: eventId,
+              event_name: eventData.name,
+              submitter_id: req.auth.uid,
+              submitter_first_name: userData.data().first_name,
+              submitter_last_name: userData.data().last_name,
+              submitter_avatar_url: userData.data().avatar_url,
+            },
+          });
+        }
       });
       if (isLive) {
         return {
@@ -355,7 +382,50 @@ const rejectVideo = onCall(
         throw new PermissionDenied();
       }
 
-      await videoDoc.ref.update({publish_status: "rejected"});
+      // Fully delete the video (Mux + Storage + Firestore)
+      if (video.asset_id) {
+        try {
+          const muxClient = new Mux({
+            tokenId: process.env.MUX_TOKEN_ID,
+            tokenSecret: process.env.MUX_TOKEN_SECRET,
+          });
+          await muxClient.video.assets.delete(video.asset_id);
+        } catch (e) {
+          console.error("Failed to delete Mux asset:", e);
+        }
+      }
+      if (video.live_stream_id) {
+        try {
+          const muxClient = new Mux({
+            tokenId: process.env.MUX_TOKEN_ID,
+            tokenSecret: process.env.MUX_TOKEN_SECRET,
+          });
+          await muxClient.video.liveStreams.delete(video.live_stream_id);
+        } catch (e) {
+          console.error("Failed to delete Mux live stream:", e);
+        }
+      }
+      try {
+        const file = getStorage().bucket().file("videos/" + videoId + ".png");
+        await file.delete();
+      } catch (e) {
+        console.error("Failed to delete thumbnail:", e);
+      }
+      const batch = db.batch();
+      const comments = await videoDoc.ref.collection("comments").get();
+      comments.docs.forEach((doc) => batch.delete(doc.ref));
+      const likes = await videoDoc.ref.collection("likes").get();
+      likes.docs.forEach((doc) => batch.delete(doc.ref));
+      batch.delete(videoDoc.ref);
+      await batch.commit();
+
+      const feedDocs = await db.collectionGroup("feeds")
+          .where("id", "==", videoId).get();
+      if (!feedDocs.empty) {
+        const feedBatch = db.batch();
+        feedDocs.docs.forEach((doc) => feedBatch.delete(doc.ref));
+        await feedBatch.commit();
+      }
     }),
 );
 

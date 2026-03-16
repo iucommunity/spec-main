@@ -3,6 +3,7 @@ import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/core/services/video_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
@@ -145,6 +146,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
         context.push('/marketplace/vendor/booking/$bookingId');
         return;
       }
+    }
+
+    // Video submission — organizer can accept or decline
+    if (type == 'video_submission') {
+      final reviewed = data['reviewed'] == true;
+      if (reviewed) return;
+      final notifData = data['data'] as Map<String, dynamic>? ?? {};
+      _showVideoSubmissionDialog(notifData, docRef);
+      return;
     }
 
     // Cancelled event — navigate to accepted invitations
@@ -340,7 +350,123 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'booking_payout' => Icons.account_balance_wallet_rounded,
       'event_review' => Icons.star_outline_rounded,
       'service_review' => Icons.rate_review_outlined,
+      'video_submission' => Icons.videocam_rounded,
       _ => null,
     };
+  }
+
+  void _showVideoSubmissionDialog(
+      Map<String, dynamic> data, DocumentReference docRef) {
+    final videoId = data['video_id'] as String?;
+    final submitterName =
+        '${data['submitter_first_name'] ?? ''} ${data['submitter_last_name'] ?? ''}'
+            .trim();
+    final eventName = data['event_name'] as String? ?? 'your event';
+
+    AppHelper.showPopup(
+      context,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.videocam_rounded, size: 40, color: AppColors.primary),
+          const SizedBox(height: 16),
+          const Text(
+            'Video Submission',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '$submitterName submitted a video for "$eventName"',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            spacing: 12,
+            children: [
+              // Decline
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    Navigator.of(context).pop('decline');
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      border: Border.all(
+                          color: AppColors.error.withValues(alpha: 0.3)),
+                    ),
+                    child: const Text(
+                      'Decline',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Accept
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    Navigator.of(context).pop('accept');
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      gradient: AppGradients.primary,
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                    ),
+                    child: const Text(
+                      'Accept',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      onPop: (result) async {
+        if (result == null || videoId == null) return;
+        AppHelper.setShowLoading(true);
+        try {
+          if (result == 'accept') {
+            await VideoService.approveVideo(videoId);
+          } else if (result == 'decline') {
+            await VideoService.rejectVideo(videoId);
+          }
+          await docRef.update({'reviewed': true});
+        } catch (e) {
+          if (mounted) {
+            AppHelper.showAlert(
+              context: context,
+              content: 'Failed to ${result == 'accept' ? 'approve' : 'decline'} video',
+            );
+          }
+        } finally {
+          AppHelper.setShowLoading(false);
+        }
+      },
+    );
   }
 }
