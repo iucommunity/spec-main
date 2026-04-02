@@ -10,6 +10,7 @@ import 'package:spectraven/core/models/review_model.dart';
 import 'package:spectraven/features/reviews/widgets/review_card.dart';
 import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 
 class ReviewForMe extends StatefulWidget {
   const ReviewForMe({super.key});
@@ -75,6 +76,7 @@ class EventsPage extends StatefulWidget {
 }
 
 class _EventsPageState extends State<EventsPage> {
+  final _anim = ListAnimationTracker();
   final query = FirebaseFirestore.instance
       .collection('events')
       .where(Filter.and(Filter('user_id', isEqualTo: AuthService.me!.uid),
@@ -92,7 +94,7 @@ class _EventsPageState extends State<EventsPage> {
         emptyBuilder: (context) => const NoDataWidget(text: 'No Events'),
         itemBuilder: (context, snapshot) {
           final event = EventModel.fromMap(snapshot.data(), snapshot.id);
-          return GestureDetector(
+          return _anim.wrap(GestureDetector(
               onTap: () {
                 widget.onEventSelected(event);
               },
@@ -122,7 +124,7 @@ class _EventsPageState extends State<EventsPage> {
                           Text(event.venueTitle ?? "Not Set",
                               style: TextStyles.date)
                         ]),
-                      ])));
+                      ]))));
         },
         separatorBuilder: (context, index) => const SizedBox(height: 12));
   }
@@ -138,6 +140,7 @@ class ReviewsPage extends StatefulWidget {
 }
 
 class _ReviewsPageState extends State<ReviewsPage> {
+  final _anim = ListAnimationTracker();
   late Query query;
 
   @override
@@ -159,12 +162,12 @@ class _ReviewsPageState extends State<ReviewsPage> {
         loadingBuilder: (context) => const LoadingOverlay(),
         errorBuilder: (context, obj, trace) => const NoDataWidget(),
         emptyBuilder: (context) => const NoDataWidget(text: 'No Reviews'),
-        itemBuilder: (context, snapshot) => GestureDetector(
+        itemBuilder: (context, snapshot) => _anim.wrap(GestureDetector(
             child: ReviewCard(
                 event: widget.event,
                 review: ReviewModel.fromMap(
                     snapshot.data() as Map<String, dynamic>, snapshot.id),
-                showEventName: false)),
+                showEventName: false))),
         separatorBuilder: (context, index) => const SizedBox(height: 12));
   }
 }

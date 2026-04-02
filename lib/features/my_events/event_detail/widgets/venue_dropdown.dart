@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
-import 'package:spectraven/common/components/gradient_button.dart';
 import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/models/custom_venue_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/create_custom_venue.dart';
@@ -23,7 +22,7 @@ class VenueDropdown extends StatefulWidget {
 
 class _VenueDropdownState extends State<VenueDropdown> {
   List<CustomVenueModel> customVenues = [];
-  String? venueId;
+  String? venueId = null;
   StreamSubscription? subscription;
   final GlobalKey<CustomDropdownState> key = GlobalKey<CustomDropdownState>();
   @override
@@ -47,7 +46,7 @@ class _VenueDropdownState extends State<VenueDropdown> {
         });
       }
     } catch (e) {
-      print('Failed to get venues $e');
+      debugPrint('Failed to get venues: $e');
     }
   }
 
@@ -59,7 +58,12 @@ class _VenueDropdownState extends State<VenueDropdown> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
+    return Column(spacing: 20, children: [
+      const Text('Select Venue',
+          style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary)),
       CustomDropdown(
           key: key,
           onSelected: (val) {
@@ -70,7 +74,6 @@ class _VenueDropdownState extends State<VenueDropdown> {
           options: customVenues
               .map((venue) => MapEntry(venue.title, venue.id))
               .toList()),
-      const SizedBox(height: 20),
       GestureDetector(
           onTap: () {
             AppHelper.showPopup(context, const CustomVenueInfoWidget(),
@@ -84,12 +87,23 @@ class _VenueDropdownState extends State<VenueDropdown> {
               }
             });
           },
-          child: const Text("Add a custom venue",
-              style: TextStyle(
-                  color: ColorConstants.primaryBlue,
-                  decoration: TextDecoration.underline,
-                  decorationColor: ColorConstants.primaryBlue))),
-      const SizedBox(height: 38),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              const Icon(Icons.add_circle_outline,
+                  color: AppColors.primary, size: 18),
+              Text("Add a custom venue",
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.primary,
+                      decoration: TextDecoration.underline,
+                      decorationColor: AppColors.primary)),
+            ],
+          )),
+      const SizedBox(height: 18),
       MyButton(onPressed: () {
         widget.setCustomVenue(venueId!);
         widget.nextEventPage();

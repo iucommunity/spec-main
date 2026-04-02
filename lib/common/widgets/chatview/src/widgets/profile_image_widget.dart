@@ -81,6 +81,8 @@ class ProfileImageWidget extends StatelessWidget {
             imageUrl: imageUrl ?? defaultAvatarImage,
             height: radius,
             width: radius,
+            memCacheHeight: (radius * 2).toInt(),
+            memCacheWidth: (radius * 2).toInt(),
             fit: BoxFit.cover,
             progressIndicatorBuilder: networkImageProgressIndicatorBuilder,
             errorWidget: networkImageErrorBuilder ?? _networkImageErrorWidget,

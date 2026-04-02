@@ -20,7 +20,7 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
   DateTime end = DateTime.now();
   bool supportUSD = false,
       supportUSDC = false,
-      onboardingFinished = AuthService.meDetail!.onboardingFinished;
+      onboardingFinished = AuthService.meDetail?.onboardingFinished ?? false;
   List<String> eventTypes = const [
     'Music & Concerts',
     'Sports & Fitness',
@@ -37,19 +37,32 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
   final TextEditingController priceController = TextEditingController();
 
   final TextEditingController ticketCountController = TextEditingController();
+  final TextEditingController ticketDescriptionController =
+      TextEditingController();
+  final TextEditingController minAttendanceController = TextEditingController();
   final List<Ticket> _tickets = [];
 
   void _addTicket() {
-    if (payType == null) return;
+    if (payType == null) {
+      AppHelper.showAlert(
+        context: context,
+        content: 'Please select a payment option (USD or USDC) before adding tickets',
+      );
+      return;
+    }
     final String ticketCount = ticketCountController.text;
     final String price = priceController.text;
     if (ticketCount.isEmpty || price.isEmpty) return;
     setState(() {
-      _tickets.add(
-          Ticket(price: double.parse(price), quantity: int.parse(ticketCount)));
+      _tickets.add(Ticket(
+        price: double.parse(price),
+        quantity: int.parse(ticketCount),
+        description: ticketDescriptionController.text.trim(),
+      ));
     });
     ticketCountController.clear();
     priceController.clear();
+    ticketDescriptionController.clear();
   }
 
   determinePayType() {
@@ -133,9 +146,23 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
           AppHelper.showAlert(
               context: context, content: 'Please enter a max ticket count');
           return;
+        } else if (minAttendanceController.text.isEmpty) {
+          AppHelper.showAlert(
+              context: context, content: 'Please enter a minimum attendance percentage');
+          return;
         }
       }
     }
+    final result = await AppHelper.showAlert(
+      barrierDismissible: false,
+      context: context,
+      title: 'Heads Up',
+      content:
+          'Please note that images, title, description, venue, and date & time can\'t be updated after 2 days before the event start time. Please make sure everything looks good!',
+      showCancelButton: true,
+    );
+    if (result == 'Cancel' || result == null || !mounted) return;
+
     AppHelper.setShowLoading(true);
     List<String> urls = [];
     String eventId = FirebaseFirestore.instance.collection('events').doc().id;
@@ -164,6 +191,9 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
         maxTicketsPerUser: maxTicketsController.text.isEmpty
             ? null
             : int.parse(maxTicketsController.text),
+        minAttendancePercent: minAttendanceController.text.isEmpty
+            ? null
+            : int.parse(minAttendanceController.text),
         payType: payType,
         visibility: visibility!,
       );

@@ -1,13 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:spectraven/common/widgets/no_data_widget.dart';
+import 'package:iconly/iconly.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
 import 'package:flutter/material.dart';
 import 'package:preload_page_view/preload_page_view.dart';
 
 class FollowingVideoPage extends StatefulWidget {
-  const FollowingVideoPage({super.key});
+  final VoidCallback? onTapCamera;
+  const FollowingVideoPage({super.key, this.onTapCamera});
 
   @override
   _FollowingVideoPageState createState() => _FollowingVideoPageState();
@@ -50,7 +52,7 @@ class _FollowingVideoPageState extends State<FollowingVideoPage> {
         }
       }
     } catch (e) {
-      print('---------------Failed to load videos $e');
+      debugPrint('Failed to load videos: $e');
     } finally {
       isLoading = false;
       if (!isInitialized && mounted) {
@@ -70,7 +72,7 @@ class _FollowingVideoPageState extends State<FollowingVideoPage> {
   @override
   Widget build(BuildContext context) {
     return videos.isEmpty && isInitialized
-        ? const NoDataWidget(text: 'No Videos from People You Follow')
+        ? _buildEmptyState()
         : PreloadPageView.builder(
             preloadPagesCount: 5,
             controller: controller,
@@ -86,5 +88,47 @@ class _FollowingVideoPageState extends State<FollowingVideoPage> {
             },
             itemBuilder: (context, index) => VideoItemPage(
                 video: videos[index], play: index == currentPage));
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.inbox_rounded, size: 48, color: AppColors.textMuted),
+          const SizedBox(height: 12),
+          const Text(
+            'No Videos from People You Follow',
+            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+          ),
+          if (widget.onTapCamera != null) ...[
+            const SizedBox(height: 24),
+            GestureDetector(
+              onTap: widget.onTapCamera,
+              child: Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.3),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.12),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                      blurRadius: 10,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+                child: const Icon(IconlyBold.camera,
+                    color: Colors.white, size: 28),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

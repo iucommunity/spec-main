@@ -8,9 +8,11 @@ import 'package:firebase_storage/firebase_storage.dart';
 
 class UserService {
   static Future<bool> checkProfileCompleted() async {
+    final uid = AuthService.me?.uid;
+    if (uid == null) return false;
     final userDoc = await FirebaseFirestore.instance
         .collection('users')
-        .doc(AuthService.me!.uid)
+        .doc(uid)
         .get();
     if (!userDoc.exists) return false;
     return userDoc.data()!['profile_completed'] != null;
@@ -57,17 +59,21 @@ class UserService {
     File? newImage,
     String? currentAvatarUrl,
   }) async {
-    final LocationService locationService = LocationService();
-    final coordinates = await locationService
+    final LocationService _locationService = LocationService();
+    final coordinates = await _locationService
         .getCoordinates('$address $address1, $city, $state, $zipCode');
     if (coordinates == null) {
       throw Exception();
+    }
+    final uid = AuthService.me?.uid;
+    if (uid == null) {
+      throw Exception('User must be authenticated to update profile');
     }
     String avatarUrl = currentAvatarUrl ?? '';
     Reference ref = FirebaseStorage.instance
         .ref()
         .child('user_avatars')
-        .child('${AuthService.me!.uid}.png');
+        .child('$uid.png');
     if (newImage != null) {
       await ref.putFile(newImage);
       avatarUrl = await ref.getDownloadURL();

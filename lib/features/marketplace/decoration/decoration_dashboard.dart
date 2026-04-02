@@ -1,17 +1,15 @@
-import 'package:algoliasearch/algoliasearch.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
-import 'package:spectraven/common/helpers/algolia_search_client.dart';
 
 import 'package:spectraven/common/widgets/PaginatedFirestoreListView.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/common/widgets/searchbar_widget.dart';
 import 'package:spectraven/core/models/decoration_model.dart';
-import 'package:spectraven/common/helpers/hits_page.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/features/marketplace/decoration/decoration_item.dart';
-import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
 class MarketplaceDecoration extends StatefulWidget {
   const MarketplaceDecoration({super.key});
@@ -21,70 +19,70 @@ class MarketplaceDecoration extends StatefulWidget {
 }
 
 class _MarketplaceDecorationState extends State<MarketplaceDecoration> {
-  PagingState<int, DecorationModel> _pagingState = PagingState(
-    hasNextPage: true,
-    isLoading: false,
-  );
   String filter = "";
   bool isFiltering = false;
+  List<DecorationModel> _searchResults = [];
+  bool _isSearching = false;
+  List<DecorationModel>? _allDecorations;
 
   Query query =
       FirebaseFirestore.instance.collection('decorations').orderBy('title');
-  Future<void> _onSearch(int pageKey) async {
-    try {
-      final response = await AlgoliaHelper.searchClient.searchIndex(
-        request: SearchForHits(
-          indexName: 'decorations_index',
-          hitsPerPage: 10,
-          page: pageKey,
-          query: filter,
-          restrictSearchableAttributes: ['title'],
-        ),
-      );
-      final page = HitsPage.fromResponse(response);
-      List<DecorationModel> items;
-      if (page.items.isEmpty) {
-        items = [];
-      } else {
-        items = (await FirebaseFirestore.instance
-                .collection('decorations')
-                .where(FieldPath.documentId, whereIn: page.items)
-                .orderBy('title')
-                .get())
-            .docs
-            .map((doc) => DecorationModel.fromMap(doc.data(), doc.id))
+
+  Future<void> _onSearch() async {
+    final searchTerm = filter.toLowerCase();
+
+    // If we already have cached data, filter locally
+    if (_allDecorations != null) {
+      setState(() {
+        _searchResults = _allDecorations!
+            .where((item) =>
+                item.title.toLowerCase().contains(searchTerm) ||
+                item.description.toLowerCase().contains(searchTerm))
             .toList();
-      }
+      });
+      return;
+    }
+
+    setState(() => _isSearching = true);
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('decorations')
+          .orderBy('title')
+          .get();
+
+      _allDecorations = snapshot.docs
+          .map((doc) => DecorationModel.fromMap(doc.data(), doc.id))
+          .toList();
+
       if (mounted) {
         setState(() {
-          _pagingState = _pagingState.copyWith(
-            pages:
-                page.pageKey == 0 ? [items] : [...?_pagingState.pages, items],
-            keys: page.pageKey == 0
-                ? [page.pageKey]
-                : [...?_pagingState.keys, page.pageKey],
-            hasNextPage: !page.isLastPage,
-            isLoading: false,
-          );
+          _searchResults = _allDecorations!
+              .where((item) =>
+                  item.title.toLowerCase().contains(searchTerm) ||
+                  item.description.toLowerCase().contains(searchTerm))
+              .toList();
+          _isSearching = false;
         });
       }
     } catch (e) {
-      print(e);
-      if (mounted) {
-        setState(() => _pagingState = _pagingState.copyWith(error: e));
-      }
+      debugPrint('Decoration search error: $e');
+      if (mounted) setState(() => _isSearching = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(
-          middle: Text("Decorations"),
+    return AppScaffold(
+        appBar: AppBar(
+          title: const Text('Decorations',
+              style: TextStyle(
+                  color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: AppColors.textPrimary),
         ),
-        child: SafeArea(
-            child: Padding(
-          padding: EdgeInsets.all(24),
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -93,19 +91,18 @@ class _MarketplaceDecorationState extends State<MarketplaceDecoration> {
                 onStop: () {
                   setState(() {
                     isFiltering = false;
+                    _searchResults = [];
                   });
                 },
-                onFilterTap: (query) async {
+                onFilterTap: (query) {
                   filter = query.trim();
-                  setState(() {
-                    _pagingState =
-                        PagingState(hasNextPage: true, isLoading: false);
-                  });
                   if (!isFiltering) {
-                    setState(() {
-                      isFiltering = true;
-                    });
+                    setState(() => isFiltering = true);
                   }
+                  _onSearch();
+                },
+                onMapTap: () {
+                  context.push('/marketplace/decorations/map');
                 },
               ),
               const SizedBox(height: 16),
@@ -119,44 +116,31 @@ class _MarketplaceDecorationState extends State<MarketplaceDecoration> {
                         itemBuilder: (item, index) => DecorationItem(
                           decoration: item,
                           onTap: () {
-                            context.push('/marketplace/decorations/${item.id}');
+                            context
+                                .push('/marketplace/decorations/${item.id}');
                           },
                         ),
                       )
-                    : PagedListView<int, DecorationModel>.separated(
-                        padding: EdgeInsets.only(bottom: 0),
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 12),
-                        state: _pagingState,
-                        fetchNextPage: () {
-                          _onSearch((_pagingState.keys?.last ?? -1) + 1);
-                        },
-                        builderDelegate:
-                            PagedChildBuilderDelegate<DecorationModel>(
-                          noItemsFoundIndicatorBuilder: (_) =>
-                              const NoDataWidget(text: 'No Decorations'),
-                          firstPageErrorIndicatorBuilder: (context) =>
-                              const NoDataWidget(
-                                  text: 'Error loading decorations'),
-                          newPageErrorIndicatorBuilder: (context) =>
-                              const NoDataWidget(
-                                  text: 'Error loading decorations'),
-                          firstPageProgressIndicatorBuilder: (context) =>
-                              const LoadingOverlay(),
-                          newPageProgressIndicatorBuilder: (context) =>
-                              const LoadingOverlay(),
-                          itemBuilder: (_, item, __) => DecorationItem(
-                            decoration: item,
-                            onTap: () {
-                              context
-                                  .push('/marketplace/decorations/${item.id}');
-                            },
-                          ),
-                        ),
-                      ),
+                    : _isSearching
+                        ? const LoadingOverlay()
+                        : _searchResults.isEmpty
+                            ? const NoDataWidget(text: 'No Decorations')
+                            : ListView.separated(
+                                padding: EdgeInsets.zero,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 12),
+                                itemCount: _searchResults.length,
+                                itemBuilder: (_, index) => DecorationItem(
+                                  decoration: _searchResults[index],
+                                  onTap: () {
+                                    context.push(
+                                        '/marketplace/decorations/${_searchResults[index].id}');
+                                  },
+                                ),
+                              ),
               ),
             ],
           ),
-        )));
+        ));
   }
 }

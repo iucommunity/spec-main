@@ -1,16 +1,13 @@
-/**
- * Import function triggers from their respective submodules:
- *
- * const {onCall} = require("firebase-functions/v2/https");
- * const {onDocumentWritten} = require("firebase-functions/v2/firestore");
- *
- * See a full list of supported triggers at https://firebase.google.com/docs/functions
- */
+// index.js
+const {setGlobalOptions} = require("firebase-functions/v2");
 
-const {setGlobalOptions} = require("firebase-functions");
+// Set global defaults (matching your existing settings)
+setGlobalOptions({
+  maxInstances: 10,
+  region: "us-central1", // Matches the screenshot of your existing functions
+});
 
-setGlobalOptions({maxInstances: 10});
-
+// Use this cleaner export style
 module.exports = {
   ...require("./src/schedules"),
   ...require("./src/webhooks"),
@@ -24,4 +21,6 @@ module.exports = {
   ...require("./src/profile"),
   ...require("./src/video_feed"),
   ...require("./src/siwe"),
+  ...require("./src/services/wallet"),
+  ...require("./src/vendor"),
 };

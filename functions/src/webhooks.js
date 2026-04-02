@@ -20,19 +20,21 @@ const StripeConnectWebhook = onRequest(
       const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
         apiVersion: "2024-06-20",
       });
+      if (!process.env.STRIPE_CONNECT_WEBHOOK_SECRET) {
+        logger.error("STRIPE_CONNECT_WEBHOOK_SECRET not configured");
+        return response.sendStatus(500);
+      }
       let event;
-      if (process.env.STRIPE_CONNECT_WEBHOOK_SECRET) {
-        const signature = request.headers["stripe-signature"];
-        try {
-          event = stripe.webhooks.constructEvent(
-              request.rawBody,
-              signature,
-              process.env.STRIPE_CONNECT_WEBHOOK_SECRET,
-          );
-        } catch (err) {
-          console.log(`⚠️  Webhook signature verification failed.`, err.message);
-          return response.sendStatus(400);
-        }
+      const signature = request.headers["stripe-signature"];
+      try {
+        event = stripe.webhooks.constructEvent(
+            request.rawBody,
+            signature,
+            process.env.STRIPE_CONNECT_WEBHOOK_SECRET,
+        );
+      } catch (err) {
+        console.log(`⚠️  Webhook signature verification failed.`, err.message);
+        return response.sendStatus(400);
       }
       switch (event.type) {
         case "account.updated":
@@ -59,19 +61,21 @@ const StripeWebhook = onRequest(
       const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
         apiVersion: "2024-06-20",
       });
+      if (!process.env.STRIPE_WEBHOOK_SECRET) {
+        logger.error("STRIPE_WEBHOOK_SECRET not configured");
+        return response.sendStatus(500);
+      }
       let event;
-      if (process.env.STRIPE_WEBHOOK_SECRET) {
-        const signature = request.headers["stripe-signature"];
-        try {
-          event = stripe.webhooks.constructEvent(
-              request.rawBody,
-              signature,
-              process.env.STRIPE_WEBHOOK_SECRET,
-          );
-        } catch (err) {
-          console.log(`⚠️  Webhook signature verification failed.`, err.message);
-          return response.sendStatus(400);
-        }
+      const signature = request.headers["stripe-signature"];
+      try {
+        event = stripe.webhooks.constructEvent(
+            request.rawBody,
+            signature,
+            process.env.STRIPE_WEBHOOK_SECRET,
+        );
+      } catch (err) {
+        console.log(`⚠️  Webhook signature verification failed.`, err.message);
+        return response.sendStatus(400);
       }
 
       // Handle the event
@@ -113,11 +117,31 @@ const StripeWebhook = onRequest(
               logger.error(`⚠️ Failed to purchase ticket execution.`, e);
               break;
             }
+
             try {
-              const newCharge = await stripe.charges.retrieve(charge.id, {
-                expand: ["balance_transaction"],
-              });
-              const actualAmount = newCharge.balance_transaction.net;
+              // Creator only receives the ticket price (no service/network fees)
+              const creatorAmount = Math.round(parseFloat(price) * parseInt(quantity) * 100);
+
+              // Check if AlchemyWebhook already created a ticket for this tx
+              const existingTicket = await db
+                  .collection("users")
+                  .doc(userId)
+                  .collection("tickets")
+                  .where("transaction_hash", "==", tx.hash)
+                  .limit(1)
+                  .get();
+
+              if (!existingTicket.empty) {
+                // AlchemyWebhook created the ticket first with is_fiat: false.
+                // Update it with the fiat payment fields.
+                await existingTicket.docs[0].ref.update({
+                  actual_amount: creatorAmount,
+                  charge_id: charge.id,
+                  is_fiat: true,
+                });
+                break;
+              }
+
               await db.runTransaction(async (transaction) => {
                 const eventDoc = await transaction.get(
                     db.collection("events").doc(eventId),
@@ -146,17 +170,18 @@ const StripeWebhook = onRequest(
                   used: false,
                   ticket_id: ticketId,
                   quantity: parseInt(quantity),
-                  actual_amount: actualAmount,
+                  actual_amount: creatorAmount,
                   price: parseFloat(price),
                   charge_id: charge.id,
                   is_fiat: true,
                   created_at: admin.firestore.FieldValue.serverTimestamp(),
                 });
+                // Deterministic ID prevents duplicate if both webhooks fire
                 const transactionDocRef = db
                     .collection("users")
                     .doc(userId)
                     .collection("transactions")
-                    .doc();
+                    .doc(`purchase_${docId}`);
                 transaction.set(transactionDocRef, {
                   user_id: userId,
                   event: {
@@ -168,7 +193,7 @@ const StripeWebhook = onRequest(
                   quantity: parseInt(quantity),
                   transaction_hash: tx.hash,
                   price: parseFloat(price),
-                  actual_amount: actualAmount,
+                  actual_amount: creatorAmount,
                   is_fiat: true,
                   created_at: admin.firestore.FieldValue.serverTimestamp(),
                 });
@@ -210,17 +235,31 @@ const AlchemyWebhook = onRequest(async (req, res) => {
             .where("contract_address", "==", contractAddress)
             .get()
       ).docs[0];
-      const userDoc = (
-        await db
-            .collection("users")
-            .where("wallet_address", "==", parsed.args[0])
-            .get()
-      ).docs[0];
+      // Look up user by virtual_wallet_address (fiat) or wallet_address (USDC)
+      const {Filter} = require("firebase-admin/firestore");
+      const userDocs = await db.collection("users")
+          .where(Filter.or(
+              Filter.where("virtual_wallet_address", "==", parsed.args[0]),
+              Filter.where("wallet_address", "==", parsed.args[0]),
+          ))
+          .get();
+      const userDoc = userDocs.docs[0];
       if (eventDoc == undefined || userDoc == undefined) continue;
       if (
         parsed.name === "TicketPurchased" ||
         parsed.name === "TicketRefunded"
       ) {
+        // Skip if StripeWebhook already created a ticket for this transaction
+        if (parsed.name === "TicketPurchased") {
+          const existing = await db
+              .collection("users")
+              .doc(userDoc.id)
+              .collection("tickets")
+              .where("transaction_hash", "==", hash)
+              .limit(1)
+              .get();
+          if (!existing.empty) continue;
+        }
         await admin.firestore().runTransaction(async (transaction) => {
           const doc = await transaction.get(eventDoc.ref);
           const eventData = doc.data();
@@ -244,6 +283,7 @@ const AlchemyWebhook = onRequest(async (req, res) => {
               wallet_address: parsed.args[0],
               event: {
                 id: eventDoc.id,
+                image_url: eventData.image_urls?.[0] ?? "",
                 name: eventData.name,
                 start: eventData.start,
                 end: eventData.end,
@@ -260,18 +300,20 @@ const AlchemyWebhook = onRequest(async (req, res) => {
             });
           }
 
+          // Deterministic ID prevents duplicate if both webhooks fire
+          const txType = parsed.name === "TicketPurchased" ? "purchase" : "refund";
           const transactionDocRef = db
               .collection("users")
               .doc(userDoc.id)
               .collection("transactions")
-              .doc();
+              .doc(`${txType}_${parsed.args[3]}`);
           transaction.set(transactionDocRef, {
             user_id: userDoc.id,
             event: {
               id: eventDoc.id,
               name: eventData.name,
             },
-            type: parsed.name === "TicketPurchased" ? "purchase" : "refund",
+            type: txType,
             transaction_hash: hash,
             quantity: parsed.args[2],
             price: eventData.tickets[parsed.args[1]].price,

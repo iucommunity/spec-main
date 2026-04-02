@@ -32,9 +32,9 @@ class _VideoViewerState extends State<VideoViewer> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    super.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    controller!.dispose();
+    controller?.dispose();
+    super.dispose();
   }
 
   @override
@@ -47,10 +47,8 @@ class _VideoViewerState extends State<VideoViewer> with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused) {
       // App is in the background
       if (controller != null) controller!.pause();
-      print('--------paused');
     } else if (state == AppLifecycleState.resumed) {
       if (controller != null) controller!.play();
-      print('--------resume');
     }
   }
 
@@ -60,7 +58,6 @@ class _VideoViewerState extends State<VideoViewer> with WidgetsBindingObserver {
       controller = VideoPlayerController.networkUrl(
           Uri.parse('https://stream.mux.com/${widget.playbackId}.m3u8'))
         ..initialize().then((_) {
-          print('--initialized');
           if (widget.showLive) {
             if (widget.shouldPlay) controller?.play();
           } else {
@@ -99,18 +96,25 @@ class _VideoViewerState extends State<VideoViewer> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return controller == null || !controller!.value.isInitialized
         ? const LoadingOverlay()
-        : Center(
-            child: GestureDetector(
-                onTap: () {
-                  if (widget.showLive) return;
-                  if (controller!.value.isPlaying) {
-                    controller!.pause();
-                  } else {
-                    controller!.play();
-                  }
-                },
-                child: AspectRatio(
-                    aspectRatio: controller!.value.aspectRatio,
-                    child: VideoPlayer(controller!))));
+        : GestureDetector(
+            onTap: () {
+              if (widget.showLive) return;
+              if (controller!.value.isPlaying) {
+                controller!.pause();
+              } else {
+                controller!.play();
+              }
+            },
+            child: SizedBox.expand(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: controller!.value.size.width,
+                  height: controller!.value.size.height,
+                  child: VideoPlayer(controller!),
+                ),
+              ),
+            ),
+          );
   }
 }

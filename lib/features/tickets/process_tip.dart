@@ -9,8 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class TipModal extends StatefulWidget {
-  const TipModal({super.key});
-
   @override
   _TipModalState createState() => _TipModalState();
 }

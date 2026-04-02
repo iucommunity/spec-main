@@ -1,11 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/models/guest_model.dart';
 import 'package:spectraven/core/services/event_service.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
+import 'package:spectraven/design/widgets/glass_card.dart';
+import 'package:spectraven/design/widgets/glass_chips.dart';
+import 'package:spectraven/design/widgets/primary_cta_button.dart';
 import 'package:spectraven/features/video_feed/upload_video/contact_select.dart';
-import 'package:spectraven/features/my_events/invitations/widget/custom_badge.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/my_events/invitations/widget/guest_card.dart';
 
 class ViewGuestsPage extends StatefulWidget {
@@ -17,14 +22,14 @@ class ViewGuestsPage extends StatefulWidget {
 }
 
 class _ViewGuestsPageState extends State<ViewGuestsPage> {
-  String currentFilter = "All";
-  late Stream<QuerySnapshot> stream;
-  String filter = "";
+  static const _filterLabels = ['All', 'Attending', 'Not Attending', 'Pending'];
+  int _selectedFilter = 0;
+  late Stream<QuerySnapshot> _stream;
 
   @override
   void initState() {
     super.initState();
-    stream = FirebaseFirestore.instance
+    _stream = FirebaseFirestore.instance
         .collection('events')
         .doc(widget.eventId)
         .collection('invitations')
@@ -32,130 +37,177 @@ class _ViewGuestsPageState extends State<ViewGuestsPage> {
         .snapshots();
   }
 
+  String get _currentFilter => _filterLabels[_selectedFilter];
+
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(middle: Text("Invitations")),
-        child: SafeArea(
-            child: Padding(
-                padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
-                child: Column(children: [
-                  Expanded(
-                      child: StreamBuilder(
-                          stream: stream,
-                          builder: (context, snapshot) {
-                            if (!snapshot.hasData) {
-                              return Container();
-                            }
-                            return Column(children: [
-                              Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                        snapshot.data!.docs
-                                            .where((obj) {
-                                              return (obj.data() as Map<String,
-                                                          dynamic>)[
-                                                      'attending_status'] !=
-                                                  "Pending";
-                                            })
-                                            .length
-                                            .toString(),
-                                        style: TextStyles.h3.copyWith(
-                                            color: ColorConstants.primaryBlue)),
-                                    const SizedBox(width: 4),
-                                    Text("Attending",
-                                        style: TextStyles.text.copyWith(
-                                            color: ColorConstants.neutral2)),
-                                    const SizedBox(width: 12),
-                                    Text(snapshot.data!.docs.length.toString(),
-                                        style: TextStyles.h3),
-                                    const SizedBox(width: 4),
-                                    Text("Invited",
-                                        style: TextStyles.text.copyWith(
-                                            color: ColorConstants.neutral2)),
-                                    const Spacer(),
-                                    if (true) //widget.editable)
-                                      GestureDetector(
-                                          onTap: () {
-                                            AppHelper.showPopup(
-                                                context, const ContactSelect(),
-                                                onPop: (contacts) async {
-                                              if (contacts == null) return;
-                                              AppHelper.setShowLoading(true);
-                                              try {
-                                                await EventService.addGuest(
-                                                    widget.eventId, contacts);
-                                              } catch (e) {
-                                                AppHelper.showAlert(
-                                                    context: context,
-                                                    content: 'Failed to send invite');
-                                              } finally {
-                                                AppHelper.setShowLoading(false);
-                                              }
-                                            });
-                                          },
-                                          child: const Text("Send Invite",
-                                              style: TextStyle(
-                                                  fontSize: 12,
-                                                  height: 1.25,
-                                                  color: ColorConstants
-                                                      .primaryBlue,
-                                                  decoration:
-                                                      TextDecoration.underline,
-                                                  decorationColor:
-                                                      ColorConstants
-                                                          .primaryBlue)))
-                                  ]),
-                              const SizedBox(height: 24),
-                              Row(
-                                  children: [
-                                'All',
-                                'Attending',
-                                'Not Attending',
-                                'Pending'
-                              ]
-                                      .map((value) => Row(children: [
-                                            GestureDetector(
-                                                onTap: () {
-                                                  setState(() {
-                                                    currentFilter = value;
-                                                  });
-                                                },
-                                                child: CustomBadge(
-                                                    isActive:
-                                                        currentFilter == value,
-                                                    label: value,
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                        horizontal: 12,
-                                                        vertical: 8),
-                                                    radius: 8)),
-                                            const SizedBox(width: 4)
-                                          ]))
-                                      .toList()),
-                              const SizedBox(height: 16),
-                              Expanded(
-                                  child: ListView(
-                                      padding: EdgeInsets.zero,
-                                      children:
-                                          snapshot.data!.docs.where((obj) {
-                                        return (obj.data() as Map)[
-                                                    'attending_status'] ==
-                                                currentFilter ||
-                                            currentFilter == 'All';
-                                      }).map((guest) {
-                                        return Column(children: [
-                                          GuestCard(
-                                              guest: InvitationModel.fromMap(
-                                                  guest.data()
-                                                      as Map<String, dynamic>,
-                                                  guest.id)),
-                                          const SizedBox(height: 8),
-                                        ]);
-                                      }).toList()))
-                            ]);
-                          }))
-                ]))));
+    return AppScaffold(
+      appBar: GlassAppBar(title: 'Invitations'),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: _stream,
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            );
+          }
+
+          final allDocs = snapshot.data!.docs;
+          final attendingCount = allDocs.where((doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            return data['attending_status'] == 'Attending';
+          }).length;
+          final totalCount = allDocs.length;
+          final pendingCount = allDocs.where((doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            return data['attending_status'] == 'Pending';
+          }).length;
+
+          final filteredDocs = allDocs.where((doc) {
+            if (_currentFilter == 'All') return true;
+            final data = doc.data() as Map<String, dynamic>;
+            return data['attending_status'] == _currentFilter;
+          }).toList();
+
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: AppSpacing.xl),
+
+                // --- Stats row ---
+                _buildStatsRow(attendingCount, totalCount, pendingCount),
+
+                const SizedBox(height: AppSpacing.xxl),
+
+                // --- Filter chips ---
+                FilterChipsRow(
+                  labels: _filterLabels,
+                  selectedIndex: _selectedFilter,
+                  onSelected: (i) => setState(() => _selectedFilter = i),
+                ),
+
+                const SizedBox(height: AppSpacing.lg),
+
+                // --- Guest list ---
+                Expanded(
+                  child: filteredDocs.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No guests found',
+                            style: TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 14,
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.only(bottom: 100),
+                          itemCount: filteredDocs.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: AppSpacing.sm),
+                          itemBuilder: (context, index) {
+                            final doc = filteredDocs[index];
+                            return AnimatedListItem(
+                              index: index,
+                              child: GuestCard(
+                                guest: InvitationModel.fromMap(
+                                  doc.data() as Map<String, dynamic>,
+                                  doc.id,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+        child: PrimaryCTAButton(
+          text: 'Send Invite',
+          icon: Icons.person_add_rounded,
+          onPressed: _onSendInvite,
+        ),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+    );
+  }
+
+  Widget _buildStatsRow(int attending, int total, int pending) {
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: AppSpacing.lg,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildStatItem(total.toString(), 'Total', AppColors.primary),
+          _buildDivider(),
+          _buildStatItem(
+              attending.toString(), 'Attending', AppColors.success),
+          _buildDivider(),
+          _buildStatItem(
+              pending.toString(), 'Pending', AppColors.warning),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatItem(String count, String label, Color color) {
+    return Column(
+      children: [
+        Text(
+          count,
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDivider() {
+    return Container(
+      width: 1,
+      height: 40,
+      color: AppColors.glassBorder,
+    );
+  }
+
+  Future<void> _onSendInvite() async {
+    AppHelper.showPopup(context, ContactSelect(excludeEventId: widget.eventId),
+        onPop: (contacts) async {
+      if (contacts == null) return;
+      AppHelper.setShowLoading(true);
+      try {
+        await EventService.addGuest(widget.eventId, contacts);
+      } catch (e) {
+        if (mounted) {
+          AppHelper.showAlert(
+            context: context,
+            content: 'Failed to send invite',
+          );
+        }
+      } finally {
+        AppHelper.setShowLoading(false);
+      }
+    });
   }
 }

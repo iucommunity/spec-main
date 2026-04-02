@@ -1,9 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/PaginatedFirestoreListView.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/primary_cta_button.dart';
 import 'package:spectraven/features/video_feed/upload_video/event_select_modal/event_select_item.dart';
 import 'package:flutter/material.dart';
 
@@ -20,33 +21,36 @@ class _EventSelectModalState extends State<EventSelectModal> {
       .where('user_id', isEqualTo: AuthService.me!.uid)
       .orderBy('start', descending: true);
   EventModel? selected;
+
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      Flex(
-        direction: Axis.horizontal,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      Stack(
+        alignment: Alignment.centerRight,
         children: [
-          const SizedBox(
-            width: 24,
-            height: 24,
-          ),
-          const Text(
-            'Attach Event',
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
+          SizedBox(
+            width: double.infinity,
+            child: Text(
+              'Attach Event',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ),
           IconButton(
-            onPressed: () {
-              Navigator.pop(context);
-            },
+            onPressed: () => Navigator.pop(context),
             icon: const Icon(
-              Icons.close,
-              size: 24,
+              Icons.close_rounded,
+              size: 22,
+              color: AppColors.textMuted,
             ),
           ),
         ],
       ),
-      const SizedBox(height: 24),
+      const SizedBox(height: AppSpacing.xxl),
       SizedBox(
           height: MediaQuery.of(context).size.height * 0.5,
           child: PaginatedFirestoreListView(
@@ -64,15 +68,18 @@ class _EventSelectModalState extends State<EventSelectModal> {
                         selected = snapshot;
                       });
                     },
-                    child: EventSelectItem(
-                        event: snapshot,
-                        selected: snapshot.id == selected?.id));
+                    child: Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: EventSelectItem(
+                            event: snapshot,
+                            selected: snapshot.id == selected?.id)));
               })),
-      const SizedBox(height: 24),
+      const SizedBox(height: AppSpacing.xxl),
       SizedBox(
           width: double.infinity,
-          child: MyButton(
-              buttonText: "Attach",
+          child: PrimaryCTAButton(
+              text: 'Attach',
+              icon: Icons.link_rounded,
               onPressed: () {
                 if (selected == null) {
                   AppHelper.showAlert(

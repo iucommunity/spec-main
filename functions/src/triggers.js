@@ -9,6 +9,8 @@ const {admin, db, STRIPE_SECRET_KEY} = require("./common/firebase");
 const {FieldValue, Filter} = require("firebase-admin/firestore");
 const {cancelPublicEvent} = require("./services/event");
 const {Pinecone} = require("@pinecone-database/pinecone");
+const {Stripe} = require("stripe");
+const {logger} = require("firebase-functions");
 const onUserSignup = functions.auth.user().onCreate(async (user) => {
   await admin.firestore().collection("users").doc(user.uid).set({
     email: user.email,
@@ -27,7 +29,6 @@ const onUserUpdate = onDocumentUpdated("users/{userId}", async (event) => {
     before.last_name != after.last_name ||
     before.avatar_url != after.avatar_url
   ) {
-    const batch = db.batch();
     const [videoDocs, commentDocs, contactDocs, chatroomDocs, contactRequestDocs] =
       await Promise.all([
         db.collection("videos").where("user.id", "==", userId).get(),
@@ -41,99 +42,240 @@ const onUserUpdate = onDocumentUpdated("users/{userId}", async (event) => {
             .where(Filter.or(Filter("to_id", "==", userId), Filter("from_id", "==", userId)))
             .get(),
       ]);
-    videoDocs.forEach((doc) =>
-      batch.update(doc.ref, {
-        user: {
-          id: userId,
-          avatar_url: after.avatar_url,
-          first_name: after.first_name,
-          last_name: after.last_name,
-        },
-      }),
-    );
-    commentDocs.forEach((doc) =>
-      batch.update(doc.ref, {
-        user: {
-          id: userId,
-          avatar_url: after.avatar_url,
-          first_name: after.first_name,
-          last_name: after.last_name,
-        },
-      }),
-    );
-    contactDocs.forEach((doc) =>
-      batch.update(doc.ref, {
-        user: {
-          id: userId,
-          avatar_url: after.avatar_url,
-          first_name: after.first_name,
-          last_name: after.last_name,
-        },
-      }),
-    );
+
+    // Collect all write operations as {ref, data} pairs
+    const userPayload = {
+      user: {
+        id: userId,
+        avatar_url: after.avatar_url,
+        first_name: after.first_name,
+        last_name: after.last_name,
+      },
+    };
+    const writes = [];
+    videoDocs.forEach((doc) => writes.push({ref: doc.ref, data: userPayload}));
+    commentDocs.forEach((doc) => writes.push({ref: doc.ref, data: userPayload}));
+    contactDocs.forEach((doc) => writes.push({ref: doc.ref, data: userPayload}));
     chatroomDocs.forEach((doc) =>
-      batch.update(doc.ref, {
-        [`${userId}.avatar_url`]: after.avatar_url,
-        [`${userId}.first_name`]: after.first_name,
-        [`${userId}.last_name`]: after.last_name,
+      writes.push({
+        ref: doc.ref,
+        data: {
+          [`${userId}.avatar_url`]: after.avatar_url,
+          [`${userId}.first_name`]: after.first_name,
+          [`${userId}.last_name`]: after.last_name,
+        },
       }),
     );
     contactRequestDocs.forEach((doc) => {
       if (doc.data().from_id == userId) {
-        batch.update(doc.ref, {
-          from_avatar_url: after.avatar_url,
-          from_first_name: after.first_name,
-          from_last_name: after.last_name,
+        writes.push({
+          ref: doc.ref,
+          data: {
+            from_avatar_url: after.avatar_url,
+            from_first_name: after.first_name,
+            from_last_name: after.last_name,
+          },
         });
       } else {
-        batch.update(doc.ref, {
-          to_avatar_url: after.avatar_url,
-          to_first_name: after.first_name,
-          to_last_name: after.last_name,
+        writes.push({
+          ref: doc.ref,
+          data: {
+            to_avatar_url: after.avatar_url,
+            to_first_name: after.first_name,
+            to_last_name: after.last_name,
+          },
         });
       }
-    },
-    );
+    });
 
-    await batch.commit();
+    // Commit in chunks of 450 to stay under Firestore's 500-write limit
+    const CHUNK_SIZE = 450;
+    for (let i = 0; i < writes.length; i += CHUNK_SIZE) {
+      const chunk = writes.slice(i, i + CHUNK_SIZE);
+      const batch = db.batch();
+      for (const op of chunk) {
+        batch.update(op.ref, op.data);
+      }
+      await batch.commit();
+    }
   }
 });
 const onEventReviewed = onDocumentCreated(
     "events/{eventId}/reviews/{reviewId}",
     async (event) => {
+      const eventId = event.params.eventId;
+      const newRating = event.data.data().rating;
+
+      // Update event rating AND get organizerId in a single transaction
+      let organizerId;
       await db.runTransaction(async (transaction) => {
         const eventDoc = await transaction.get(
-            db.collection("events").doc(event.params.eventId),
+            db.collection("events").doc(eventId),
         );
-        const reviewCount = eventDoc.data().review_count ?? 0;
-        const rating = eventDoc.data().rating ?? 0;
+        const eventData = eventDoc.data();
+        organizerId = eventData.user_id;
+        const reviewAmount = eventData.review_amount ?? 0;
+        const avgRating = eventData.average_rating ?? 0;
         transaction.update(eventDoc.ref, {
-          review_count: FieldValue.increment(1),
-          rating:
-          (rating * reviewCount + event.data.data().rating) / (reviewCount + 1),
+          review_amount: FieldValue.increment(1),
+          average_rating:
+            (avgRating * reviewAmount + newRating) / (reviewAmount + 1),
         });
       });
+
+      // Update the organizer's profile rating (no extra event read needed)
+      if (organizerId) {
+        const userRef = db.collection("users").doc(organizerId);
+        await db.runTransaction(async (transaction) => {
+          const userDoc = await transaction.get(userRef);
+          const userReviewAmount = userDoc.data().review_amount ?? 0;
+          const userAvgRating = userDoc.data().average_rating ?? 0;
+          transaction.update(userRef, {
+            review_amount: FieldValue.increment(1),
+            average_rating:
+              (userAvgRating * userReviewAmount + newRating) / (userReviewAmount + 1),
+          });
+        });
+      }
     },
 );
+
+const createServiceReviewTrigger = (collectionName) =>
+  onDocumentCreated(
+      `${collectionName}/{listingId}/reviews/{reviewId}`,
+      async (event) => {
+        await db.runTransaction(async (transaction) => {
+          const listingDoc = await transaction.get(
+              db.collection(collectionName).doc(event.params.listingId),
+          );
+          const reviewAmount = listingDoc.data().review_amount ?? 0;
+          const avgRating = listingDoc.data().average_rating ?? 0;
+          const newRating = event.data.data().rating;
+          transaction.update(listingDoc.ref, {
+            review_amount: FieldValue.increment(1),
+            average_rating: (avgRating * reviewAmount + newRating) / (reviewAmount + 1),
+          });
+        });
+      },
+  );
+const onVenueReviewed = createServiceReviewTrigger("venues");
+const onCateringReviewed = createServiceReviewTrigger("caterings");
+const onDecorationReviewed = createServiceReviewTrigger("decorations");
 const onTicketCreated = onDocumentCreated(
     "users/{userId}/tickets/{ticketId}",
     async (e) => {
-      const event = await db
-          .collection("events")
-          .doc(e.data.data().event.id)
+      const ticketData = e.data.data();
+      const buyerId = e.params.userId;
+      const eventRef = db.collection("events").doc(ticketData.event.id);
+      const eventDoc = await eventRef.get();
+      const eventData = eventDoc.data();
+
+      // Check if this user already has other tickets for this event
+      const existingTickets = await db
+          .collection("users")
+          .doc(buyerId)
+          .collection("tickets")
+          .where("event.id", "==", ticketData.event.id)
+          .count()
           .get();
+      const isNewAttendee = existingTickets.data().count === 1;
+
+      // Fetch buyer info for attendee data
+      const buyerDoc = await db.collection("users").doc(buyerId).get();
+      const buyerData = buyerDoc.exists ? buyerDoc.data() : {};
+
+      // Only increment attendee count for new unique attendees
+      const currentAttendees = eventData.recent_attendees || [];
+      const eventUpdates = {};
+      if (isNewAttendee) {
+        eventUpdates.attendee_count = FieldValue.increment(1);
+        if (currentAttendees.length < 4 &&
+            !currentAttendees.some((a) => a.id === buyerId)) {
+          eventUpdates.recent_attendees = FieldValue.arrayUnion({
+            id: buyerId,
+            avatar_url: buyerData.avatar_url || "",
+            first_name: buyerData.first_name || "",
+          });
+        }
+      }
+      if (Object.keys(eventUpdates).length > 0) {
+        await eventRef.update(eventUpdates);
+      }
+
+      // Deterministic ID using transaction_hash ensures exactly ONE notification
+      // per purchase, even when both webhooks create separate ticket docs.
+      // Using transaction_hash (not eventId+buyerId) so repeat purchases
+      // by the same user each get their own notification.
+      const notifDocId = `ticket_purchase_${ticketData.transaction_hash}`;
       await db
           .collection("users")
-          .doc(event.data().user_id)
+          .doc(eventData.user_id)
           .collection("notifications")
-          .add({
+          .doc(notifDocId)
+          .set({
             created_at: FieldValue.serverTimestamp(),
             read: false,
-            message: `${e.data.data().quantity} tickets has been purchased for ${e.data.data().event.name
-            }`,
+            type: "ticket_purchase",
+            message: `${ticketData.quantity} tickets has been purchased for '${ticketData.event.name}'`,
+            data: {
+              buyer_id: buyerId,
+              buyer_first_name: buyerData.first_name || "",
+              buyer_last_name: buyerData.last_name || "",
+              buyer_avatar_url: buyerData.avatar_url || "",
+              event_id: ticketData.event.id,
+              event_name: ticketData.event.name,
+              quantity: ticketData.quantity,
+              ticket_id: ticketData.ticket_id,
+              price: ticketData.price,
+              is_fiat: ticketData.is_fiat ?? true,
+            },
           });
     },
 );
+const onTicketDeleted = onDocumentDeleted(
+    "users/{userId}/tickets/{ticketId}",
+    async (e) => {
+      const data = e.data.data();
+      const userId = e.params.userId;
+      if (data && data.event && data.event.id) {
+        // Check if user has any remaining tickets for this event
+        const remainingTickets = await db
+            .collection("users")
+            .doc(userId)
+            .collection("tickets")
+            .where("event.id", "==", data.event.id)
+            .count()
+            .get();
+        const noTicketsLeft = remainingTickets.data().count === 0;
+
+        if (noTicketsLeft) {
+          const eventRef = db.collection("events").doc(data.event.id);
+          const eventDoc = await eventRef.get();
+          const eventData = eventDoc.data();
+          const currentAttendees = eventData.recent_attendees || [];
+
+          const updates = {
+            attendee_count: FieldValue.increment(-1),
+          };
+
+          // Remove user from recent_attendees if present
+          const attendeeEntry = currentAttendees.find((a) => a.id === userId);
+          if (attendeeEntry) {
+            updates.recent_attendees = FieldValue.arrayRemove(attendeeEntry);
+          }
+
+          await eventRef.update(updates);
+        }
+      }
+    },
+);
+// Helper: compare Firestore Timestamps by value (not reference)
+const tsEqual = (a, b) => {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return a.seconds === b.seconds && a.nanoseconds === b.nanoseconds;
+};
+
 const onEventUpdate = onDocumentUpdated(
     {
       document: "events/{eventId}",
@@ -143,10 +285,14 @@ const onEventUpdate = onDocumentUpdated(
       const eventId = e.params.eventId;
       const before = e.data.before.data();
       const after = e.data.after.data();
+
+      const startChanged = !tsEqual(after.start, before.start);
+      const endChanged = !tsEqual(after.end, before.end);
+      const datesChanged = startChanged || endChanged;
+
       if (
         after.venue_id != before.venue_id ||
-      after.start != before.start ||
-      after.end != before.end ||
+      datesChanged ||
       after.name != before.name ||
       after.status != before.status
       ) {
@@ -161,6 +307,30 @@ const onEventUpdate = onDocumentUpdated(
         } else {
           if (after.status != before.status && after.status == "cancelled") {
             await cancelPublicEvent(STRIPE_SECRET_KEY.value(), e.data.after);
+            // Notify organizer about cancellation
+            const organizerNotifId = `event_cancelled_organizer_${eventId}`;
+            let organizerMessage;
+            if (after.cancel_reason === "low_attendance") {
+              organizerMessage = `Your event '${after.name}' was automatically cancelled because attendance (${after.min_attendance_percent ?? 50}% required) was not met after the event ended. All ticket holders have been refunded.`;
+            } else {
+              organizerMessage = `Your event '${after.name}' has been cancelled. All ticket holders have been refunded.`;
+            }
+            await db
+                .collection("users")
+                .doc(after.user_id)
+                .collection("notifications")
+                .doc(organizerNotifId)
+                .set({
+                  created_at: FieldValue.serverTimestamp(),
+                  read: false,
+                  type: "event_cancelled",
+                  message: organizerMessage,
+                  data: {
+                    event_id: eventId,
+                    event_name: after.name,
+                    cancel_reason: after.cancel_reason || null,
+                  },
+                });
           }
           docs = await db
               .collectionGroup("tickets")
@@ -181,6 +351,87 @@ const onEventUpdate = onDocumentUpdated(
             },
           });
         });
+        // Sync event dates to related bookings & notify stakeholders
+        if (datesChanged) {
+          const bookingDocs = await db
+              .collection("bookings")
+              .where("event_id", "==", eventId)
+              .get();
+          bookingDocs.forEach((doc) => {
+            const updates = {};
+            if (after.start) updates.event_date = after.start;
+            if (after.end) updates.event_end_date = after.end;
+            batch.update(doc.ref, updates);
+          });
+
+          // Format date info for notifications
+          const formatTs = (ts) => ts ? new Date(ts.seconds * 1000).toLocaleString("en-US", {
+            month: "short", day: "numeric", year: "numeric",
+            hour: "numeric", minute: "2-digit",
+          }) : "N/A";
+          const newStart = formatTs(after.start);
+          const newEnd = formatTs(after.end);
+
+          // Unique suffix so each date change creates a NEW notification
+          const ts = Date.now();
+
+          // Notify ticket buyers or invited attendees — reuse already-fetched docs
+          const notifiedIds = new Set();
+          if (after.visibility === "private") {
+            docs.forEach((doc) => {
+              const guestId = doc.data().contact_id || doc.data().user_id;
+              if (guestId && guestId !== after.user_id) notifiedIds.add(guestId);
+            });
+          } else {
+            docs.forEach((doc) => {
+              const buyerId = doc.ref.parent.parent.id;
+              if (buyerId && buyerId !== after.user_id) notifiedIds.add(buyerId);
+            });
+          }
+
+          for (const userId of notifiedIds) {
+            const notifRef = db.collection("users").doc(userId)
+                .collection("notifications").doc(`event_date_changed_${eventId}_${ts}`);
+            batch.set(notifRef, {
+              created_at: FieldValue.serverTimestamp(),
+              read: false,
+              type: "event_date_changed",
+              message: `'${after.name}' has new dates: ${newStart} – ${newEnd}`,
+              data: {
+                event_id: eventId,
+                event_name: after.name,
+                new_start: after.start,
+                new_end: after.end,
+              },
+            });
+          }
+
+          // Notify vendors of booked services about date change
+          const notifiedVendors = new Set();
+          bookingDocs.forEach((doc) => {
+            const vendorId = doc.data().vendor_id;
+            if (vendorId && !notifiedVendors.has(vendorId)) {
+              notifiedVendors.add(vendorId);
+              const notifRef = db.collection("users").doc(vendorId)
+                  .collection("notifications").doc(`event_date_changed_vendor_${eventId}_${ts}`);
+              batch.set(notifRef, {
+                created_at: FieldValue.serverTimestamp(),
+                read: false,
+                type: "event_date_changed",
+                message: `'${after.name}' (service: '${doc.data().listing_title}') has new dates: ${newStart} – ${newEnd}`,
+                data: {
+                  event_id: eventId,
+                  event_name: after.name,
+                  listing_id: doc.data().listing_id,
+                  listing_title: doc.data().listing_title,
+                  booking_id: doc.id,
+                  new_start: after.start,
+                  new_end: after.end,
+                },
+              });
+            }
+          });
+        }
         if (after.status == "finished" && after.visibility == "private") {
           const invitationCount = (
             await db
@@ -197,21 +448,188 @@ const onEventUpdate = onDocumentUpdated(
         } else if (after.status == "cancelled" && after.visibility == "private") {
           const message = `${after.name} has been canceled.`;
           docs.forEach((doc) => {
+            // inviteGuest uses contact_id, handleCreateEvent uses user_id
+            const guestId = doc.data().contact_id || doc.data().user_id;
+            if (!guestId) return;
+            const notifId = `event_cancelled_${eventId}_${guestId}`;
             batch.set(
                 db
                     .collection("users")
-                    .doc(doc.data().user_id)
+                    .doc(guestId)
                     .collection("notifications")
-                    .doc(),
+                    .doc(notifId),
                 {
                   created_at: admin.firestore.FieldValue.serverTimestamp(),
                   message: message,
                   read: false,
+                  type: "event_cancelled",
+                  data: {
+                    event_id: eventId,
+                    event_name: after.name,
+                  },
                 },
             );
           });
         }
         await batch.commit();
+
+        // Process booking payouts when event finishes
+        if (after.status == "finished" && before.status != "finished") {
+          try {
+            const completedBookings = await db
+                .collection("bookings")
+                .where("event_id", "==", eventId)
+                .where("status", "==", "completed")
+                .where("payout_status", "==", "pending")
+                .get();
+
+            if (completedBookings.empty) return;
+
+            const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+              apiVersion: "2024-06-20",
+            });
+
+            for (const bookingDoc of completedBookings.docs) {
+              const booking = bookingDoc.data();
+              try {
+                // Get vendor's Stripe connected account
+                const vendorDoc = await db.collection("users").doc(booking.vendor_id).get();
+                const stripeAccountId = vendorDoc.data().stripe_account_id;
+                if (!stripeAccountId) {
+                  logger.error(`Vendor ${booking.vendor_id} has no Stripe account`);
+                  continue;
+                }
+
+                // Transfer vendor payout to their connected account
+                const transferParams = {
+                  amount: Math.round(booking.vendor_payout * 100),
+                  currency: "usd",
+                  destination: stripeAccountId,
+                  metadata: {
+                    booking_id: bookingDoc.id,
+                    event_id: eventId,
+                  },
+                };
+                // Link to original charge so funds come from the booking payment
+                if (booking.charge_id) {
+                  transferParams.source_transaction = booking.charge_id;
+                }
+                await stripe.transfers.create(transferParams);
+
+                // Update booking payout status
+                await bookingDoc.ref.update({
+                  payout_status: "transferred",
+                  updated_at: FieldValue.serverTimestamp(),
+                });
+
+                // Notify vendor about payout
+                const payoutNotifId = `booking_payout_${bookingDoc.id}`;
+                await db
+                    .collection("users")
+                    .doc(booking.vendor_id)
+                    .collection("notifications")
+                    .doc(payoutNotifId)
+                    .set({
+                      created_at: FieldValue.serverTimestamp(),
+                      read: false,
+                      type: "booking_payout",
+                      message: `Payment of $${booking.vendor_payout.toFixed(2)} for your service '${booking.listing_title}' has been released from escrow and transferred to your Stripe account. The event '${after.name}' has ended successfully.`,
+                      data: {
+                        booking_id: bookingDoc.id,
+                        event_id: eventId,
+                        event_name: after.name,
+                        listing_id: booking.listing_id,
+                        listing_title: booking.listing_title,
+                        amount: booking.vendor_payout,
+                      },
+                    });
+              } catch (err) {
+                logger.error(`Failed to process payout for booking ${bookingDoc.id}:`, err);
+              }
+            }
+          } catch (err) {
+            logger.error("Failed to process booking payouts:", err);
+          }
+
+          // Send review notifications to attendees/ticket buyers
+          try {
+            const reviewBatch = db.batch();
+            const uniqueBuyerIds = new Set();
+
+            if (after.visibility === "private") {
+              const attendingDocs = await db
+                  .collection("events").doc(eventId)
+                  .collection("invitations")
+                  .where("attending_status", "==", "Attending")
+                  .get();
+              attendingDocs.forEach((doc) => {
+                const guestId = doc.data().contact_id || doc.data().user_id;
+                if (guestId && guestId !== after.user_id) uniqueBuyerIds.add(guestId);
+              });
+            } else {
+              const ticketDocs = await db
+                  .collectionGroup("tickets")
+                  .where("event.id", "==", eventId)
+                  .get();
+              ticketDocs.forEach((doc) => {
+                const buyerId = doc.ref.parent.parent.id;
+                if (buyerId && buyerId !== after.user_id) uniqueBuyerIds.add(buyerId);
+              });
+            }
+
+            for (const buyerId of uniqueBuyerIds) {
+              reviewBatch.set(
+                  db.collection("users").doc(buyerId)
+                      .collection("notifications").doc(`event_review_${eventId}_${buyerId}`),
+                  {
+                    created_at: FieldValue.serverTimestamp(),
+                    read: false,
+                    type: "event_review",
+                    message: `How was '${after.name}'? Leave a review!`,
+                    data: {
+                      event_id: eventId,
+                      event_name: after.name,
+                      organizer_id: after.user_id,
+                    },
+                  },
+              );
+            }
+
+            // Send service review notifications to event organizer for booked services
+            const eventBookings = await db
+                .collection("bookings")
+                .where("event_id", "==", eventId)
+                .where("status", "==", "completed")
+                .get();
+
+            for (const bookingDoc of eventBookings.docs) {
+              const booking = bookingDoc.data();
+              reviewBatch.set(
+                  db.collection("users").doc(after.user_id)
+                      .collection("notifications").doc(`service_review_${bookingDoc.id}`),
+                  {
+                    created_at: FieldValue.serverTimestamp(),
+                    read: false,
+                    type: "service_review",
+                    message: `Rate your experience with '${booking.listing_title}'`,
+                    data: {
+                      booking_id: bookingDoc.id,
+                      listing_id: booking.listing_id,
+                      listing_type: booking.listing_type,
+                      listing_title: booking.listing_title,
+                      vendor_id: booking.vendor_id,
+                      event_id: eventId,
+                      event_name: after.name,
+                    },
+                  },
+              );
+            }
+
+            await reviewBatch.commit();
+          } catch (err) {
+            logger.error("Failed to send review notifications:", err);
+          }
+        }
       }
     },
 );
@@ -340,13 +758,121 @@ const onCateringsWrite = onCollectionWrite("caterings", {
     price_per_person: data.price_per_person,
   }),
 });
+const onBookingCreated = onDocumentCreated(
+    "bookings/{bookingId}",
+    async (event) => {
+      const booking = event.data.data();
+      const vendorId = booking.vendor_id;
+      const customerId = booking.customer_id;
+
+      // Fetch customer name
+      const customerDoc = await db.collection("users").doc(customerId).get();
+      const customerData = customerDoc.exists ? customerDoc.data() : {};
+      const customerName = `${customerData.first_name || ""} ${customerData.last_name || ""}`.trim() || "Someone";
+
+      const notifId = `booking_request_${event.params.bookingId}`;
+      await db
+          .collection("users")
+          .doc(vendorId)
+          .collection("notifications")
+          .doc(notifId)
+          .set({
+            created_at: FieldValue.serverTimestamp(),
+            read: false,
+            type: "booking_request",
+            message: `'${customerName}' requested to book '${booking.listing_title}'`,
+            data: {
+              booking_id: event.params.bookingId,
+              customer_id: customerId,
+              customer_name: customerName,
+              listing_id: booking.listing_id,
+              listing_title: booking.listing_title,
+              price: booking.price,
+            },
+          });
+    },
+);
+
+const onBookingUpdated = onDocumentUpdated(
+    "bookings/{bookingId}",
+    async (event) => {
+      const before = event.data.before.data();
+      const after = event.data.after.data();
+
+      if (before.status === after.status) return;
+
+      const customerId = after.customer_id;
+      const notifId = `booking_update_${event.params.bookingId}_${after.status}`;
+
+      if (after.status === "completed") {
+        // Notify vendor that payment was completed
+        const vendorId = after.vendor_id;
+        const vendorNotifId = `booking_completed_${event.params.bookingId}`;
+
+        // Fetch customer name for the notification
+        const customerDoc = await db.collection("users").doc(customerId).get();
+        const customerData = customerDoc.exists ? customerDoc.data() : {};
+        const customerName = `${customerData.first_name || ""} ${customerData.last_name || ""}`.trim() || "Someone";
+
+        await db
+            .collection("users")
+            .doc(vendorId)
+            .collection("notifications")
+            .doc(vendorNotifId)
+            .set({
+              created_at: FieldValue.serverTimestamp(),
+              read: false,
+              type: "booking_completed",
+              message: `'${customerName}' has completed payment for '${after.listing_title}'`,
+              data: {
+                booking_id: event.params.bookingId,
+                listing_id: after.listing_id,
+                listing_title: after.listing_title,
+                status: after.status,
+                vendor_payout: after.vendor_payout,
+              },
+            });
+        return;
+      }
+
+      let message;
+      if (after.status === "confirmed") {
+        message = `Your booking for ${after.listing_title} has been confirmed!`;
+      } else if (after.status === "cancelled") {
+        message = `Your booking for ${after.listing_title} has been declined.`;
+      } else {
+        return;
+      }
+
+      await db
+          .collection("users")
+          .doc(customerId)
+          .collection("notifications")
+          .doc(notifId)
+          .set({
+            created_at: FieldValue.serverTimestamp(),
+            read: false,
+            type: after.status === "confirmed" ? "booking_confirmed" : "booking_declined",
+            message,
+            data: {
+              booking_id: event.params.bookingId,
+              listing_id: after.listing_id,
+              listing_title: after.listing_title,
+              status: after.status,
+            },
+          });
+    },
+);
+
 const onNotificationCreated = onDocumentCreated(
     "users/{userId}/notifications/{notificationId}",
     async (event) => {
+      const userId = event.params.userId;
+      // Increment counter instead of re-counting all unread notifications
       await db
           .collection("realtime_data")
-          .doc(event.params.userId)
-          .update({notification_count: admin.firestore.FieldValue.increment(1)});
+          .doc(userId)
+          .update({notification_count: FieldValue.increment(1)});
     },
 );
 module.exports = {
@@ -355,9 +881,15 @@ module.exports = {
   onEventUpdate,
   onEventReviewed,
   onTicketCreated,
+  onTicketDeleted,
   onVideoDelete,
   onVenueWrite,
   onDecorationsWrite,
   onCateringsWrite,
   onNotificationCreated,
+  onBookingCreated,
+  onBookingUpdated,
+  onVenueReviewed,
+  onCateringReviewed,
+  onDecorationReviewed,
 };

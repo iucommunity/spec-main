@@ -11,8 +11,13 @@ class VenueModel {
   double latitude;
   double longitude;
   String websiteUrl;
+  String instagramUrl;
+  String tiktokUrl;
   List<String> imageUrls;
   double? pricePerEvent;
+  double? pricePerPerson;
+  int? capacity;
+  String priceType;
 
   VenueModel(
       {this.id = "",
@@ -27,7 +32,12 @@ class VenueModel {
       required this.longitude,
       required this.email,
       required this.websiteUrl,
+      this.instagramUrl = '',
+      this.tiktokUrl = '',
       this.pricePerEvent,
+      this.pricePerPerson,
+      this.capacity,
+      this.priceType = 'perEvent',
       this.imageUrls = const []});
   factory VenueModel.fromMap(Map<String, dynamic> map, String id) {
     return VenueModel(
@@ -35,6 +45,9 @@ class VenueModel {
       type: map['type'] ?? '',
       title: map['title'],
       pricePerEvent: map['price_per_event']?.toDouble(),
+      pricePerPerson: map['price_per_person']?.toDouble(),
+      capacity: map['capacity']?.toInt(),
+      priceType: map['price_type'] ?? 'perEvent',
       description: map['description'] ?? '',
       fullAddress: map['full_address'],
       phoneNumber: map['phone_number'],
@@ -44,6 +57,8 @@ class VenueModel {
       longitude: map['longitude'].toDouble(),
       email: map['email'] ?? '',
       websiteUrl: map['website_url'] ?? '',
+      instagramUrl: map['instagram_url'] ?? '',
+      tiktokUrl: map['tiktok_url'] ?? '',
       imageUrls: List<String>.from(map['image_urls'] ?? []),
     );
   }

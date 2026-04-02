@@ -26,8 +26,8 @@ class NotPublicEvent extends HttpsError {
   }
 }
 class PermissionDenied extends HttpsError {
-  constructor() {
-    super("permission-denied", "Permission denied");
+  constructor(message) {
+    super("permission-denied", message || "Permission denied");
   }
 }
 class VenueNotFound extends HttpsError {

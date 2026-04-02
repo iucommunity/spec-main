@@ -1,10 +1,9 @@
 const {Timestamp} = require("firebase-admin/firestore");
 const {ethers} = require("ethers");
 const {
-  UserNotFound,
   VenueNotFound,
-  WalletNotConnected,
 } = require("../common/errors");
+const {ensureVirtualWallet} = require("./wallet");
 const {HttpsError} = require("firebase-functions/v2/https");
 const fs = require("fs");
 const pLimit = require("@common.js/p-limit");
@@ -16,6 +15,7 @@ async function handleCreateEvent({
   userId,
   eventData,
   privateKey,
+  encryptionKey,
   selectedContacts = null,
 }) {
   let {event_id, ...event} = eventData;
@@ -37,10 +37,7 @@ async function handleCreateEvent({
   }
 
   if (event.visibility === "public" && event.pay_type !== "Free") {
-    const userDoc = await db.collection("users").doc(userId).get();
-    if (!userDoc.exists) throw new UserNotFound();
-    const walletAddress = userDoc.data().wallet_address;
-    if (!walletAddress) throw new WalletNotConnected();
+    const walletAddress = await ensureVirtualWallet(userId, encryptionKey);
 
     try {
       const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
@@ -83,13 +80,23 @@ async function handleCreateEvent({
     start: Timestamp.fromMillis(event.start * 1000),
     end: Timestamp.fromMillis(event.end * 1000),
     user_id: userId,
-    rating: 0,
+    average_rating: 0,
+    review_amount: 0,
     created_at: admin.firestore.FieldValue.serverTimestamp(),
+    ...(event.min_attendance_percent != null ? {min_attendance_percent: event.min_attendance_percent} : {}),
   };
   let data;
   if (event_id) {
-    data = await db.collection("events").doc(event_id).set(event);
-  } else data = await db.collection("events").add(event);
+    // Verify event_id doesn't already exist to prevent overwriting other events
+    const existingDoc = await db.collection("events").doc(event_id).get();
+    if (existingDoc.exists) {
+      throw new HttpsError("already-exists", "Event with this ID already exists");
+    }
+    await db.collection("events").doc(event_id).set(event);
+    data = {id: event_id};
+  } else {
+    data = await db.collection("events").add(event);
+  }
 
   if (event.visibility === "private" && selectedContacts) {
     const ids = selectedContacts.map((item) => item.id);
@@ -166,7 +173,7 @@ async function inviteMultipleGuests(eventId, userIds, eventData) {
 
     batch.set(notifRef, {
       created_at: timestamp,
-      message: `You have been invited to "${eventData.name}"!`,
+      message: `You have been invited to '${eventData.name}'!`,
       read: false,
     });
   }
@@ -199,21 +206,30 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
   );
   const refundResults = await Promise.all(refundPromises);
 
-  const batch = db.batch();
   logger.info("--------after refund");
   const notifiedUsers = new Set();
   tickets.forEach((ticket) => {
     notifiedUsers.add(ticket.data().user_id);
   });
+
+  // Collect all writes, then chunk into batches of 450 (Firestore limit is 500)
+  const writes = [];
+  let cancelMessage;
+  if (event.cancel_reason === "low_attendance") {
+    cancelMessage = `The event '${event.name}' has been cancelled because attendance did not meet the minimum required percentage. Your refund will be processed automatically.`;
+  } else {
+    cancelMessage = `The event '${event.name}' has been cancelled. Your refund will be processed automatically.`;
+  }
   notifiedUsers.forEach((user_id) => {
-    batch.set(
-        db.collection("users").doc(user_id).collection("notifications").doc(),
-        {
-          created_at: admin.firestore.FieldValue.serverTimestamp(),
-          message: `The event '${event.name}' has been canceled.`,
-          read: false,
-        },
-    );
+    writes.push({
+      type: "set",
+      ref: db.collection("users").doc(user_id).collection("notifications").doc(),
+      data: {
+        created_at: admin.firestore.FieldValue.serverTimestamp(),
+        message: cancelMessage,
+        read: false,
+      },
+    });
   });
   logger.info("--------before processing");
   for (const result of refundResults) {
@@ -221,29 +237,35 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
     const total_price = ticketData.price * ticketData.quantity;
 
     if (result.refunded) {
-      batch.delete(result.ticket.ref);
-
-      const data = {
-        user_id: ticketData.user_id,
-        event: {
-          id: eventDoc.id,
-          name: event.name,
+      writes.push({type: "delete", ref: result.ticket.ref});
+      writes.push({
+        type: "set",
+        ref: db
+            .collection("users")
+            .doc(ticketData.user_id)
+            .collection("transactions")
+            .doc(),
+        data: {
+          user_id: ticketData.user_id,
+          event: {
+            id: eventDoc.id,
+            name: event.name,
+          },
+          type: "refund",
+          price: ticketData.price,
+          is_fiat: ticketData.is_fiat,
+          actual_amount: ticketData.actual_amount ?? 0,
+          quantity: ticketData.quantity,
+          created_at: admin.firestore.FieldValue.serverTimestamp(),
         },
-        type: "refund",
-        price: ticketData.price,
-        is_fiat: ticketData.is_fiat,
-        actual_amount: ticketData.actual_amount ?? 0,
-        quantity: ticketData.quantity,
-        created_at: admin.firestore.FieldValue.serverTimestamp(),
-      };
-      batch.set(
-          db
-              .collection("users")
-              .doc(ticketData.user_id)
-              .collection("transactions")
-              .doc(),
-          data,
-      );
+      });
+    } else {
+      // Mark ticket for retry instead of leaving it in limbo
+      writes.push({
+        type: "update",
+        ref: result.ticket.ref,
+        data: {refund_status: "failed"},
+      });
     }
     // Send notification for refund status
     const refundMessage = `Refund of ${ticketData.is_fiat ?
@@ -252,29 +274,40 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
           currency: "USD",
         }).format(ticketData.actual_amount / 100) :
         total_price + " USDC"
-    } for the event '${event.name}' has ${result.refunded ? "been successfully initiated." : "failed."
+    } for the event '${event.name}' has ${result.refunded ? "been successfully initiated." : "failed. We will retry automatically."
     }`;
-    batch.set(
-        db
-            .collection("users")
-            .doc(ticketData.user_id)
-            .collection("notifications")
-            .doc(),
-        {
-          created_at: admin.firestore.FieldValue.serverTimestamp(),
-          message: refundMessage,
-          read: false,
-        },
-    );
+    writes.push({
+      type: "set",
+      ref: db
+          .collection("users")
+          .doc(ticketData.user_id)
+          .collection("notifications")
+          .doc(),
+      data: {
+        created_at: admin.firestore.FieldValue.serverTimestamp(),
+        message: refundMessage,
+        read: false,
+      },
+    });
   }
 
   logger.info("--------after processing");
-  // Delete event only if all refunds were successful
-  // if (allRefunded) {
-  //   batch.delete(db.collection('events').doc(eventId));
-  // }
-
-  await batch.commit();
+  // Commit in chunks of 450 to stay under Firestore's 500-write batch limit
+  const BATCH_LIMIT = 450;
+  for (let i = 0; i < writes.length; i += BATCH_LIMIT) {
+    const chunk = writes.slice(i, i + BATCH_LIMIT);
+    const batch = db.batch();
+    for (const op of chunk) {
+      if (op.type === "delete") {
+        batch.delete(op.ref);
+      } else if (op.type === "update") {
+        batch.update(op.ref, op.data);
+      } else {
+        batch.set(op.ref, op.data);
+      }
+    }
+    await batch.commit();
+  }
 };
 async function processRefund(stripe, ticket) {
   try {

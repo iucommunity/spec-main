@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:iconly/iconly.dart';
 import 'package:intl/intl.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/models/expense_model.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/add_budget_dialog.dart';
@@ -34,37 +34,43 @@ class _EventBudgetWidgetState extends State<EventBudgetWidget> {
         ? 0
         : (utilized / widget.event.budget).clamp(0, 1);
 
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 3,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 16,
-            children: [
-              _buildHeader(),
-              _buildBudgetProgress(progress, utilized),
-              if (showExpenses && expenses.isNotEmpty)
-                Column(
-                  children:
-                      expenses.map((exp) => _buildExpenseItem(exp)).toList(),
-                ),
-            ]),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
       ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            _buildHeader(),
+            _buildBudgetProgress(progress, utilized),
+            if (showExpenses && expenses.isNotEmpty)
+              Column(
+                children:
+                    expenses.map((exp) => _buildExpenseItem(exp)).toList(),
+              ),
+          ]),
     );
   }
 
   Widget _buildHeader() {
     return Row(
       children: [
-        Text("Expenses", style: TextStyles.h5),
+        const Text(
+          'Expenses',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
         const Spacer(),
         if (widget.isEditable)
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add, color: AppColors.primary),
             iconSize: 24,
             visualDensity: VisualDensity.compact,
             onPressed: () {
@@ -77,6 +83,7 @@ class _EventBudgetWidgetState extends State<EventBudgetWidget> {
         IconButton(
           icon: Icon(
             showExpenses ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+            color: AppColors.textSecondary,
           ),
           iconSize: 24,
           visualDensity: VisualDensity.compact,
@@ -96,20 +103,28 @@ class _EventBudgetWidgetState extends State<EventBudgetWidget> {
           width: double.infinity,
           child: LinearProgressIndicator(
             value: progress,
-            color: ColorConstants.primaryBlue,
-            backgroundColor: ColorConstants.neutral2,
+            color: AppColors.primary,
+            backgroundColor: AppColors.secondary,
             borderRadius: BorderRadius.circular(4),
           ),
         ),
         const SizedBox(height: 8),
         Row(
           children: [
-            Text("\$${formatter.format(utilized)}",
-                style: TextStyles.textSmall),
+            Text(
+              "\$${formatter.format(utilized)}",
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
             const Spacer(),
             Text(
               "\$${formatter.format(widget.event.budget)}",
-              style: TextStyles.textSmall,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
             ),
           ],
         ),
@@ -123,14 +138,19 @@ class _EventBudgetWidgetState extends State<EventBudgetWidget> {
       children: [
         Text(
           "\$${expense.amount.toStringAsFixed(2)}",
-          style: TextStyles.text.copyWith(fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
+          ),
         ),
         Expanded(
           child: Text(
             expense.name,
             overflow: TextOverflow.ellipsis,
-            style: TextStyles.text.copyWith(
-              color: ColorConstants.neutral1,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textPrimary,
             ),
           ),
         ),
@@ -155,7 +175,7 @@ class _EventBudgetWidgetState extends State<EventBudgetWidget> {
                 );
               }
             },
-            icon: const Icon(IconlyLight.delete),
+            icon: const Icon(IconlyLight.delete, color: AppColors.error),
           )
       ],
     );

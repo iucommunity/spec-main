@@ -1,6 +1,6 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/features/explore_events/widgets/near_events.dart';
 import 'package:spectraven/features/explore_events/widgets/popular_events.dart';
 
@@ -12,24 +12,24 @@ class ExploreEventsPage extends StatefulWidget {
 }
 
 class _ExploreEventsPageState extends State<ExploreEventsPage> {
-  int _refreshKey = 0; // Used to change the Key and force a full redraw
+  int _refreshKey = 0;
 
   Future<void> _handleRefresh() async {
     setState(() {
-      _refreshKey++; // Changing the key forces a full rebuild
+      _refreshKey++;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      child: SafeArea(
+    return SafeArea(
         child: RefreshIndicator.adaptive(
+          color: AppColors.primary,
           onRefresh: _handleRefresh,
           child: SingleChildScrollView(
-            key: ValueKey(_refreshKey), // Assign the key here
-            physics: AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
+            key: ValueKey(_refreshKey),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
             child: Column(
               children: [
                 NearEvents(),
@@ -41,7 +41,6 @@ class _ExploreEventsPageState extends State<ExploreEventsPage> {
             ),
           ),
         ),
-      ),
     );
   }
 }

@@ -4,33 +4,24 @@ import 'package:spectraven/common/widgets/story_editor/src/controller/controller
 import 'package:spectraven/common/widgets/story_editor/src/enums/story_editing_modes.dart';
 import 'package:spectraven/common/widgets/story_editor/src/widgets/draggable_sticker_widget.dart';
 import 'package:spectraven/common/widgets/story_editor/src/widgets/draggable_text_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-// TopView is a StatefulWidget that provides the top bar interface for story editing controls.
 class TopView extends StatefulWidget {
-  final XFile video; // The currently selected file for editing.
-  final List<DraggableTextWidget>
-      textList; // List of text widgets added to each file page.
-  final List<DraggableStickerWidget>
-      stickerList; // List of sticker widgets added to each file page.
-  final VoidCallback
-      onTextClickListener; // Callback for activating the text editing mode.
-  final VoidCallback
-      onTrimClickListener; // Callback for activating the text editing mode.
-  final VoidCallback
-      onFilterclickListener; // Callback for activating the text editing mode.
-  final VoidCallback
-      onStickersClickListener; // Callback for activating the stickers editing mode.
+  final XFile video;
+  final List<DraggableTextWidget> textList;
+  final List<DraggableStickerWidget> stickerList;
+  final VoidCallback onTextClickListener;
+  final VoidCallback onTrimClickListener;
+  final VoidCallback onFilterclickListener;
+  final VoidCallback onStickersClickListener;
   final VoidCallback onUndoListener;
   final VoidCallback onSpeedClickListener;
   final VoidCallback onShapeClickListener;
   final VoidCallback onSave;
-  final FlutterStoryEditorController
-      controller; // Controller for managing editor state.
+  final FlutterStoryEditorController controller;
 
-  // Constructor for initializing TopView with required parameters.
   const TopView(
       {super.key,
       required this.video,
@@ -50,7 +41,6 @@ class TopView extends StatefulWidget {
   State<TopView> createState() => _TopViewState();
 }
 
-// State class for TopView, handles the rendering of the top toolbar.
 class _TopViewState extends State<TopView> {
   @override
   Widget build(BuildContext context) {
@@ -58,86 +48,78 @@ class _TopViewState extends State<TopView> {
         padding: EdgeInsets.zero,
         scrollDirection: Axis.vertical,
         child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadii.sm),
             child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+                filter: ImageFilter.blur(
+                    sigmaX: AppEffects.activeBlurSigma * 0.5,
+                    sigmaY: AppEffects.activeBlurSigma * 0.5),
                 child: Container(
-                    padding: const EdgeInsets.all(10),
-                    color: const Color(0x8C232323),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.glassFill,
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                      border:
+                          Border.all(color: AppColors.glassBorder, width: 1),
+                    ),
                     child: Column(spacing: 16, children: [
-                      GestureDetector(
+                      _buildToolIcon(
+                        icon: Icons.cut,
+                        mode: StoryEditingModes.trim,
                         onTap: widget.onTrimClickListener,
-                        child: Icon(
-                          Icons.cut,
-                          size: 24,
-                          color: widget.controller.editingModeSelected ==
-                                  StoryEditingModes.trim
-                              ? ColorConstants.primaryBlue
-                              : Colors.white,
-                        ),
                       ),
-                      GestureDetector(
+                      _buildToolIcon(
+                        icon: Icons.filter,
+                        mode: StoryEditingModes.filters,
                         onTap: widget.onFilterclickListener,
-                        child: Icon(
-                          Icons.filter,
-                          size: 24,
-                          color: widget.controller.editingModeSelected ==
-                                  StoryEditingModes.filters
-                              ? ColorConstants.primaryBlue
-                              : Colors.white,
-                        ),
                       ),
-                      GestureDetector(
+                      _buildToolIcon(
+                        icon: Icons.shape_line_outlined,
+                        mode: StoryEditingModes.shape,
                         onTap: widget.onShapeClickListener,
-                        child: Icon(
-                          Icons.shape_line_outlined,
-                          size: 24,
-                          color: widget.controller.editingModeSelected ==
-                                  StoryEditingModes.shape
-                              ? ColorConstants.primaryBlue
-                              : Colors.white,
-                        ),
                       ),
-                      GestureDetector(
+                      _buildToolIcon(
+                        icon: Icons.video_settings,
+                        mode: StoryEditingModes.speed,
                         onTap: widget.onSpeedClickListener,
-                        child: Icon(
-                          Icons.video_settings,
-                          size: 24,
-                          color: widget.controller.editingModeSelected ==
-                                  StoryEditingModes.speed
-                              ? ColorConstants.primaryBlue
-                              : Colors.white,
-                        ),
                       ),
-                      // Icon for accessing sticker controls.
-                      GestureDetector(
+                      _buildToolIcon(
+                        icon: Icons.emoji_emotions_outlined,
+                        mode: StoryEditingModes.stickers,
                         onTap: widget.onStickersClickListener,
-                        child: Icon(
-                          Icons.emoji_emotions_outlined,
-                          size: 24,
-                          color: widget.controller.editingModeSelected ==
-                                  StoryEditingModes.stickers
-                              ? ColorConstants.primaryBlue
-                              : Colors.white,
-                        ),
                       ),
-                      // Icon for accessing text controls.
                       GestureDetector(
                         onTap: widget.onTextClickListener,
                         child: const Icon(
                           Icons.title,
-                          size: 24,
-                          color: Colors.white,
+                          size: 22,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       GestureDetector(
                         onTap: widget.onUndoListener,
                         child: const Icon(
                           Icons.undo,
-                          size: 24,
-                          color: Colors.white,
+                          size: 22,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ])))));
+  }
+
+  Widget _buildToolIcon({
+    required IconData icon,
+    required StoryEditingModes mode,
+    required VoidCallback onTap,
+  }) {
+    final isActive = widget.controller.editingModeSelected == mode;
+    return GestureDetector(
+      onTap: onTap,
+      child: Icon(
+        icon,
+        size: 22,
+        color: isActive ? AppColors.primary : AppColors.textPrimary,
+      ),
+    );
   }
 }

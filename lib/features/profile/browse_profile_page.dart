@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/action_button.dart';
@@ -7,11 +7,14 @@ import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/user_service.dart';
 import 'package:spectraven/features/my_events/widgets/myevents_event_item.dart';
+import 'package:spectraven/features/marketplace/vendor/widget/listing_card.dart';
 
 // Data Transfer Object to bundle initial fetch results
 class ProfileData {
@@ -24,6 +27,7 @@ class ProfileData {
   final bool isFollowing;
   final bool isContact;
   final bool isContactRequestSent;
+  final List<Map<String, dynamic>> vendorServices;
 
   ProfileData({
     required this.user,
@@ -35,6 +39,7 @@ class ProfileData {
     required this.isFollowing,
     required this.isContact,
     required this.isContactRequestSent,
+    this.vendorServices = const [],
   });
 }
 
@@ -71,18 +76,16 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
           .collection('events')
           .where('user_id', isEqualTo: widget.userId)
           .where('visibility', isEqualTo: 'public')
+          .where('status', whereIn: ['editable', 'finished'])
           .count()
           .get(),
+      // Placeholder — average rating is read from user document instead
+      Future.value(null),
       db
           .collection('events')
           .where('user_id', isEqualTo: widget.userId)
           .where('visibility', isEqualTo: 'public')
-          .aggregate(average('rating'))
-          .get(),
-      db
-          .collection('events')
-          .where('user_id', isEqualTo: widget.userId)
-          .where('visibility', isEqualTo: 'public')
+          .where('status', whereIn: ['editable', 'finished'])
           .orderBy('start', descending: true)
           .limit(5)
           .get(),
@@ -118,11 +121,54 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
 
     final userDoc = results[0] as DocumentSnapshot;
     if (!userDoc.exists) throw Exception("User not found");
+    final userData = userDoc.data() as Map<String, dynamic>;
+
+    // Fetch vendor services if user is a verified vendor
+    // Query top-level marketplace collections directly by vendor_id
+    // to avoid permission issues with another user's subcollection
+    List<Map<String, dynamic>> vendorServices = [];
+    if (userData['is_vendor'] == true) {
+      final collections = {
+        'venues': 'venue',
+        'caterings': 'catering',
+        'decorations': 'decoration',
+      };
+
+      final listingResults = await Future.wait(
+        collections.entries.map((entry) => db
+            .collection(entry.key)
+            .where('vendor_id', isEqualTo: widget.userId)
+            .orderBy('created_at', descending: true)
+            .get()),
+      );
+
+      for (var i = 0; i < listingResults.length; i++) {
+        final entry = collections.entries.elementAt(i);
+        for (final doc in listingResults[i].docs) {
+          final listing = doc.data();
+          listing['listing_type'] = entry.value;
+          listing['listing_id'] = doc.id;
+          listing['collection'] = entry.key;
+          vendorServices.add(listing);
+        }
+      }
+
+      // Sort all services by created_at descending
+      vendorServices.sort((a, b) {
+        final aTime = a['created_at'] as Timestamp?;
+        final bTime = b['created_at'] as Timestamp?;
+        if (aTime == null && bTime == null) return 0;
+        if (aTime == null) return 1;
+        if (bTime == null) return -1;
+        return bTime.compareTo(aTime);
+      });
+    }
+
     final data = ProfileData(
-      user: userDoc.data() as Map<String, dynamic>,
+      user: userData,
       totalEvents: (results[1] as AggregateQuerySnapshot).count ?? 0,
       averageRating:
-          (results[2] as AggregateQuerySnapshot).getAverage('rating') ?? 0.0,
+          (userData['average_rating'] ?? 0.0).toDouble(),
       recentEvents: (results[3] as QuerySnapshot)
           .docs
           .map((doc) =>
@@ -133,6 +179,7 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
       isFollowing: (results[6] as QuerySnapshot).docs.isNotEmpty,
       isContact: (results[7] as DocumentSnapshot).exists,
       isContactRequestSent: (results[8] as QuerySnapshot).docs.isNotEmpty,
+      vendorServices: vendorServices,
     );
 
     // Initialize local state so buttons work instantly
@@ -202,36 +249,39 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      navigationBar: const CupertinoNavigationBar(middle: Text("Profile")),
-      child: SafeArea(
-        child: FutureBuilder<ProfileData>(
-          future: _profileFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const LoadingOverlay();
-            }
-            if (snapshot.hasError || !snapshot.hasData) {
-              print(snapshot.error);
-              return const NoDataWidget();
-            }
+    return AppScaffold(
+        appBar: const GlassAppBar(title: "Profile"),
+        body: SafeArea(
+          top: false,
+          child: FutureBuilder<ProfileData>(
+            future: _profileFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const LoadingOverlay();
+              }
+              if (snapshot.hasError || !snapshot.hasData) {
+                debugPrint('Profile load error: ${snapshot.error}');
+                return const NoDataWidget();
+              }
 
-            final data = snapshot.data!;
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                spacing: 24,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildUserInfo(data),
-                  _buildEventStatistics(data),
-                  _buildRecentEvents(data.recentEvents),
-                ],
-              ),
-            );
-          },
+              final data = snapshot.data!;
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  spacing: 24,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildUserInfo(data),
+                    _buildEventStatistics(data),
+                    if (data.vendorServices.isNotEmpty)
+                      _buildVendorServices(data.vendorServices),
+                    _buildRecentEvents(data.recentEvents),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
-      ),
     );
   }
 
@@ -254,28 +304,92 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
         const SizedBox(height: 24),
         Text(
           "${user['first_name'] ?? ''} ${user['last_name'] ?? ''}",
-          style: TextStyles.h2.copyWith(color: ColorConstants.typo),
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 16),
-        _buildContactDetails(user),
+        if (user['is_vendor'] == true)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.verified_rounded,
+                      size: 14, color: AppColors.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Verified Vendor',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (_me != widget.userId &&
+            _locationLabel(user).isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(IconlyLight.location,
+                    size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 6),
+                Text(
+                  _locationLabel(user),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (_me == widget.userId) ...[
+          const SizedBox(height: 16),
+          _buildContactDetails(user),
+        ],
       ],
     );
   }
 
   Widget _buildFollowStatsRow(int followingCount) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _buildStatColumn(followingCount, 'Following'),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 24),
-          height: 40,
-          width: 1,
-          color: ColorConstants.neutral2,
-        ),
-        _buildStatColumn(_followersCount ?? 0, 'Followers'),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildStatColumn(followingCount, 'Following'),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 24),
+            height: 40,
+            width: 1,
+            color: AppColors.divider,
+          ),
+          _buildStatColumn(_followersCount ?? 0, 'Followers'),
+        ],
+      ),
     );
   }
 
@@ -283,9 +397,17 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
     return Column(
       children: [
         Text(count.toString(),
-            style: TextStyles.h3.copyWith(color: ColorConstants.typo)),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            )),
+        const SizedBox(height: 4),
         Text(label,
-            style: TextStyles.text.copyWith(color: ColorConstants.neutral2)),
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            )),
       ],
     );
   }
@@ -337,18 +459,29 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
     );
   }
 
+  String _locationLabel(Map<String, dynamic> user) {
+    final city = user['city'] as String? ?? '';
+    final state = user['state'] as String? ?? '';
+    if (city.isNotEmpty && state.isNotEmpty) return '$city, $state';
+    if (city.isNotEmpty) return city;
+    return state;
+  }
+
   Widget _buildInfoRow(IconData icon, String text) {
     if (text.isEmpty) return const SizedBox.shrink();
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: ColorConstants.neutral2),
+        Icon(icon, size: 20, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
             text,
-            style: TextStyles.s14w400.copyWith(color: ColorConstants.neutral2),
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -361,21 +494,66 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        Text("Event Statistics", style: TextStyles.h4),
+        const Text("Event Statistics",
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            )),
         _buildStatItem('Events Organized', data.totalEvents.toString()),
-        _buildStatItem('Average Rating', data.averageRating.toStringAsFixed(1)),
+        _buildStatItem(
+            'Average Rating', data.averageRating.toStringAsFixed(1)),
       ],
     );
   }
 
   Widget _buildStatItem(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.glassFillLight,
+        border: Border.all(color: AppColors.glassBorder),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label,
+              style: const TextStyle(
+                fontSize: 16,
+                color: AppColors.textSecondary,
+              )),
+          Text(value,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVendorServices(List<Map<String, dynamic>> services) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
       children: [
-        Text(label,
-            style: TextStyles.text.copyWith(color: ColorConstants.neutral2)),
-        Text(value,
-            style: TextStyles.text.copyWith(color: ColorConstants.typo)),
+        const Text("Services",
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            )),
+        ...services.map((listing) {
+          final listingId = listing['listing_id'] ?? '';
+          final collection = listing['collection'] ?? 'venues';
+          return ListingCard(
+            listing: listing,
+            listingId: listingId,
+            onTap: () => context.push('/marketplace/$collection/$listingId'),
+          );
+        }),
       ],
     );
   }
@@ -385,15 +563,23 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        Text("Recent Events", style: TextStyles.h4),
+        const Text("Recent Events",
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            )),
         if (events.isEmpty)
-          Text(
+          const Text(
             'No public events yet',
-            style: TextStyles.text.copyWith(color: ColorConstants.neutral2),
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
           )
         else
           ...events.map((event) => GestureDetector(
-                onTap: () => context.push('/browse_event/${event.id}'),
+                onTap: () => context.push('/explore_events/${event.id}'),
                 child: MyEventsEventItem(event: event),
               )),
       ],

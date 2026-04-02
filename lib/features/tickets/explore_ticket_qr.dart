@@ -5,17 +5,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:dotted_line/dotted_line.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:spectraven/common/components/action_button.dart';
+import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/helpers/reown_helper.dart';
 
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:go_router/go_router.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/blockchain_service.dart';
+import 'package:spectraven/core/services/connectivity_service.dart';
 import 'package:spectraven/core/services/event_service.dart';
 import 'package:spectraven/features/tickets/process_tip.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:reown_appkit/reown_appkit.dart';
@@ -31,9 +33,10 @@ class ExploreTicketQR extends StatefulWidget {
 
 class _ExploreTicketQRState extends State<ExploreTicketQR> {
   late Future<DocumentSnapshot> ticketDoc;
-  Map<String, dynamic> ticketData = <String, dynamic>{};
+  Map<String, dynamic> ticketData = Map<String, dynamic>();
   late Timer timer;
   String qrData = "";
+  String? _ticketDescription;
   getTicketQR() async {
     final result = await FirebaseFunctions.instance
         .httpsCallable('getTicketQR')
@@ -44,19 +47,58 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
     });
   }
 
+  Future<void> _fetchTicketDescription() async {
+    final eventId = ticketData['event']?['id'] as String?;
+    final ticketIdStr = ticketData['ticket_id'] as String?;
+    if (eventId == null || ticketIdStr == null) return;
+    final ticketIndex = int.tryParse(ticketIdStr);
+    if (ticketIndex == null) return;
+    final eventDoc = await FirebaseFirestore.instance
+        .collection('events')
+        .doc(eventId)
+        .get();
+    if (!eventDoc.exists || !mounted) return;
+    final tickets = eventDoc.data()?['tickets'] as List<dynamic>?;
+    if (tickets == null || ticketIndex >= tickets.length) return;
+    final desc = (tickets[ticketIndex] as Map<String, dynamic>)['description'] as String?;
+    if (desc != null && desc.isNotEmpty) {
+      setState(() => _ticketDescription = desc);
+    }
+  }
+
+  bool _isUsedOrPast = false;
+
   @override
   void initState() {
+    final uid = AuthService.me?.uid;
+    if (uid == null) {
+      throw Exception('User not authenticated');
+    }
     ticketDoc = FirebaseFirestore.instance
         .collection('users')
-        .doc(AuthService.me!.uid)
+        .doc(uid)
         .collection('tickets')
         .doc(widget.ticketId)
-        .get();
+        .get()
+        .then((doc) {
+      if (doc.exists) {
+        final data = doc.data() as Map<String, dynamic>;
+        final used = data['used'] == true;
+        final eventEnd = data['event']?['end'] as Timestamp?;
+        final isPast = eventEnd != null && eventEnd.toDate().isBefore(DateTime.now());
+        if (used || isPast) {
+          setState(() => _isUsedOrPast = true);
+          timer.cancel();
+          return doc;
+        }
+      }
+      getTicketQR();
+      return doc;
+    });
     super.initState();
     timer = Timer.periodic(const Duration(seconds: 30), (t) {
-      getTicketQR();
+      if (!_isUsedOrPast) getTicketQR();
     });
-    getTicketQR();
     if (widget.showTip) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         AppHelper.showPopup(context, TipModal());
@@ -72,239 +114,290 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(
-          middle: Text("Your Ticket"),
-          trailing: (ticketData.isNotEmpty && ticketData['used'] == false)
-              ? CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: onRefund,
-                  child: const Icon(
-                    CupertinoIcons.arrow_uturn_left,
-                    size: 22,
-                  ),
-                )
-              : null,
+    return AppScaffold(
+        appBar: AppBar(
+          title: const Text("Your Ticket",
+              style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600)),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: AppColors.textPrimary),
+          actions: [
+            if (ticketData.isNotEmpty && !_isUsedOrPast)
+              IconButton(
+                onPressed: onRefund,
+                icon: const Icon(IconlyLight.arrow_left_circle,
+                    color: AppColors.icon),
+              ),
+          ],
         ),
-        child: SafeArea(
-            child: Padding(
-                padding:
-                    EdgeInsetsGeometry.symmetric(horizontal: 24, vertical: 16),
-                child: FutureBuilder(
-                    future: ticketDoc,
-                    builder: (context, snapshot) {
-                      if (!snapshot.hasData) {
-                        return const Center(
-                            child: CupertinoActivityIndicator());
-                      }
-                      if (!snapshot.data!.exists) {
-                        return Container();
-                      }
-                      ticketData =
-                          snapshot.data!.data() as Map<String, dynamic>;
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        setState(() {});
-                      });
-                      final eventData = ticketData['event'];
-                      return Stack(
-                        fit: StackFit.expand,
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            constraints: const BoxConstraints(maxWidth: 320),
-                            padding: const EdgeInsets.all(32),
-                            decoration: BoxDecoration(
-                              color: ColorConstants.primaryBlue,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                qrData.isEmpty
-                                    ? const LoadingOverlay()
-                                    : Container(
-                                        padding: const EdgeInsets.all(8),
-                                        child: QrImageView(data: qrData),
-                                      ),
-                                const SizedBox(
-                                  height: 20,
-                                ),
-                                DottedLine(
-                                  direction: Axis.horizontal,
-                                  lineLength: double.infinity,
-                                  lineThickness: 1.0,
-                                  dashLength: 6.0,
-                                  dashColor: Colors.black,
-                                  dashGapLength: 4.0,
-                                ),
-                                const SizedBox(height: 40),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+        body: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            child: FutureBuilder(
+                future: ticketDoc,
+                builder: (context, snapshot) {
+                  if (!snapshot.hasData) {
+                    return const Center(
+                        child: CircularProgressIndicator(
+                            color: AppColors.primary));
+                  }
+                  if (!snapshot.data!.exists) {
+                    return Container();
+                  }
+                  ticketData =
+                      snapshot.data!.data() as Map<String, dynamic>;
+                  if (_ticketDescription == null) {
+                    _fetchTicketDescription();
+                  }
+                  final eventData = ticketData['event'] as Map<String, dynamic>? ?? {};
+                  final eventId = eventData['id'] as String?;
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          constraints: const BoxConstraints(maxWidth: 340),
+                          decoration: BoxDecoration(
+                            gradient: AppGradients.primary,
+                            borderRadius: BorderRadius.circular(AppRadii.lg),
+                            boxShadow: AppEffects.glowShadow,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // QR Section or Used indicator
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(32, 20, 32, 16),
+                                child: _isUsedOrPast
+                                    ? Container(
+                                        padding: const EdgeInsets.all(24),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(
+                                              AppRadii.sm),
+                                        ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              ticketData['used'] == true
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons.event_busy_rounded,
+                                              size: 80,
+                                              color: ticketData['used'] == true
+                                                  ? AppColors.primary
+                                                  : AppColors.error,
+                                            ),
+                                            const SizedBox(height: 12),
+                                            Text(
+                                              ticketData['used'] == true
+                                                  ? 'Ticket Used'
+                                                  : 'Event Ended',
+                                              style: TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w700,
+                                                color: ticketData['used'] == true
+                                                    ? AppColors.primary
+                                                    : AppColors.error,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              ticketData['used'] == true
+                                                  ? 'This ticket has already been scanned'
+                                                  : 'This event has ended',
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                color: Colors.grey,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    : qrData.isEmpty
+                                        ? const SizedBox(
+                                            height: 200,
+                                            child: LoadingOverlay())
+                                        : Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(
+                                                  AppRadii.sm),
+                                            ),
+                                            child:
+                                                QrImageView(data: qrData),
+                                          ),
+                              ),
+                              // Dotted line with cutouts
+                              const DottedLine(
+                                direction: Axis.horizontal,
+                                lineLength: double.infinity,
+                                lineThickness: 1.0,
+                                dashLength: 6.0,
+                                dashColor: Colors.white30,
+                                dashGapLength: 4.0,
+                              ),
+                              // Info Section
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(32, 24, 32, 32),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      eventData['name'],
+                                      eventData['name'] as String? ?? 'Event',
                                       style: const TextStyle(
-                                        fontSize: 24,
+                                        fontSize: 22,
                                         fontWeight: FontWeight.bold,
+                                        color: Colors.white,
                                       ),
                                     ),
-                                    const SizedBox(height: 16),
+                                    const SizedBox(height: 20),
                                     Row(
                                       children: [
-                                        Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              const Text(
-                                                'Date: ',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                ),
-                                                textAlign: TextAlign.center,
-                                              ),
-                                              Text(
-                                                DateFormat('MMM dd, y').format(
-                                                    eventData['start']
-                                                        .toDate()),
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                                textAlign: TextAlign.center,
-                                              ),
-                                            ]),
-                                        const SizedBox(
-                                          width: 12,
-                                        ),
-                                        Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              const Text(
-                                                'Time: ',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                ),
-                                                textAlign: TextAlign.center,
-                                              ),
-                                              Text(
-                                                DateFormat('hh:mm a').format(
-                                                    eventData['start']
-                                                        .toDate()),
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                                textAlign: TextAlign.center,
-                                              ),
-                                            ]),
-                                        const SizedBox(
-                                          width: 12,
-                                        ),
-                                        Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              const Text(
-                                                'Price: ',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                ),
-                                                textAlign: TextAlign.center,
-                                              ),
-                                              Text(
-                                                ticketData['is_fiat'] == true
-                                                    ? NumberFormat
+                                        _buildInfoColumn(
+                                            'Date',
+                                            eventData['start'] != null
+                                                ? DateFormat('MMM dd, y').format(
+                                                    (eventData['start'] as Timestamp).toDate())
+                                                : '-'),
+                                        const SizedBox(width: 20),
+                                        _buildInfoColumn(
+                                            'Time',
+                                            eventData['start'] != null
+                                                ? DateFormat('hh:mm a').format(
+                                                    (eventData['start'] as Timestamp).toDate())
+                                                : '-'),
+                                        const SizedBox(width: 20),
+                                        _buildInfoColumn(
+                                            'Price',
+                                            ticketData['is_fiat'] == true
+                                                ? NumberFormat
                                                         .compactSimpleCurrency(
-                                                        name: 'USD',
-                                                      ).format(
-                                                        ticketData['price'])
-                                                    : '${ticketData['price']}USDC',
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                                textAlign: TextAlign.center,
-                                              ),
-                                            ]),
+                                                    name: 'USD',
+                                                  ).format(
+                                                    ticketData['price'])
+                                                : '${ticketData['price']}USDC'),
                                       ],
                                     ),
                                     const SizedBox(height: 16),
-                                    const Text(
-                                      'Location: ',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                    Text(
-                                      eventData['venue_title'] ?? 'Not Set',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
+                                    _buildInfoColumn(
+                                        'Location',
+                                        eventData['venue_title'] ??
+                                            'Not Set'),
                                     const SizedBox(height: 16),
-                                    const Text(
-                                      'Number of people: ',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                    Text(
-                                      ticketData['quantity'].toString(),
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                    const SizedBox(
-                                      height: 50,
-                                    )
+                                    _buildInfoColumn('Number of people',
+                                        ticketData['quantity'].toString()),
+                                    if (_ticketDescription != null) ...[
+                                      const SizedBox(height: 16),
+                                      _buildInfoColumn(
+                                          'Description', _ticketDescription!),
+                                    ],
                                   ],
-                                )
-                              ],
-                            ),
-                          ),
-                          Positioned(
-                            top: 180,
-                            left: 0,
-                            child: Container(
-                              width: 24,
-                              height: 48,
-                              decoration: const BoxDecoration(
-                                color: ColorConstants.backgroundColor,
-                                borderRadius: BorderRadius.only(
-                                  topRight: Radius.circular(24),
-                                  bottomRight: Radius.circular(24),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                        // Cutout circles
+                        Positioned(
+                          top: 218,
+                          left: -12,
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            decoration: const BoxDecoration(
+                              color: AppColors.background,
+                              shape: BoxShape.circle,
                             ),
                           ),
-                          Positioned(
-                            top: 180,
-                            right: 0,
-                            child: Container(
-                              width: 24,
-                              height: 48,
-                              decoration: const BoxDecoration(
-                                color: ColorConstants.backgroundColor,
-                                borderRadius: BorderRadius.only(
-                                  topLeft: Radius.circular(24),
-                                  bottomLeft: Radius.circular(24),
+                        ),
+                        Positioned(
+                          top: 218,
+                          right: -12,
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            decoration: const BoxDecoration(
+                              color: AppColors.background,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (eventId != null) ...[
+                      const SizedBox(height: 20),
+                      GestureDetector(
+                        onTap: () => context.push('/explore_events/$eventId'),
+                        child: Container(
+                          width: 340,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          decoration: BoxDecoration(
+                            gradient: AppGradients.primary,
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                            boxShadow: AppEffects.glowShadow,
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(IconlyLight.show, color: Colors.white, size: 20),
+                              SizedBox(width: 10),
+                              Text(
+                                'View Event',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                  letterSpacing: 0.3,
                                 ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
-                      );
-                    }))));
+                        ),
+                      ),
+                    ],
+                      ],
+                    ),
+                  );
+                })));
+  }
+
+  Widget _buildInfoColumn(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: Colors.white.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+      ],
+    );
   }
 
   onRefund() async {
+    if (!ConnectivityService.checkAndAlert(context)) return;
     AppHelper.showAlert(
         context: context,
         content: 'Are you sure you want a refund?',
@@ -313,9 +406,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
           if (ticketData['is_fiat']) {
             AppHelper.setShowLoading(true);
             try {
-              print('------------1');
               await EventService.refundTicket(widget.ticketId);
-              print('------------2');
               Navigator.pop(context);
             } catch (e) {
               AppHelper.showAlert(
@@ -324,15 +415,15 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
             AppHelper.setShowLoading(false);
             return;
           }
-          String? walletAddress = ReownHelper().getWalletAddress();
-          if (walletAddress == null) {
+          String? wallet_address = ReownHelper().getWalletAddress();
+          if (wallet_address == null) {
             AppHelper.showAlert(
                 context: context, content: 'Connect your walllet');
           }
           AppHelper.setShowLoading(true);
           try {
             final result = await BlockchainService.generateTransactionParams(
-                ticketData['contract_address'], walletAddress!, 'refund', {
+                ticketData['contract_address'], wallet_address!, 'refund', {
               'quantity': ticketData['quantity'],
               'ticketId': ticketData['ticket_id'],
               'docId': widget.ticketId
@@ -343,19 +434,23 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                 chainId: 'eip155:${result.data['domain']['chainId']}',
                 request: SessionRequestParams(
                     method: 'eth_signTypedData_v4',
-                    params: [walletAddress, jsonEncode(result.data)]));
+                    params: [wallet_address, jsonEncode(result.data)]));
 
             AppHelper.setShowLoading(true);
             final splitted1 = AppHelper().splitSignature(sig);
             await BlockchainService.relayTransaction(
                 result.data['message']['functionSignature'],
                 ticketData['contract_address'],
-                walletAddress,
+                wallet_address,
                 splitted1);
 
+            final uid = AuthService.me?.uid;
+            if (uid == null) {
+              throw Exception('User not authenticated');
+            }
             FirebaseFirestore.instance
                 .collection('users')
-                .doc(AuthService.me!.uid)
+                .doc(uid)
                 .collection('tickets')
                 .doc(widget.ticketId)
                 .snapshots()

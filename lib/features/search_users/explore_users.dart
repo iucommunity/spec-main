@@ -1,6 +1,5 @@
 import 'package:algoliasearch/algoliasearch.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
@@ -11,9 +10,11 @@ import 'package:spectraven/common/widgets/PaginatedFirestoreListView.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/common/widgets/searchbar_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/models/user_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 
 class ExploreUsersPage extends StatefulWidget {
   const ExploreUsersPage({super.key});
@@ -117,38 +118,44 @@ class _ExploreUsersPageState extends State<ExploreUsersPage> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: const CupertinoNavigationBar(
-          middle: Text("Explore Users"),
+    return AppScaffold(
+        appBar: AppBar(
+          title: const Text("Explore Users",
+              style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600)),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: AppColors.textPrimary),
         ),
-        child: SafeArea(
-            child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  spacing: 16,
-                  children: [
-                    SearchbarWidget(
-                      placeholder: 'Search users',
-                      onFilterTap: _updateQuery,
-                      onStop: () {
-                        _updateQuery('');
-                      },
-                    ),
-                    Expanded(
-                      child: RepaintBoundary(
-                        child: isFilterActive
-                            ? _buildSearchResultsList()
-                            : _buildFirestoreList(),
-                      ),
-                    ),
-                  ],
-                ))));
+        body: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            child: Column(
+              spacing: 16,
+              children: [
+                SearchbarWidget(
+                  placeholder: 'Search users',
+                  onFilterTap: _updateQuery,
+                  onStop: () {
+                    _updateQuery('');
+                  },
+                ),
+                Expanded(
+                  child: RepaintBoundary(
+                    child: isFilterActive
+                        ? _buildSearchResultsList()
+                        : _buildFirestoreList(),
+                  ),
+                ),
+              ],
+            )));
   }
 
   Widget _buildSearchResultsList() {
     return PagedListView<int, UserModel>.separated(
       padding: EdgeInsets.zero,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      separatorBuilder: (context, index) => const SizedBox(height: 8),
       state: _pagingState,
       fetchNextPage: () {
         _onSearch((_pagingState.keys?.last ?? -1) + 1);
@@ -166,11 +173,13 @@ class _ExploreUsersPageState extends State<ExploreUsersPage> {
           if (user.id == AuthService.me!.uid) {
             return const SizedBox.shrink();
           }
-          return GestureDetector(
-              onTap: () {
-                context.push('browse_profile/${user.id}');
-              },
-              child: _UserTile(user: user));
+          return AnimatedListItem(
+              index: index,
+              child: GestureDetector(
+                onTap: () {
+                  context.push('browse_profile/${user.id}');
+                },
+                child: _UserTile(user: user)));
         },
       ),
     );
@@ -203,13 +212,13 @@ class _UserTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
       ),
-      elevation: 1,
       child: ListTile(
         leading: AvatarWidget(
           avatarUrl: user.avatarUrl,
@@ -217,14 +226,17 @@ class _UserTile extends StatelessWidget {
         ),
         title: Text(
           '${user.firstName} ${user.lastName}'.trim(),
-          style: TextStyles.textBold.copyWith(
-            color: ColorConstants.typo,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
           ),
         ),
         subtitle: Text(
           user.phoneNumber,
-          style: TextStyles.textSmall.copyWith(
-            color: ColorConstants.hint,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondary,
           ),
         ),
       ),

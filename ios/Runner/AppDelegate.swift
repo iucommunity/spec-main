@@ -1,38 +1,31 @@
 import Flutter
 import UIKit
-import CoinbaseWalletSDK
+import GoogleMaps
+import FirebaseMessaging
+
 @main
 @objc class AppDelegate: FlutterAppDelegate {
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    GMSServices.provideAPIKey("AIzaSyCbiO3WCMtB3Ocz4FAAlAttH7pR8U2_81c")
     GeneratedPluginRegistrant.register(with: self)
+
+    // Register for push notifications
+    if #available(iOS 10.0, *) {
+      UNUserNotificationCenter.current().delegate = self
+    }
+    application.registerForRemoteNotifications()
+
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  override func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey : Any] = [:]) -> Bool {
-    if #available(iOS 13.0, *) {
-      if (CoinbaseWalletSDK.isConfigured == true) {
-        if (try? CoinbaseWalletSDK.shared.handleResponse(url)) == true {
-            return true
-        }
-      }
-    }
-
-    return super.application(app, open: url, options: options)
-  }
-
-  override func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
-      if #available(iOS 13.0, *) {
-        if (CoinbaseWalletSDK.isConfigured == true) {
-          if let url = userActivity.webpageURL,
-              (try? CoinbaseWalletSDK.shared.handleResponse(url)) == true {
-              return true
-          }
-        }
-      }
-
-      return super.application(application, continue: userActivity, restorationHandler: restorationHandler)
+  override func application(
+    _ application: UIApplication,
+    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+  ) {
+    Messaging.messaging().apnsToken = deviceToken
+    super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
   }
 }

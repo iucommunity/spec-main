@@ -1,7 +1,6 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class MyButton extends StatelessWidget {
   final String buttonText;
@@ -15,30 +14,49 @@ class MyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoButton(
-        padding: EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-        borderRadius: BorderRadius.circular(15),
-        color: ColorConstants.primaryBlue,
-        onPressed: isDoingAction ? () {} : onPressed,
-        child: Stack(children: [
-          Visibility(
+    return GestureDetector(
+      onTap: isDoingAction ? null : onPressed,
+      child: AnimatedOpacity(
+        opacity: isDoingAction ? 0.7 : 1.0,
+        duration: AppDurations.fast,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+          decoration: BoxDecoration(
+            gradient: AppGradients.primary,
+            borderRadius: AppRadii.pillBorder,
+            boxShadow: AppEffects.glowShadow,
+          ),
+          child: Stack(children: [
+            Visibility(
               visible: isDoingAction,
               maintainAnimation: true,
               maintainState: true,
               maintainSize: true,
               child: Center(
-                  child: LoadingAnimationWidget.staggeredDotsWave(
-                      color: Colors.white, size: 20))),
-          Visibility(
+                child: LoadingAnimationWidget.staggeredDotsWave(
+                    color: AppColors.textOnPrimary, size: 20),
+              ),
+            ),
+            Visibility(
               visible: !isDoingAction,
               maintainAnimation: true,
               maintainState: true,
               maintainSize: true,
               child: Center(
-                  child: Text(
-                buttonText,
-                style: TextStyles.button.copyWith(color: Colors.white),
-              )))
-        ]));
+                child: Text(
+                  buttonText,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textOnPrimary,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }

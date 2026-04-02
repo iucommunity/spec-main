@@ -20,7 +20,6 @@ class YeboAiService {
           .call();
       return result.data as Map<String, dynamic>;
     } catch (e) {
-      print(e);
       return null;
     }
   }

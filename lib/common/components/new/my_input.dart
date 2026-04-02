@@ -1,6 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class MyInput extends StatefulWidget {
   final String label;
@@ -43,13 +43,25 @@ class _MyInputState extends State<MyInput> {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
       children: [
-        if (widget.label.isNotEmpty)
+        if (widget.label.isNotEmpty) ...[
           Wrap(children: [
-            Text(widget.label, style: TextStyles.label),
-            if (widget.optional) Text(" (OPTIONAL)", style: TextStyles.label)
+            Text(widget.label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                )),
+            if (widget.optional)
+              const Text(" (OPTIONAL)",
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textMuted,
+                  )),
           ]),
+          const SizedBox(height: 8),
+        ],
         CupertinoTextField(
           controller: widget.controller,
           onChanged: widget.onChange,
@@ -59,23 +71,33 @@ class _MyInputState extends State<MyInput> {
           autofocus: widget.autofocus,
           maxLines: widget.multiline ? widget.maxLines : 1,
           minLines: widget.multiline ? widget.minLines : null,
-          style: TextStyles.field,
-          placeholder: widget.multiline ? null : widget.placeholder,
-          placeholderStyle: TextStyles.field.copyWith(
-            color: ColorConstants.hint,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w400,
+            color: AppColors.textPrimary,
+            height: 1.5,
           ),
+          placeholder: widget.multiline ? null : widget.placeholder,
+          placeholderStyle: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w400,
+            color: AppColors.textMuted,
+            height: 1.5,
+          ),
+          cursorColor: AppColors.primary,
           prefix: Padding(
-              padding: EdgeInsets.only(left: 8), child: widget.prefixIcon),
+              padding: const EdgeInsets.only(left: 12), child: widget.prefixIcon),
           suffix: Padding(
-              padding: EdgeInsets.only(right: 8), child: widget.suffixIcon),
+              padding: const EdgeInsets.only(right: 12), child: widget.suffixIcon),
           padding: const EdgeInsets.symmetric(
             horizontal: 8,
             vertical: 12,
           ),
           decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border:
-                  Border.all(color: ColorConstants.inputBorder, width: 1.5)),
+            color: AppColors.glassFill,
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            border: Border.all(color: AppColors.glassBorder, width: 1),
+          ),
         )
       ],
     );

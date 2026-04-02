@@ -37,7 +37,7 @@ mixin DetailMixin on State<ProfileCompletePage> {
         });
       });
     } catch (e) {
-      print(e);
+      debugPrint('Profile init error: $e');
     }
 
     super.initState();
@@ -74,9 +74,43 @@ mixin DetailMixin on State<ProfileCompletePage> {
       final coordinates = await _locationService.getCoordinates(
           '${addressController.text} ${address1Controller.text}, ${selectedCity?.name}, ${selectedState?.name} ${zipcodeController.text}, $selectedCountry');
       if (coordinates == null) {
-        AppHelper.showAlert(context: context, content: 'No such address');
+        AppHelper.setShowLoading(false);
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Text(
+              'Address Not Found',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            content: const Text(
+              'We couldn\'t find the location for the address you entered. '
+              'Please make sure you have filled in your full street address, '
+              'city, state, and zip code correctly, then try again.',
+              style: TextStyle(color: AppColors.textSecondary, height: 1.5),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('OK',
+                    style: TextStyle(color: AppColors.primary)),
+              ),
+            ],
+          ),
+        );
         return;
       }
+      // Ensure the auth token reflects emailVerified before calling
+      // the Cloud Function, which requires it.
+      await AuthService.me?.reload();
+      await AuthService.me?.getIdToken(true);
       await UserService.createProfile(
         firstNameController.text,
         lastNameController.text,
@@ -91,10 +125,47 @@ mixin DetailMixin on State<ProfileCompletePage> {
         coordinates['latitude'] as double,
         coordinates['longitude'] as double,
       );
+      // Fetch the newly created user doc and cache it so that
+      // Edit Profile (and other pages) can read AuthService.meDetail.
+      final uid = AuthService.me?.uid;
+      if (uid == null) {
+        throw Exception('User not authenticated');
+      }
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
+      if (snapshot.exists && snapshot.data() != null) {
+        AuthService.meDetail =
+            UserModel.fromJson(snapshot.data()!, snapshot.id);
+      }
+      if (!mounted) return;
+      PushNotificationService.instance.saveToken();
       context.go('/my_events');
+    } on Exception catch (e) {
+      debugPrint('createProfile error: $e');
+      if (e.toString().contains('Exception') && mounted) {
+        final retry = await AppHelper.showAlert(
+          context: context,
+          content: 'Failed to get your location. Please check your address and try again.',
+          showCancelButton: true,
+        );
+        if (retry == 'OK') {
+          AppHelper.setShowLoading(false);
+          setState(() => isUploading = false);
+          onContinue();
+          return;
+        }
+      } else if (mounted) {
+        AppHelper.showAlert(
+            context: context, content: 'Failed to update profile');
+      }
     } catch (e) {
-      AppHelper.showAlert(
-          context: context, content: 'Failed to update profile');
+      debugPrint('createProfile error: $e');
+      if (mounted) {
+        AppHelper.showAlert(
+            context: context, content: 'Failed to update profile');
+      }
     } finally {
       AppHelper.setShowLoading(false);
       setState(() {

@@ -146,14 +146,16 @@ class TrimmerViewState extends State<TrimmerView>
                             ? Container()
                             : widget.trimmer.videoPlayerController!.value
                                     .isInitialized
-                                ? AspectRatio(
-                                    aspectRatio: widget
-                                        .trimmer
-                                        .videoPlayerController!
-                                        .value
-                                        .aspectRatio,
-                                    child: VideoPlayer(
-                                        widget.trimmer.videoPlayerController!),
+                                ? SizedBox.expand(
+                                    child: FittedBox(
+                                      fit: BoxFit.cover,
+                                      child: SizedBox(
+                                        width: widget.trimmer.videoPlayerController!.value.size.width,
+                                        height: widget.trimmer.videoPlayerController!.value.size.height,
+                                        child: VideoPlayer(
+                                            widget.trimmer.videoPlayerController!),
+                                      ),
+                                    ),
                                   )
                                 : const Center(
                                     child: LoadingOverlay(),

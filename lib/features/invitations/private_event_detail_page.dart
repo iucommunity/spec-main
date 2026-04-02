@@ -1,0 +1,269 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:iconly/iconly.dart';
+import 'package:spectraven/common/components/new/datetime_range.dart';
+import 'package:spectraven/common/widgets/avatar_widget.dart';
+import 'package:spectraven/core/models/user_model.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
+
+class PrivateEventDetailPage extends StatelessWidget {
+  final Map<String, dynamic> eventData;
+  final String invitedBy;
+  const PrivateEventDetailPage({
+    required this.eventData,
+    required this.invitedBy,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final name = eventData['name'] as String? ?? '';
+    final description = eventData['description'] as String? ?? '';
+    final venueTitle = eventData['venue_title'] as String? ?? '';
+    final imageUrl = eventData['image_url'] as String? ?? '';
+    final status = eventData['status'] as String? ?? '';
+    final isCancelled = status == 'cancelled';
+    final start = (eventData['start'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final end = (eventData['end'] as Timestamp?)?.toDate() ?? DateTime.now();
+
+    return AppScaffold(
+        appBar: const GlassAppBar(title: "Event Details"),
+        body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              spacing: 24,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Event image
+                if (imageUrl.isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.lg),
+                    child: CachedNetworkImage(
+                      imageUrl: imageUrl,
+                      width: double.infinity,
+                      height: 250,
+                      memCacheHeight: 500,
+                      fit: BoxFit.cover,
+                      errorWidget: (context, url, error) =>
+                          const SizedBox.shrink(),
+                    ),
+                  ),
+                // Title
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                // Cancelled banner
+                if (isCancelled)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(AppRadii.xs),
+                      border: Border.all(
+                        color: AppColors.error.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(IconlyLight.close_square,
+                            size: 16, color: AppColors.error),
+                        SizedBox(width: 8),
+                        Text(
+                          'This event has been cancelled',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.error,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                // Total invitations (hidden if cancelled)
+                if (!isCancelled && eventData['id'] != null)
+                  _buildInvitationCount(eventData['id'] as String),
+                // Date/time and venue
+                Column(
+                  spacing: 8,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          IconlyLight.calendar,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            formatDateTimeRange(start, end),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          IconlyLight.location,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            venueTitle.isEmpty
+                                ? "Venue Not Set"
+                                : venueTitle,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                // Organizer info
+                if (invitedBy.isNotEmpty)
+                  FutureBuilder<DocumentSnapshot>(
+                    future: FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(invitedBy)
+                        .get(),
+                    builder: (context, userSnapshot) {
+                      if (!userSnapshot.hasData ||
+                          !userSnapshot.data!.exists) {
+                        return const SizedBox.shrink();
+                      }
+                      final userData = userSnapshot.data!.data()
+                          as Map<String, dynamic>;
+                      final user = UserModel.fromJson(
+                        userData,
+                        userSnapshot.data!.id,
+                      );
+                      return GestureDetector(
+                        onTap: () {
+                          context.push('/browse_profile/$invitedBy');
+                        },
+                        behavior: HitTestBehavior.translucent,
+                        child: Row(
+                          spacing: 16,
+                          children: [
+                            AvatarWidget(
+                                avatarUrl: user.avatarUrl,
+                                name: user.firstName,
+                                radius: 24),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                spacing: 4,
+                                children: [
+                                  Text(
+                                    '${user.firstName} ${user.lastName}',
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const Text(
+                                    'Organizer',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                // Description
+                if (description.isNotEmpty)
+                  Column(
+                    spacing: 8,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        "About Event",
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        description,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+    );
+  }
+
+  Widget _buildInvitationCount(String eventId) {
+    return FutureBuilder<AggregateQuerySnapshot>(
+      future: FirebaseFirestore.instance
+          .collection('events')
+          .doc(eventId)
+          .collection('invitations')
+          .count()
+          .get(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox.shrink();
+        final count = snapshot.data!.count ?? 0;
+        return Row(
+          children: [
+            const Icon(
+              IconlyLight.user_1,
+              size: 20,
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$count invited',
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

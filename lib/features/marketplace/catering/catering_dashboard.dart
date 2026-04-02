@@ -1,18 +1,15 @@
-// import 'package:algolia_helper_flutter/algolia_helper_flutter.dart';
-import 'package:algoliasearch/algoliasearch.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
-import 'package:spectraven/common/helpers/algolia_search_client.dart';
 
 import 'package:spectraven/common/widgets/PaginatedFirestoreListView.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/common/widgets/searchbar_widget.dart';
 import 'package:spectraven/core/models/catering_model.dart';
-import 'package:spectraven/common/helpers/hits_page.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/features/marketplace/catering/catering_item.dart';
-import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
 class MarketplaceCatering extends StatefulWidget {
   const MarketplaceCatering({super.key});
@@ -22,72 +19,70 @@ class MarketplaceCatering extends StatefulWidget {
 }
 
 class _MarketplaceCateringState extends State<MarketplaceCatering> {
-  PagingState<int, CateringModel> _pagingState = PagingState(
-    hasNextPage: true,
-    isLoading: false,
-  );
   String filter = "";
   bool isFiltering = false;
+  List<CateringModel> _searchResults = [];
+  bool _isSearching = false;
+  List<CateringModel>? _allCaterings;
 
   Query query =
       FirebaseFirestore.instance.collection('caterings').orderBy('title');
-  Future<void> _onSearch(int pageKey) async {
-    try {
-      final response = await AlgoliaHelper.searchClient.searchIndex(
-        request: SearchForHits(
-          indexName: 'caterings_index',
-          hitsPerPage: 10,
-          page: pageKey,
-          query: filter,
-          restrictSearchableAttributes: ['title'],
-        ),
-      );
-      final page = HitsPage.fromResponse(response);
 
-      List<CateringModel> items;
-      if (page.items.isEmpty) {
-        items = [];
-      } else {
-        items = (await FirebaseFirestore.instance
-                .collection('caterings')
-                .where(FieldPath.documentId, whereIn: page.items)
-                .orderBy('title')
-                .get())
-            .docs
-            .map((doc) => CateringModel.fromMap(doc.data(), doc.id))
+  Future<void> _onSearch() async {
+    final searchTerm = filter.toLowerCase();
+
+    // If we already have cached data, filter locally
+    if (_allCaterings != null) {
+      setState(() {
+        _searchResults = _allCaterings!
+            .where((item) =>
+                item.title.toLowerCase().contains(searchTerm) ||
+                item.description.toLowerCase().contains(searchTerm))
             .toList();
-      }
+      });
+      return;
+    }
+
+    setState(() => _isSearching = true);
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('caterings')
+          .orderBy('title')
+          .get();
+
+      _allCaterings = snapshot.docs
+          .map((doc) => CateringModel.fromMap(doc.data(), doc.id))
+          .toList();
 
       if (mounted) {
         setState(() {
-          _pagingState = _pagingState.copyWith(
-            pages:
-                page.pageKey == 0 ? [items] : [...?_pagingState.pages, items],
-            keys: page.pageKey == 0
-                ? [page.pageKey]
-                : [...?_pagingState.keys, page.pageKey],
-            hasNextPage: !page.isLastPage,
-            isLoading: false,
-          );
+          _searchResults = _allCaterings!
+              .where((item) =>
+                  item.title.toLowerCase().contains(searchTerm) ||
+                  item.description.toLowerCase().contains(searchTerm))
+              .toList();
+          _isSearching = false;
         });
       }
     } catch (e) {
-      print(e);
-      if (mounted) {
-        setState(() => _pagingState = _pagingState.copyWith(error: e));
-      }
+      debugPrint('Catering search error: $e');
+      if (mounted) setState(() => _isSearching = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(
-          middle: Text("Catering"),
+    return AppScaffold(
+        appBar: AppBar(
+          title: const Text('Catering',
+              style: TextStyle(
+                  color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: AppColors.textPrimary),
         ),
-        child: SafeArea(
-            child: Padding(
-          padding: EdgeInsets.all(24),
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -96,19 +91,18 @@ class _MarketplaceCateringState extends State<MarketplaceCatering> {
                 onStop: () {
                   setState(() {
                     isFiltering = false;
+                    _searchResults = [];
                   });
                 },
-                onFilterTap: (query) async {
+                onFilterTap: (query) {
                   filter = query.trim();
-                  setState(() {
-                    _pagingState =
-                        PagingState(hasNextPage: true, isLoading: false);
-                  });
                   if (!isFiltering) {
-                    setState(() {
-                      isFiltering = true;
-                    });
+                    setState(() => isFiltering = true);
                   }
+                  _onSearch();
+                },
+                onMapTap: () {
+                  context.push('/marketplace/caterings/map');
                 },
               ),
               const SizedBox(height: 16),
@@ -116,48 +110,37 @@ class _MarketplaceCateringState extends State<MarketplaceCatering> {
                 child: !isFiltering
                     ? PaginatedFirestoreListView(
                         query: query,
-                        fromJson: (json, id) => CateringModel.fromMap(json, id),
+                        fromJson: (json, id) =>
+                            CateringModel.fromMap(json, id),
                         noDataString: 'No Catering',
                         itemBuilder: (item, index) => CateringItem(
                           catering: item,
                           onTap: () {
-                            context.push('/marketplace/caterings/${item.id}');
+                            context
+                                .push('/marketplace/caterings/${item.id}');
                           },
                         ),
                       )
-                    : PagedListView<int, CateringModel>.separated(
-                        padding: EdgeInsets.only(bottom: 0),
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 12),
-                        state: _pagingState,
-                        fetchNextPage: () {
-                          _onSearch((_pagingState.keys?.last ?? -1) + 1);
-                        },
-                        builderDelegate:
-                            PagedChildBuilderDelegate<CateringModel>(
-                          noItemsFoundIndicatorBuilder: (_) =>
-                              const NoDataWidget(text: 'No Catering'),
-                          firstPageErrorIndicatorBuilder: (context) =>
-                              const NoDataWidget(
-                                  text: 'Error loading catering'),
-                          newPageErrorIndicatorBuilder: (context) =>
-                              const NoDataWidget(
-                                  text: 'Error loading caterings'),
-                          firstPageProgressIndicatorBuilder: (context) =>
-                              const LoadingOverlay(),
-                          newPageProgressIndicatorBuilder: (context) =>
-                              const LoadingOverlay(),
-                          itemBuilder: (_, item, __) => CateringItem(
-                            catering: item,
-                            onTap: () {
-                              context.push('/marketplace/caterings/${item.id}');
-                            },
-                          ),
-                        ),
-                      ),
+                    : _isSearching
+                        ? const LoadingOverlay()
+                        : _searchResults.isEmpty
+                            ? const NoDataWidget(text: 'No Catering')
+                            : ListView.separated(
+                                padding: EdgeInsets.zero,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 12),
+                                itemCount: _searchResults.length,
+                                itemBuilder: (_, index) => CateringItem(
+                                  catering: _searchResults[index],
+                                  onTap: () {
+                                    context.push(
+                                        '/marketplace/caterings/${_searchResults[index].id}');
+                                  },
+                                ),
+                              ),
               ),
             ],
           ),
-        )));
+        ));
   }
 }

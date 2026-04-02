@@ -1,6 +1,6 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
 const {withAuth} = require("./common/middleware");
-const {PLATFORM_WALLET_PRIVATE_KEY, db, admin} = require("./common/firebase");
+const {PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY, db, admin} = require("./common/firebase");
 const {handleCreateEvent} = require("./services/event");
 const {
   VenueNotFound,
@@ -14,12 +14,13 @@ const {Timestamp} = require("firebase-admin/firestore");
 const {logger} = require("firebase-functions");
 
 const createEvent = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
     withAuth(async (request) => {
       return handleCreateEvent({
         userId: request.auth.uid,
         eventData: request.data,
         privateKey: PLATFORM_WALLET_PRIVATE_KEY.value(),
+        encryptionKey: WALLET_ENCRYPTION_KEY.value(),
       });
     }),
 );
@@ -40,6 +41,11 @@ const updateVenueOfEvent = onCall(
       eventData.status != "editable"
       ) {
         throw new PermissionDenied();
+      }
+      // Block edits within 2 days of event start — unless no venue is set yet
+      const hasVenue = eventData.venue_id && eventData.venue_id.length > 0;
+      if (hasVenue && eventData.start && eventData.start.toMillis() - Date.now() < TWO_DAYS_MS) {
+        throw new HttpsError("failed-precondition", "Cannot update venue within 2 days of the event start.");
       }
       await db.collection("events").doc(eventId).update({
         venue_id: venueId,
@@ -140,7 +146,7 @@ const inviteGuest = onCall(
         });
         batch.create(db.collection("users").doc(contact.id).collection("notifications").doc(), {
           created_at: admin.firestore.FieldValue.serverTimestamp(),
-          message: `You have been invited to ${eventData.name}`,
+          message: `You have been invited to '${eventData.name}'`,
           read: false,
         });
       }
@@ -153,6 +159,8 @@ const inviteGuest = onCall(
       };
     }),
 );
+
+const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
 const updateDateTime = onCall(
     {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
@@ -168,6 +176,10 @@ const updateDateTime = onCall(
       eventData.status != "editable"
       ) {
         throw new PermissionDenied();
+      }
+      // Block changes within 2 days of event start
+      if (eventData.start && eventData.start.toMillis() - Date.now() < TWO_DAYS_MS) {
+        throw new HttpsError("failed-precondition", "Cannot change the date within 2 days of the event start.");
       }
 
       await db
@@ -194,10 +206,48 @@ const cancelPrivateEvent = onCall(
       await eventDoc.ref.update("status", "cancelled");
     }),
 );
+const getEventAttendees = onCall(
+    withAuth(async (request) => {
+      const {eventId} = request.data;
+      if (!eventId) throw new HttpsError("invalid-argument", "eventId required");
+
+      // Query all tickets for this event across all users
+      const ticketDocs = await db
+          .collectionGroup("tickets")
+          .where("event.id", "==", eventId)
+          .get();
+
+      // Deduplicate by user (ticket path: users/{userId}/tickets/{ticketId})
+      const userIds = new Set();
+      for (const doc of ticketDocs.docs) {
+        const userId = doc.ref.parent.parent.id;
+        userIds.add(userId);
+      }
+
+      // Fetch user profiles
+      const attendees = [];
+      for (const userId of userIds) {
+        const userDoc = await db.collection("users").doc(userId).get();
+        if (userDoc.exists) {
+          const data = userDoc.data();
+          attendees.push({
+            id: userId,
+            first_name: data.first_name || "",
+            last_name: data.last_name || "",
+            avatar_url: data.avatar_url || "",
+          });
+        }
+      }
+
+      return {attendees};
+    }),
+);
+
 module.exports = {
   createEvent,
   inviteGuest,
   updateVenueOfEvent,
   updateDateTime,
   cancelPrivateEvent,
+  getEventAttendees,
 };

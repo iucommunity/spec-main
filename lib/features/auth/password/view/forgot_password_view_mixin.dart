@@ -11,10 +11,14 @@ mixin ForgotPasswordViewMixin on State<ForgotPasswordView> {
   final defaultPinTheme = PinTheme(
     width: 62,
     height: 70,
-    textStyle: const TextStyle(fontSize: 48, color: Color(0xFFEAECED)),
+    textStyle: const TextStyle(
+        fontSize: 48,
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.w300),
     decoration: BoxDecoration(
-      color: const Color(0x8C232323),
-      borderRadius: BorderRadius.circular(12),
+      color: AppColors.glassFillLight,
+      borderRadius: BorderRadius.circular(AppRadii.sm),
+      border: Border.all(color: AppColors.glassBorder, width: 1),
     ),
   );
 
@@ -29,12 +33,12 @@ mixin ForgotPasswordViewMixin on State<ForgotPasswordView> {
 
   @override
   void dispose() {
-    super.dispose();
     emailController.dispose();
     pinController.dispose();
     focusNode.dispose();
     passwordController.dispose();
     confirmController.dispose();
+    super.dispose();
   }
 
   onContinue() async {

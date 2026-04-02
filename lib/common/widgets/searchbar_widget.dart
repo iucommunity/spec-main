@@ -1,26 +1,24 @@
 import 'package:flutter/cupertino.dart';
-import 'package:iconly/iconly.dart';
+import 'package:flutter/material.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class SearchbarWidget extends StatefulWidget {
   final String placeholder;
-  final bool isMapRequired;
-  final bool isOnVenue;
-  final bool isOnCatering;
   final Function(String)? onFilterTap;
   final Function()? onStop;
-  final bool showFilterIcon;
+  final Function()? onMapTap;
+  final bool showMapIcon;
 
-  const SearchbarWidget(
-      {super.key,
-      this.placeholder = 'Search',
-      this.isMapRequired = false,
-      this.isOnVenue = false,
-      this.isOnCatering = false,
-      this.onFilterTap,
-      this.onStop,
-      this.showFilterIcon = true});
+  const SearchbarWidget({
+    super.key,
+    this.placeholder = 'Search',
+    this.onFilterTap,
+    this.onStop,
+    this.onMapTap,
+    this.showMapIcon = true,
+  });
+
   @override
   SearchbarWidgetState createState() => SearchbarWidgetState();
 }
@@ -28,6 +26,7 @@ class SearchbarWidget extends StatefulWidget {
 class SearchbarWidgetState extends State<SearchbarWidget> {
   TextEditingController controller = TextEditingController();
   String filter = "";
+
   @override
   void dispose() {
     controller.dispose();
@@ -37,7 +36,6 @@ class SearchbarWidgetState extends State<SearchbarWidget> {
   @override
   Widget build(BuildContext context) {
     return Row(
-      spacing: 10,
       children: [
         Expanded(
           child: MyInput(
@@ -48,51 +46,58 @@ class SearchbarWidgetState extends State<SearchbarWidget> {
                 filter = f;
               });
             },
-            prefixIcon:
-                const Icon(CupertinoIcons.search, color: ColorConstants.icon),
             suffixIcon: filter.isEmpty
-                ? null
-                : GestureDetector(
+                ? GestureDetector(
                     onTap: () {
-                      controller.text = "";
-                      setState(() {
-                        filter = "";
-                      });
-                      widget.onStop?.call();
+                      if (controller.text.isEmpty) return;
+                      widget.onFilterTap?.call(controller.text);
                     },
-                    child: const Icon(CupertinoIcons.clear,
-                        color: ColorConstants.icon)),
+                    child: const Icon(CupertinoIcons.search,
+                        color: AppColors.textSecondary, size: 20),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GestureDetector(
+                        onTap: () {
+                          widget.onFilterTap?.call(controller.text);
+                        },
+                        child: const Icon(CupertinoIcons.search,
+                            color: AppColors.primary, size: 20),
+                      ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: () {
+                          controller.text = "";
+                          setState(() {
+                            filter = "";
+                          });
+                          widget.onStop?.call();
+                        },
+                        child: const Icon(CupertinoIcons.clear,
+                            color: AppColors.textSecondary, size: 18),
+                      ),
+                    ],
+                  ),
           ),
         ),
-        if (widget.showFilterIcon)
+        if (widget.showMapIcon) ...[
+          const SizedBox(width: 8),
           GestureDetector(
-              onTap: () {
-                if (controller.text == "") return;
-                widget.onFilterTap?.call(controller.text);
-              },
-              child: Icon(IconlyLight.filter_2, color: ColorConstants.icon,)),
-        // widget.isMapRequired
-        //     ? TextButton(
-        //         onPressed: () {
-        //           if (widget.isOnVenue) {
-        //             Navigator.of(context)
-        //                 .pushNamed(MyRoutes.marketPlaceVenueMapSearch);
-        //           } else if (widget.isOnCatering) {
-        //             Navigator.of(context)
-        //                 .pushNamed(MyRoutes.marketPlaceCateringMapSearch);
-        //           }
-        //         },
-        //         child: const Text(
-        //           'Open Map',
-        //           style: TextStyle(
-        //             decoration: TextDecoration.underline,
-        //             decorationColor: Color(0xffFF1DA5),
-        //             color: Color(0xffFF1DA5),
-        //             fontWeight: FontWeight.w300,
-        //           ),
-        //         ),
-        //       )
-        //     : Container(),
+            onTap: () => widget.onMapTap?.call(),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.glassFill,
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                border: Border.all(color: AppColors.glassBorder),
+              ),
+              child: const Icon(Icons.location_on_outlined,
+                  color: AppColors.textSecondary, size: 20),
+            ),
+          ),
+        ],
       ],
     );
   }

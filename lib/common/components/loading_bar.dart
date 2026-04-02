@@ -1,8 +1,8 @@
 import 'dart:ui';
 
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class LoadingOverlay extends StatelessWidget {
   final Color color;
@@ -10,7 +10,7 @@ class LoadingOverlay extends StatelessWidget {
 
   const LoadingOverlay({
     super.key,
-    this.color = ColorConstants.primaryBlue,
+    this.color = AppColors.primary,
     this.size = 50,
   });
 
@@ -33,6 +33,9 @@ class LoadingOverlayWithBackdrop extends LoadingOverlay {
     return AbsorbPointer(
         child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
-            child: super.build(context)));
+            child: Container(
+              color: AppColors.scrim.withValues(alpha: 0.3),
+              child: super.build(context),
+            )));
   }
 }

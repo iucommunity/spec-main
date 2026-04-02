@@ -4,186 +4,260 @@ import 'package:flutter/material.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/services/invitation_service.dart';
+import 'package:go_router/go_router.dart';
 
 class InvitationCard extends StatelessWidget {
   final Map<String, dynamic> event;
   final String status;
-  const InvitationCard({required this.event, required this.status, super.key});
+  final String invitedBy;
+  const InvitationCard({required this.event, required this.status, this.invitedBy = '', super.key});
 
   @override
   Widget build(BuildContext context) {
-    final eventStart = (event['start'] as Timestamp).toDate();
+    final eventStart = (event['start'] as Timestamp?)?.toDate() ?? DateTime.now();
     final venueTitle = event['venue_title'] as String? ?? '';
+    final imageUrl = event['image_url'] as String? ?? '';
+    final bool isEventPast = eventStart.isBefore(DateTime.now());
+    final bool isCancelled = event['status'] == 'cancelled';
+    final String displayStatus = isCancelled
+        ? 'Cancelled'
+        : status == 'Attending' && isEventPast
+            ? 'Attended'
+            : status;
 
-    return Card.outlined(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 3,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: CachedNetworkImage(
-                    imageUrl: event['image_url'] as String? ?? '',
-                    width: 80,
-                    height: 80,
-                    fit: BoxFit.cover,
-                    errorWidget: (context, url, error) => Container(
-                      width: 80,
-                      height: 80,
-                      color: ColorConstants.border,
-                      child: const Icon(
-                        IconlyLight.image,
-                        color: ColorConstants.hint,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        event['name'] as String? ?? 'Event',
-                        style: TextStyles.h5.copyWith(
-                          color: ColorConstants.typo,
+    return GestureDetector(
+      onTap: () {
+        final eventId = event['id'] as String?;
+        if (eventId != null) {
+          context.push('/invitations/event/$eventId', extra: {
+            'event': event,
+            'invited_by': invitedBy,
+          });
+        }
+      },
+      child: Container(
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                child: imageUrl.isNotEmpty
+                    ? CachedNetworkImage(
+                        imageUrl: imageUrl,
+                        width: 80,
+                        height: 80,
+                        memCacheHeight: 160,
+                        memCacheWidth: 160,
+                        fit: BoxFit.cover,
+                        errorWidget: (context, url, error) => Container(
+                          width: 80,
+                          height: 80,
+                          color: AppColors.surface,
+                          child: const Icon(
+                            IconlyLight.image,
+                            color: AppColors.textMuted,
+                          ),
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                      )
+                    : Container(
+                        width: 80,
+                        height: 80,
+                        color: AppColors.surface,
+                        child: const Icon(
+                          IconlyLight.image,
+                          color: AppColors.textMuted,
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Icon(
-                            IconlyLight.calendar,
-                            size: 14,
-                            color: ColorConstants.hint,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              AppHelper.formatDateTime(eventStart),
-                              style: TextStyles.textSmall.copyWith(
-                                color: ColorConstants.hint,
-                              ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      event['name'] as String? ?? 'Event',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(
+                          IconlyLight.calendar,
+                          size: 14,
+                          color: AppColors.textMuted,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            AppHelper.formatDateTime(eventStart),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            IconlyLight.location,
-                            size: 14,
-                            color: ColorConstants.hint,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              venueTitle.isEmpty ? 'Not Set' : venueTitle,
-                              style: TextStyles.textSmall.copyWith(
-                                color: ColorConstants.hint,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          IconlyLight.location,
+                          size: 14,
+                          color: AppColors.textMuted,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            venueTitle.isEmpty ? 'Not Set' : venueTitle,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
                             ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (isCancelled || status != 'Pending')
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: displayStatus == 'Cancelled'
+                        ? AppColors.error.withValues(alpha: 0.15)
+                        : displayStatus == 'Attended'
+                            ? AppColors.textMuted.withValues(alpha: 0.15)
+                            : displayStatus == 'Attending'
+                                ? AppColors.success.withValues(alpha: 0.15)
+                                : AppColors.error.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(AppRadii.xs),
+                  ),
+                  child: Text(
+                    displayStatus,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: displayStatus == 'Cancelled'
+                          ? AppColors.error
+                          : displayStatus == 'Attended'
+                              ? AppColors.textSecondary
+                              : displayStatus == 'Attending'
+                                  ? AppColors.success
+                                  : AppColors.error,
+                    ),
                   ),
                 ),
-                if (status != 'Pending')
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: status == 'Attending'
-                          ? ColorConstants.green.withOpacity(0.1)
-                          : ColorConstants.red.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      status,
-                      style: TextStyles.labelSmall.copyWith(
-                        color: status == 'Attending'
-                            ? ColorConstants.green
-                            : ColorConstants.red,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            if (status == 'Pending') ...[
-              const SizedBox(height: 16),
-              Row(
+            ],
+          ),
+          if (isCancelled) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppRadii.xs),
+                border: Border.all(
+                  color: AppColors.error.withValues(alpha: 0.2),
+                ),
+              ),
+              child: const Row(
                 children: [
-                  Expanded(
-                    child: ActionButton(
-                      buttonText: 'Accept',
-                      onPressed: () async {
-                        AppHelper.setShowLoading(true);
-                        try {
-                          await InvitationService.updateInviationsStatus(
-                            event['id'] as String,
-                            true,
-                          );
-                        } catch (e) {
-                          AppHelper.showAlert(
-                            context: context,
-                            content: 'Failed to accept invitation',
-                          );
-                        } finally {
-                          AppHelper.setShowLoading(false);
-                        }
-                      },
-                      isActive: true,
-                      icon: IconlyLight.activity,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ActionButton(
-                      buttonText: 'Decline',
-                      onPressed: () async {
-                        AppHelper.setShowLoading(true);
-                        try {
-                          await InvitationService.updateInviationsStatus(
-                            event['id'] as String,
-                            false,
-                          );
-                        } catch (e) {
-                          AppHelper.showAlert(
-                            context: context,
-                            content: 'Failed to decline invitation',
-                          );
-                        } finally {
-                          AppHelper.setShowLoading(false);
-                        }
-                      },
-                      isActive: false,
-                      icon: IconlyLight.close_square,
+                  Icon(IconlyLight.close_square, size: 16, color: AppColors.error),
+                  SizedBox(width: 8),
+                  Text(
+                    'This event has been cancelled',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.error,
                     ),
                   ),
                 ],
               ),
-            ],
+            ),
+          ] else if (status == 'Pending') ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: ActionButton(
+                    buttonText: 'Accept',
+                    onPressed: () async {
+                      AppHelper.setShowLoading(true);
+                      try {
+                        await InvitationService.updateInviationsStatus(
+                          event['id'] as String,
+                          true,
+                        );
+                      } catch (e) {
+                        AppHelper.showAlert(
+                          context: context,
+                          content: 'Failed to accept invitation',
+                        );
+                      } finally {
+                        AppHelper.setShowLoading(false);
+                      }
+                    },
+                    isActive: true,
+                    icon: IconlyLight.activity,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ActionButton(
+                    buttonText: 'Decline',
+                    onPressed: () async {
+                      AppHelper.setShowLoading(true);
+                      try {
+                        await InvitationService.updateInviationsStatus(
+                          event['id'] as String,
+                          false,
+                        );
+                      } catch (e) {
+                        AppHelper.showAlert(
+                          context: context,
+                          content: 'Failed to decline invitation',
+                        );
+                      } finally {
+                        AppHelper.setShowLoading(false);
+                      }
+                    },
+                    isActive: false,
+                    icon: IconlyLight.close_square,
+                  ),
+                ),
+              ],
+            ),
           ],
-        ),
+        ],
       ),
+    ),
     );
   }
 }

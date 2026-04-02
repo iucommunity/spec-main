@@ -17,26 +17,24 @@ const sendContactRequest = onCall(
       }
 
       const db = admin.firestore();
-
-      // Check if request already exists
-      const existingRequest = await db
-          .collection("contact_requests")
-          .where("from_id", "==", me)
-          .where("to_id", "==", contact_id)
-          .limit(1)
-          .get();
-
-      if (!existingRequest.empty) {
-        throw new HttpsError("already-exists", "Contact request already sent.");
-      }
       const fromUserRef = db.collection("users").doc(me);
       const toUserRef = db.collection("users").doc(contact_id);
-      const contactRequestsRef = db.collection("contact_requests");
-      const notificationsRef = db.collection("users").doc(contact_id).collection("notifications");
-      console.log("before transaction");
+      // Deterministic ID prevents duplicates from rapid double-taps
+      const requestDocId = `${me}_${contact_id}`;
+      const contactRequestRef = db.collection("contact_requests").doc(requestDocId);
+      const notifDocId = `contact_request_${me}_${contact_id}`;
+      const notifRef = db.collection("users").doc(contact_id)
+          .collection("notifications").doc(notifDocId);
+
       try {
         await db.runTransaction(async (transaction) => {
-        // Get user info in transaction
+          // Check for existing request INSIDE the transaction
+          const existingRequest = await transaction.get(contactRequestRef);
+          if (existingRequest.exists) {
+            throw new HttpsError("already-exists", "Contact request already sent.");
+          }
+
+          // Get user info in transaction
           const [fromUserDoc, toUserDoc] = await Promise.all([
             transaction.get(fromUserRef),
             transaction.get(toUserRef),
@@ -51,8 +49,8 @@ const sendContactRequest = onCall(
 
           const now = admin.firestore.FieldValue.serverTimestamp();
 
-          // Create contact request
-          transaction.set(contactRequestsRef.doc(), {
+          // Create contact request with deterministic ID
+          transaction.set(contactRequestRef, {
             from_id: me,
             to_id: contact_id,
             from_first_name: fromUserData?.first_name || "",
@@ -64,14 +62,15 @@ const sendContactRequest = onCall(
             created_at: now,
           });
 
-          // Create notification for the receiver
-          transaction.set(notificationsRef.doc(), {
-            message: `${fromUserData?.first_name || "Someone"} sent you a contact request.`,
+          // Create notification with deterministic ID
+          transaction.set(notifRef, {
+            message: `'${fromUserData?.first_name || "Someone"}' sent you a contact request.`,
             read: false,
             created_at: now,
           });
         });
       } catch (e) {
+        if (e instanceof HttpsError) throw e;
         throw new HttpsError("internal", "Failed to send contact request.");
       }
     }),
@@ -191,8 +190,10 @@ const processContactRequest = onCall(
         });
         // Remove request after processing
         transaction.delete(contactRequestRef);
-        transaction.create(db.collection("users").doc(from_id).collection("notifications").doc(), {
-          message: `${to_first_name} ${to_last_name} accepted your contact request.`,
+        // Deterministic ID prevents duplicate notifications
+        const acceptNotifId = `contact_accepted_${to_id}_${from_id}`;
+        transaction.set(db.collection("users").doc(from_id).collection("notifications").doc(acceptNotifId), {
+          message: `'${to_first_name} ${to_last_name}' accepted your contact request.`,
           read: false,
           created_at: admin.firestore.FieldValue.serverTimestamp(),
         });

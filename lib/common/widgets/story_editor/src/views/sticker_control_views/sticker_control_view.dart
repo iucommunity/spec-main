@@ -1,8 +1,10 @@
+import 'dart:ui';
 import 'package:spectraven/common/widgets/story_editor/src/const/const.dart';
 import 'package:spectraven/common/widgets/story_editor/src/controller/controller.dart';
 import 'package:spectraven/common/widgets/story_editor/src/enums/story_editing_modes.dart';
 import 'package:flutter/material.dart';
 
+import 'sticker_top_view.dart';
 
 class StickerControlView extends StatefulWidget {
   final FlutterStoryEditorController controller;

@@ -3,8 +3,10 @@ import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/core/models/user_model.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -98,12 +100,17 @@ class AppHelper {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 24),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            // border: Border.all(
-                            //     color: ColorConstants.field, width: 2),
+                            color: const Color(0xFF0F1328),
+                            border: Border.all(
+                                color: const Color(0x1FFFFFFF), width: 1),
                             borderRadius: BorderRadius.circular(28),
                           ),
-                          child: child))));
+                          child: DefaultTextStyle.merge(
+                            style: const TextStyle(
+                              decoration: TextDecoration.none,
+                            ),
+                            child: child,
+                          )))));
         }).then(callback);
   }
 
@@ -172,6 +179,7 @@ class AppHelper {
     setShowLoading(true);
     String url = await FirebaseService.getOnboardingLink();
     setShowLoading(false);
+    if (!context.mounted) return;
     if (url == '') {
       AppHelper.showAlert(
           context: context, content: 'Failed to get onboarding link');
@@ -183,7 +191,7 @@ class AppHelper {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
           NavigationDelegate(onNavigationRequest: (request) {
-        print('-------------${request.url}');
+        debugPrint('Navigation: ${request.url}');
         if (request.url == "https://spectraven.com/refresh" ||
             request.url == "https://spectraven.com/return") {
           Navigator.of(dialogContext)
@@ -192,30 +200,37 @@ class AppHelper {
         }
         return NavigationDecision.navigate;
       }));
-    return await showDialog(
+    final result = await showDialog(
         context: context,
         builder: (dcontext) {
           dialogContext = dcontext;
           return Scaffold(
-            // appBar: AppBar(
-            //   leading: IconButton(
-            //     color: Colors.white,
-            //     icon: const Icon(Icons.close),
-            //     onPressed: () => Navigator.of(dialogContext).pop(),
-            //   ),0
-            //   backgroundColor: Color(0xff161616),
-            //   title: Text('Create your account',
-            //       style: TextStyle(color: Colors.white)),
-            // ),
             body: WebViewWidget(controller: controller),
           );
         });
+    // Refresh cached user data so other pages see the updated
+    // stripe_account_id and onboardingFinished values.
+    if (result == true) {
+      try {
+        final snapshot = await FirebaseService.userCollection
+            .doc(AuthService.me!.uid)
+            .get();
+        if (snapshot.exists && snapshot.data() != null) {
+          AuthService.meDetail =
+              UserModel.fromJson(snapshot.data()!, snapshot.id);
+        }
+      } catch (e) {
+        debugPrint('Failed to refresh user data: $e');
+      }
+    }
+    return result;
   }
 
   static void showAccountPage(BuildContext context) async {
     setShowLoading(true);
     String url = await FirebaseService.getStripeLoginLink();
     setShowLoading(false);
+    if (!context.mounted) return;
     if (url == '') {
       AppHelper.showAlert(
           context: context, content: 'Failed to get login link');
@@ -301,8 +316,8 @@ class AppHelper {
     if (signature.length != 130) {
       throw Exception('Invalid signature');
     }
-    String r = '0x${signature.substring(0, 64)}';
-    String s = '0x${signature.substring(64, 128)}';
+    String r = '0x' + signature.substring(0, 64);
+    String s = '0x' + signature.substring(64, 128);
     int v = int.parse(signature.substring(128, 130), radix: 16);
     return {'r': r, 's': s, 'v': v};
   }

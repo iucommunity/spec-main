@@ -19,6 +19,7 @@ class EventService {
       required DateTime end,
       required List<Ticket> tickets,
       required int? maxTicketsPerUser,
+      required int? minAttendancePercent,
       required String? payType,
       required String visibility}) async {
     final data = {
@@ -37,6 +38,7 @@ class EventService {
       if (data['pay_type'] != 'Free') {
         data['tickets'] = tickets.map((ticket) => ticket.toMap()).toList();
         data['max_tickets_per_user'] = maxTicketsPerUser!;
+        data['min_attendance_percent'] = minAttendancePercent!;
       }
     }
     await FirebaseFunctions.instance.httpsCallable('createEvent').call(data);
@@ -111,13 +113,17 @@ class EventService {
   }
 
   static addReview(String eventId, String content, int rating) async {
+    final uid = AuthService.me?.uid;
+    if (uid == null) {
+      throw Exception('User must be authenticated to add a review');
+    }
     await FirebaseFirestore.instance
         .collection('events')
         .doc(eventId)
         .collection('reviews')
         .add({
       'event_id': eventId,
-      'user_id': AuthService.me!.uid,
+      'user_id': uid,
       'rating': rating,
       'content': content,
       'created_at': FieldValue.serverTimestamp()

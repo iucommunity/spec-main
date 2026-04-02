@@ -15,14 +15,17 @@ import 'package:spectraven/features/tickets/view_tickets.dart';
 import 'package:spectraven/features/transaction_history/view_transaction_history.dart';
 import 'package:spectraven/features/billing/view_balance.dart';
 import 'package:spectraven/features/invitations/invitations_page.dart';
+import 'package:spectraven/features/invitations/private_event_detail_page.dart';
 import 'package:spectraven/features/profile_complete/detail_view.dart';
 import 'package:spectraven/features/auth/login/view/login_view.dart';
 import 'package:spectraven/features/auth/password/view/forgot_password_view.dart';
 import 'package:spectraven/features/auth/verify/verify_view.dart';
 import 'package:spectraven/features/chat/main.dart';
 import 'package:spectraven/features/search_users/explore_users.dart';
-import 'package:spectraven/features/video_feed/watch_video/video_watch_page.dart';
+import 'package:spectraven/features/tickets/tickets_bookings_page.dart';
 import 'package:spectraven/features/explore_events/all_events/discover_event_page.dart';
+import 'package:spectraven/features/explore_events/all_events/event_search_map.dart';
+import 'package:spectraven/features/marketplace/service_search_map.dart';
 import 'package:spectraven/features/marketplace/catering/catering_dashboard.dart';
 import 'package:spectraven/features/marketplace/catering/catering_details.dart';
 import 'package:spectraven/features/marketplace/dashboard/marketplace_dashboard.dart';
@@ -40,6 +43,16 @@ import 'package:spectraven/features/marketplace/decoration/decoration_dashboard.
 import 'package:spectraven/features/marketplace/decoration/decoration_details.dart';
 import 'package:spectraven/features/marketplace/venue/venue_details.dart';
 import 'package:spectraven/features/marketplace/venue/venues_dashboard.dart';
+import 'package:spectraven/features/marketplace/vendor/vendor_registration_page.dart';
+import 'package:spectraven/features/marketplace/vendor/vendor_dashboard_page.dart';
+import 'package:spectraven/features/marketplace/vendor/vendor_all_bookings_page.dart';
+import 'package:spectraven/features/marketplace/vendor/vendor_booking_requests_page.dart';
+import 'package:spectraven/features/marketplace/vendor/vendor_listings_page.dart';
+import 'package:spectraven/features/marketplace/vendor/create_listing_page.dart';
+import 'package:spectraven/features/marketplace/booking/booking_request_page.dart';
+import 'package:spectraven/features/marketplace/booking/booking_detail_page.dart';
+import 'package:spectraven/features/marketplace/booking/booking_response_page.dart';
+import 'package:spectraven/features/marketplace/booking/my_bookings_page.dart';
 import 'package:spectraven/features/onboarding/onboarding_view.dart';
 import 'package:spectraven/features/auth/register/view/register_view.dart';
 import 'package:spectraven/features/profile/edit_profile_page.dart';
@@ -54,7 +67,7 @@ final class RouterManager {
   static final GlobalKey<NavigatorState> shellNavigatorKey =
       GlobalKey<NavigatorState>();
 
-  static GoRouter getRouter(bool isNew) {
+  static GoRouter getRouter(bool isNew, {String? initialRoute}) {
     User? user = AuthService.me;
     return GoRouter(
       navigatorKey: rootNavigatorKey,
@@ -62,7 +75,7 @@ final class RouterManager {
           ? '/onboarding'
           : user == null || !user.emailVerified
               ? '/login'
-              : '/my_events', // Default to Explore
+              : initialRoute ?? '/my_events',
       routes: _routes,
     );
   }
@@ -106,6 +119,11 @@ final class RouterManager {
                       parentNavigatorKey: rootNavigatorKey,
                       path: 'all',
                       builder: (context, state) => DiscoverEventsPage(),
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'map',
+                      builder: (context, state) => const EventSearchMap(),
                     ),
                     GoRoute(
                       parentNavigatorKey: rootNavigatorKey,
@@ -160,17 +178,7 @@ final class RouterManager {
               ],
             ),
 
-            // --- BRANCH 4: VIDEOS ---
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: '/videos',
-                  builder: (context, state) => VideoWatchPage(),
-                ),
-              ],
-            ),
-
-            // --- BRANCH 5: MARKETPLACE ---
+            // --- BRANCH 4: MARKETPLACE ---
             StatefulShellBranch(
               routes: [
                 GoRoute(
@@ -183,7 +191,101 @@ final class RouterManager {
                         'venues', (id) => VenueDetailScreen(venueId: id)),
                     _marketplaceSubRoute('decorations',
                         (id) => DecorationDetailScreen(decorationId: id)),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'vendor/register',
+                      builder: (context, state) =>
+                          const VendorRegistrationPage(),
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'vendor/dashboard',
+                      builder: (context, state) =>
+                          const VendorDashboardPage(),
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'vendor/all-bookings',
+                      builder: (context, state) =>
+                          VendorAllBookingsPage(),
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'vendor/booking-requests',
+                      builder: (context, state) =>
+                          VendorBookingRequestsPage(
+                        initialTab: int.tryParse(
+                                state.uri.queryParameters['tab'] ?? '') ??
+                            0,
+                      ),
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'vendor/listings',
+                      builder: (context, state) =>
+                          const VendorListingsPage(),
+                      routes: [
+                        GoRoute(
+                          parentNavigatorKey: rootNavigatorKey,
+                          path: 'create',
+                          builder: (context, state) =>
+                              const CreateListingPage(),
+                        ),
+                        GoRoute(
+                          parentNavigatorKey: rootNavigatorKey,
+                          path: 'edit',
+                          builder: (context, state) {
+                            final extra =
+                                state.extra as Map<String, dynamic>?;
+                            return CreateListingPage(
+                              listingId: extra?['listing_id'] as String?,
+                              listingType:
+                                  extra?['listing_type'] as String?,
+                              existingListing: extra?['listing_data']
+                                  as Map<String, dynamic>?,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'vendor/booking/:bookingId',
+                      builder: (context, state) => BookingDetailPage(
+                        bookingId: state.pathParameters['bookingId']!,
+                      ),
+                    ),
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: 'booking/:listingType/:listingId',
+                      builder: (context, state) {
+                        final extra =
+                            state.extra as Map<String, dynamic>;
+                        return BookingRequestPage(
+                          listingId:
+                              state.pathParameters['listingId']!,
+                          listingType:
+                              state.pathParameters['listingType']!,
+                          vendorId: extra['vendor_id'] as String,
+                          listingTitle:
+                              extra['listing_title'] as String,
+                          price: (extra['price'] as num).toDouble(),
+                          priceType:
+                              extra['price_type'] as String,
+                        );
+                      },
+                    ),
                   ],
+                ),
+              ],
+            ),
+
+            // --- BRANCH 5: TICKETS & BOOKINGS ---
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/tickets_bookings',
+                  builder: (context, state) => const TicketsBookingsPage(),
                 ),
               ],
             ),
@@ -191,13 +293,24 @@ final class RouterManager {
         ),
         GoRoute(
             path: '/record_video',
-            builder: (context, state) => RecordVideo(),
+            builder: (context, state) {
+              final extra = state.extra as Map<String, dynamic>?;
+              return RecordVideo(
+                eventId: extra?['eventId'] as String?,
+                eventName: extra?['eventName'] as String?,
+              );
+            },
             routes: [
               GoRoute(
                 path: 'edit',
-                builder: (context, state) => ExploreVideoEdit(
-                  file: (state.extra as Map<String, dynamic>)['file'],
-                ),
+                builder: (context, state) {
+                  final extra = state.extra as Map<String, dynamic>;
+                  return ExploreVideoEdit(
+                    file: extra['file'],
+                    eventId: extra['eventId'] as String?,
+                    eventName: extra['eventName'] as String?,
+                  );
+                },
               )
             ]),
         GoRoute(
@@ -212,8 +325,14 @@ final class RouterManager {
         ),
         GoRoute(
             path: '/post_video',
-            builder: (context, state) => PostVideo(
-                videoPath: (state.extra as Map<String, dynamic>)['videoPath']),
+            builder: (context, state) {
+              final extra = state.extra as Map<String, dynamic>;
+              return PostVideo(
+                videoPath: extra['videoPath'],
+                eventId: extra['eventId'] as String?,
+                eventName: extra['eventName'] as String?,
+              );
+            },
             routes: [
               GoRoute(
                 path: 'privacy_setting',
@@ -226,7 +345,12 @@ final class RouterManager {
           path: '/menu',
           builder: (context, state) => RightMenuPage(),
         ),
-        GoRoute(path: '/contacts', builder: (context, state) => ContactsPage()),
+        GoRoute(
+          path: '/contacts',
+          builder: (context, state) => ContactsPage(
+            initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
+          ),
+        ),
         GoRoute(
           parentNavigatorKey: rootNavigatorKey,
           path: '/users',
@@ -240,7 +364,34 @@ final class RouterManager {
         GoRoute(
           parentNavigatorKey: rootNavigatorKey,
           path: '/invitations',
-          builder: (context, state) => InvitationsPage(),
+          builder: (context, state) => InvitationsPage(
+            initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
+          ),
+          routes: [
+            GoRoute(
+              parentNavigatorKey: rootNavigatorKey,
+              path: 'event/:id',
+              builder: (context, state) {
+                final extra = state.extra as Map<String, dynamic>;
+                return PrivateEventDetailPage(
+                  eventData: extra['event'] as Map<String, dynamic>,
+                  invitedBy: extra['invited_by'] as String? ?? '',
+                );
+              },
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/bookings',
+          builder: (context, state) => MyBookingsPage(),
+          routes: [
+            GoRoute(
+              path: 'response/:bookingId',
+              builder: (context, state) => BookingResponsePage(
+                bookingId: state.pathParameters['bookingId']!,
+              ),
+            ),
+          ],
         ),
         GoRoute(
           path: '/billing',
@@ -298,6 +449,18 @@ final class RouterManager {
         return MarketplaceDecoration();
       },
       routes: [
+        GoRoute(
+          parentNavigatorKey: rootNavigatorKey,
+          path: 'map',
+          builder: (context, state) {
+            String title = path[0].toUpperCase() + path.substring(1);
+            return ServiceSearchMap(
+              collection: path,
+              routePrefix: '/marketplace/$path',
+              title: title,
+            );
+          },
+        ),
         GoRoute(
           parentNavigatorKey: rootNavigatorKey,
           path: ':id',

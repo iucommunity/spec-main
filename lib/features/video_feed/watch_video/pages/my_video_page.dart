@@ -1,18 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-
-import 'package:spectraven/common/widgets/no_data_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_list_item.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:preload_page_view/preload_page_view.dart';
 
 class MyVideoPage extends StatefulWidget {
-  const MyVideoPage({super.key});
+  final VoidCallback? onTapCamera;
+  const MyVideoPage({super.key, this.onTapCamera});
 
   @override
   _MyVideoPageState createState() => _MyVideoPageState();
@@ -52,7 +52,7 @@ class _MyVideoPageState extends State<MyVideoPage> {
         }
       }
     } catch (e) {
-      print('---------------Failed to load videos $e');
+      debugPrint('Failed to load videos $e');
     } finally {
       isLoading = false;
       if (!isInitialized && mounted) {
@@ -83,7 +83,8 @@ class _MyVideoPageState extends State<MyVideoPage> {
                       isSelectionMode = false;
                     });
                   },
-                  icon: const Icon(Icons.close_rounded)),
+                  icon: const Icon(Icons.close_rounded,
+                      color: Colors.white)),
               IconButton(
                   onPressed: () async {
                     final selectedVideos =
@@ -124,11 +125,12 @@ class _MyVideoPageState extends State<MyVideoPage> {
                       }
                     }
                   },
-                  icon: const Icon(Icons.delete_outline_rounded))
+                  icon: const Icon(Icons.delete_outline_rounded,
+                      color: AppColors.error))
             ]),
           Expanded(
               child: RefreshIndicator.adaptive(
-                  color: ColorConstants.primaryBlue,
+                  color: AppColors.primary,
                   onRefresh: () async {
                     setState(() {
                       isInitialized = false;
@@ -138,8 +140,7 @@ class _MyVideoPageState extends State<MyVideoPage> {
                     await loadVideos();
                   },
                   child: videos.isEmpty && isInitialized
-                      ? const NoDataWidget(
-                          text: 'You Haven\'t Uploaded Any Videos Yet.')
+                      ? _buildEmptyState()
                       : ListView.separated(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: EdgeInsets.zero,
@@ -147,10 +148,15 @@ class _MyVideoPageState extends State<MyVideoPage> {
                           separatorBuilder: (context, index) =>
                               const SizedBox(height: 16),
                           itemBuilder: (context, index) =>
-                              Row(spacing: 8, children: [
+                              AnimatedListItem(
+                              index: index,
+                              child: Row(spacing: 8, children: [
                                 if (isSelectionMode)
                                   Checkbox(
-                                      activeColor: ColorConstants.primaryBlue,
+                                      activeColor: AppColors.primary,
+                                      checkColor: Colors.white,
+                                      side: const BorderSide(
+                                          color: AppColors.textSecondary),
                                       value: selected[videos[index]] ?? false,
                                       onChanged: (val) {
                                         setState(() {
@@ -167,21 +173,67 @@ class _MyVideoPageState extends State<MyVideoPage> {
                                           });
                                         },
                                         child: GestureDetector(
-                                            onTap: () {
+                                            onTap: () async {
                                               if (isSelectionMode) return;
-                                              showCupertinoModalPopup(
+                                              await showModalBottomSheet(
                                                   context: context,
+                                                  isScrollControlled: true,
                                                   useRootNavigator: true,
+                                                  backgroundColor:
+                                                      Colors.black,
                                                   builder: (context) =>
                                                       VideoItemPage(
                                                           video: videos[index],
                                                           play: true));
+                                              if (mounted) setState(() {});
                                             },
                                             behavior:
                                                 HitTestBehavior.translucent,
                                             child: VideoListItem(
                                                 video: videos[index]))))
-                              ]))))
+                              ])))))
         ]));
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.inbox_rounded, size: 48, color: AppColors.textMuted),
+          const SizedBox(height: 12),
+          const Text(
+            'You Haven\'t Uploaded Any Videos Yet.',
+            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+          ),
+          if (widget.onTapCamera != null) ...[
+            const SizedBox(height: 24),
+            GestureDetector(
+              onTap: widget.onTapCamera,
+              child: Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.3),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.12),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                      blurRadius: 10,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+                child: const Icon(IconlyBold.camera,
+                    color: Colors.white, size: 28),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

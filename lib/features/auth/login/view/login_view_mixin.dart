@@ -32,7 +32,9 @@ mixin LoginViewMixin on State<LoginView> {
             .push('/verify', extra: {'user_id': user.uid, 'email': user.email});
       } else {
         if (mounted) {
-          context.go('/my_events');
+          final route = await AuthService.getPostLoginRoute();
+          PushNotificationService.instance.saveToken();
+          if (mounted) context.go(route);
         }
       }
     } catch (e) {

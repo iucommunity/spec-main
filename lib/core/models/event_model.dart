@@ -19,6 +19,7 @@ class EventModel {
   List<Collaborator> collaborators;
   String status;
   int? maxTicketsPerUser;
+  int? minAttendancePercent;
   String? venueId;
   String? venueTitle;
   String? cateringId;
@@ -30,6 +31,8 @@ class EventModel {
   double? latitude;
   double? longitude;
   String? contractAddress;
+  int attendeeCount;
+  List<RecentAttendee> recentAttendees;
   EventModel(
       {this.id = "",
       required this.userId,
@@ -49,6 +52,7 @@ class EventModel {
       this.collaborators = const [],
       this.payType,
       this.maxTicketsPerUser,
+      this.minAttendancePercent,
       this.venueId,
       this.venueTitle,
       this.cateringId,
@@ -58,7 +62,9 @@ class EventModel {
       this.fullAddress,
       this.latitude,
       this.longitude,
-      this.contractAddress});
+      this.contractAddress,
+      this.attendeeCount = 0,
+      this.recentAttendees = const []});
   Map<String, dynamic> toMap() {
     return {
       'user_id': userId,
@@ -83,6 +89,7 @@ class EventModel {
       'longitude': longitude,
       'contract_address': contractAddress,
       'max_tickets_per_user': maxTicketsPerUser,
+      'min_attendance_percent': minAttendancePercent,
     };
   }
 
@@ -109,11 +116,12 @@ class EventModel {
         payType: map['pay_type'],
         name: map['name'],
         description: map['description'],
-        start: map['start'].toDate(),
-        end: map['end'].toDate(),
+        start: map['start']?.toDate() ?? DateTime.now(),
+        end: map['end']?.toDate() ?? DateTime.now(),
         maxTicketsPerUser: map['max_tickets_per_user'],
-        budget: map['budget'].toDouble(),
-        imageUrls: List<String>.from(map['image_urls']),
+        minAttendancePercent: map['min_attendance_percent'],
+        budget: (map['budget'] ?? 0).toDouble(),
+        imageUrls: List<String>.from(map['image_urls'] ?? []),
         venueId: map['venue_id'],
         venueTitle: map['venue_title'],
         cateringId: map['catering_id'],
@@ -123,25 +131,56 @@ class EventModel {
         fullAddress: map['full_address'],
         latitude: map['latitude'],
         longitude: map['longitude'],
-        contractAddress: map['contract_address']);
+        contractAddress: map['contract_address'],
+        attendeeCount: map['attendee_count'] ?? 0,
+        recentAttendees: ((map['recent_attendees'] ?? []) as List)
+            .map((a) => RecentAttendee.fromMap(Map<String, dynamic>.from(a)))
+            .toList());
+  }
+}
+
+class RecentAttendee {
+  final String id;
+  final String avatarUrl;
+  final String firstName;
+
+  RecentAttendee({
+    required this.id,
+    required this.avatarUrl,
+    required this.firstName,
+  });
+
+  factory RecentAttendee.fromMap(Map<String, dynamic> map) {
+    return RecentAttendee(
+      id: map['id'] ?? '',
+      avatarUrl: map['avatar_url'] ?? '',
+      firstName: map['first_name'] ?? '',
+    );
   }
 }
 
 class Ticket {
   double? price;
   int quantity;
+  String description;
   Ticket({
     required this.price,
     required this.quantity,
+    this.description = '',
   });
   Map<String, dynamic> toMap() {
     return {
       'price': price,
       'quantity': quantity,
+      'description': description,
     };
   }
 
   factory Ticket.fromMap(Map<String, dynamic> map) {
-    return Ticket(price: map['price']?.toDouble(), quantity: map['quantity']);
+    return Ticket(
+      price: map['price']?.toDouble(),
+      quantity: map['quantity'],
+      description: map['description'] ?? '',
+    );
   }
 }

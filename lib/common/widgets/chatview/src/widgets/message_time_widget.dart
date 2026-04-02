@@ -24,10 +24,10 @@ import 'package:flutter/material.dart';
 
 class MessageTimeWidget extends StatelessWidget {
   const MessageTimeWidget({
-    super.key,
+    Key? key,
     required this.messageTime,
     required this.isCurrentUser,
-  });
+  }) : super(key: key);
 
   /// Provides message crated date time.
   final DateTime messageTime;

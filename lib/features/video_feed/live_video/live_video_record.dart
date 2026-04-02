@@ -1,12 +1,10 @@
 import 'dart:async';
-import 'package:flutter/cupertino.dart';
-import 'package:spectraven/common/helpers/app_helper.dart';
-
-import 'package:spectraven/core/constants/ui_constants.dart';
-import 'package:spectraven/core/services/video_service.dart';
 import 'package:flutter/material.dart';
+import 'package:spectraven/common/helpers/app_helper.dart';
+import 'package:spectraven/core/services/video_service.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:rtmp_broadcaster/camera.dart';
-import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 class LiveVideoRecord extends StatefulWidget {
@@ -16,17 +14,9 @@ class LiveVideoRecord extends StatefulWidget {
   _LiveVideoRecordState createState() => _LiveVideoRecordState();
 }
 
-void logError(String code, String message) =>
-    print('Error: $code\nError Message: $message');
-
 class _LiveVideoRecordState extends State<LiveVideoRecord>
     with WidgetsBindingObserver {
   CameraController? controller;
-  String? imagePath;
-  String? videoPath;
-  String? url;
-  VideoPlayerController? videoController;
-  VoidCallback? videoPlayerListener;
   bool enableAudio = true;
   bool useOpenGL = true;
   List<CameraDescription> cameras = [];
@@ -42,20 +32,24 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
 
   String? videoId;
   bool isStartingOrEnding = false;
+
+  // Live duration tracking
+  final Stopwatch _stopwatch = Stopwatch();
+  Timer? _durationTimer;
+  String _durationText = '00:00';
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-
-    // Fetch the available cameras before initializing the app.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         cameras = await availableCameras();
         if (cameras.isNotEmpty) currentCameraIndex = 0;
         onNewCameraSelected(cameras[currentCameraIndex]);
-        setState(() {});
+        if (mounted) setState(() {});
       } on CameraException catch (e) {
-        logError(e.code, e.description ?? "No description found");
+        debugPrint('Camera error: ${e.code} - ${e.description}');
       }
     });
   }
@@ -64,28 +58,41 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     WakelockPlus.disable();
-    disposeInteranl();
+    _durationTimer?.cancel();
+    _stopwatch.stop();
+    _disposeInternal();
     super.dispose();
   }
 
-  void disposeInteranl() async {
-    print('------dispoe');
+  void _disposeInternal() async {
     await stopVideoStreaming();
     await controller?.dispose();
-    print('-----finished');
+  }
+
+  void _startDurationTimer() {
+    _stopwatch.reset();
+    _stopwatch.start();
+    _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final elapsed = _stopwatch.elapsed;
+      setState(() {
+        _durationText =
+            '${elapsed.inMinutes.toString().padLeft(2, '0')}:${(elapsed.inSeconds % 60).toString().padLeft(2, '0')}';
+      });
+    });
+  }
+
+  void _stopDurationTimer() {
+    _durationTimer?.cancel();
+    _stopwatch.stop();
   }
 
   @override
   Future<void> didChangeAppLifecycleState(AppLifecycleState state) async {
-    // App state changed before we got the chance to initialize.
-    if (controller == null || !isControllerInitialized) {
-      return;
-    }
+    if (controller == null || !isControllerInitialized) return;
     if (state == AppLifecycleState.paused) {
       isVisible = false;
-      if (isStreaming) {
-        await pauseVideoStreaming();
-      }
+      if (isStreaming) await pauseVideoStreaming();
     } else if (state == AppLifecycleState.resumed) {
       isVisible = true;
       if (controller != null) {
@@ -100,157 +107,316 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(
-          middle: Text("Live Recording"),
-        ),
-        child: SafeArea(
-            child: Padding(
-          padding: EdgeInsetsGeometry.all(24),
-          child: Column(
-            children: [
-              Expanded(
-                  child: Column(children: [
-                Expanded(
-                    child: Padding(
-                  padding: const EdgeInsets.all(1.0),
-                  child: Center(
-                    child: _cameraPreviewWidget(),
-                  ),
-                )),
-                _captureControlRowWidget(),
-              ]))
-            ],
-          ),
-        )));
-  }
+    return AppScaffold(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Camera preview (full screen)
+          _buildCameraPreview(),
 
-  /// Display camera preview (or a message if the preview is not available).
-  Widget _cameraPreviewWidget() {
-    if (controller == null || !isControllerInitialized) {
-      return const Text(
-        'Tap a camera',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 24.0,
-          fontWeight: FontWeight.w900,
-        ),
-      );
-    }
-    return Stack(children: [
-      AspectRatio(
-          aspectRatio: controller!.value.aspectRatio,
-          child: CameraPreview(
-            controller!,
-          )),
-      if (controller != null &&
-          controller!.value.isInitialized! &&
-          controller!.value.isStreamingVideoRtmp!)
-        Positioned(
-          top: 16,
-          left: 16,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 6, 20, 7),
-            decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                gradient: LinearGradient(
-                    colors: [Color(0xFF0038F5), ColorConstants.green])),
-            child: Row(spacing: 2, children: [
-              Padding(
-                  padding: const EdgeInsets.all(5.47),
-                  child: Container(
-                      width: 3.06,
-                      height: 3.06,
-                      decoration: const BoxDecoration(
-                          shape: BoxShape.circle, color: Colors.white))),
-              Text("Live", style: TextStyles.s13w500)
-            ]),
-          ),
-        )
-    ]);
-  }
-
-  /// Display the control bar with buttons to take pictures and record videos.
-  Widget _captureControlRowWidget() {
-    final CameraController? cameraController = controller;
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: <Widget>[
-        IconButton(
-          icon: cameraController != null &&
-                  cameraController.value.isRecordingPaused
-              ? const Icon(Icons.play_circle_outline_rounded)
-              : const Icon(Icons.pause_circle_outline_rounded),
-          iconSize: 30,
-          disabledColor: Colors.grey,
-          onPressed: cameraController != null &&
-                  cameraController.value.isInitialized! &&
-                  cameraController.value.isRecordingVideo!
-              ? (cameraController.value.isRecordingPaused)
-                  ? onResumeStreamingButtonPressed
-                  : onPauseStreamingButtonPressed
-              : null,
-        ),
-        GestureDetector(
-            onTap: cameraController != null &&
-                    cameraController.value.isInitialized!
-                ? (cameraController.value.isRecordingVideo!
-                    ? onStopStreamingButtonPressed
-                    : onVideoStreamingButtonPressed)
-                : null,
-            child: Stack(alignment: Alignment.center, children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                    color: Colors.transparent,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                        color: ColorConstants.primaryBlue, width: 2)),
-              ),
-              cameraController != null &&
-                      cameraController.value.isInitialized! &&
-                      cameraController.value.isRecordingVideo!
-                  ? Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                          color: ColorConstants.primaryBlue,
-                          borderRadius: BorderRadius.circular(8)))
-                  : Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(
-                          color: ColorConstants.primaryBlue,
-                          shape: BoxShape.circle),
+          // Top overlay — back button + live badge + timer
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  children: [
+                    // Back button
+                    GestureDetector(
+                      onTap: () => Navigator.of(context).pop(),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.4),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.arrow_back_rounded,
+                            color: Colors.white, size: 22),
+                      ),
                     ),
-            ])),
-        IconButton(
-          iconSize: 30,
-          onPressed: cameraController != null
-              ? () {
-                  controller = null;
-                  currentCameraIndex =
-                      (currentCameraIndex + 1) % cameras.length;
+                    const Spacer(),
 
-                  onNewCameraSelected(cameras[currentCameraIndex]);
-                }
-              : null,
-          icon: Icon(Icons.autorenew),
-        )
-      ],
+                    // Live badge + timer
+                    if (isStreaming) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFF3050), Color(0xFFFF6B6B)],
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Text(
+                              'LIVE',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                        ),
+                        child: Text(
+                          _durationText,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    // Flip camera button
+                    const SizedBox(width: 10),
+                    GestureDetector(
+                      onTap: controller != null ? _flipCamera : null,
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.4),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.flip_camera_ios_rounded,
+                            color: Colors.white, size: 22),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Bottom controls
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Status text
+                    if (!isStreaming && isControllerInitialized)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 20),
+                        child: Text(
+                          'Tap to go live',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ),
+                    // Control buttons
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        // Pause/Resume
+                        _buildControlButton(
+                          icon: isStreamingPaused
+                              ? Icons.play_arrow_rounded
+                              : Icons.pause_rounded,
+                          size: 48,
+                          onTap: isStreaming
+                              ? (isStreamingPaused
+                                  ? _onResume
+                                  : _onPause)
+                              : null,
+                          bgColor: Colors.black.withValues(alpha: 0.4),
+                        ),
+
+                        // Main record/stop button
+                        _buildMainButton(),
+
+                        // Placeholder for symmetry
+                        const SizedBox(width: 48),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Loading overlay while starting/ending
+          if (isStartingOrEnding)
+            Container(
+              color: Colors.black.withValues(alpha: 0.5),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircularProgressIndicator(color: AppColors.primary),
+                    const SizedBox(height: 16),
+                    Text(
+                      isStreaming
+                          ? 'Ending stream...'
+                          : 'Starting stream...',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
-  String timestamp() => DateTime.now().millisecondsSinceEpoch.toString();
-
-  void showInSnackBar(String message) {
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+  Widget _buildCameraPreview() {
+    if (controller == null || !isControllerInitialized) {
+      return Container(
+        color: Colors.black,
+        child: const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(color: AppColors.primary),
+              SizedBox(height: 16),
+              Text(
+                'Initializing camera...',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
+    return SizedBox.expand(
+      child: FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox(
+          width: controller!.value.previewSize?.height ?? 1,
+          height: controller!.value.previewSize?.width ?? 1,
+          child: CameraPreview(controller!),
+        ),
+      ),
+    );
   }
+
+  Widget _buildMainButton() {
+    final bool canTap = isControllerInitialized && !isStartingOrEnding;
+    return GestureDetector(
+      onTap: canTap
+          ? (isStreaming
+              ? _onStopStreaming
+              : _onStartStreaming)
+          : null,
+      child: Container(
+        width: 76,
+        height: 76,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white,
+            width: 4,
+          ),
+        ),
+        padding: const EdgeInsets.all(4),
+        child: AnimatedContainer(
+          duration: AppDurations.fast,
+          decoration: BoxDecoration(
+            color: isStreaming ? AppColors.error : AppColors.error,
+            shape: isStreaming ? BoxShape.rectangle : BoxShape.circle,
+            borderRadius:
+                isStreaming ? BorderRadius.circular(8) : null,
+          ),
+          width: isStreaming ? 28 : 60,
+          height: isStreaming ? 28 : 60,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildControlButton({
+    required IconData icon,
+    required double size,
+    VoidCallback? onTap,
+    Color? bgColor,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedOpacity(
+        opacity: onTap != null ? 1.0 : 0.3,
+        duration: AppDurations.fast,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: bgColor ?? Colors.black.withValues(alpha: 0.4),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: Colors.white, size: size * 0.5),
+        ),
+      ),
+    );
+  }
+
+  void _flipCamera() {
+    controller = null;
+    currentCameraIndex = (currentCameraIndex + 1) % cameras.length;
+    onNewCameraSelected(cameras[currentCameraIndex]);
+  }
+
+  void _onStartStreaming() => onVideoStreamingButtonPressed();
+  void _onStopStreaming() => onStopStreamingButtonPressed();
+  void _onPause() {
+    pauseVideoStreaming().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _onResume() {
+    resumeVideoStreaming().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  // ── Camera & Streaming Logic ──
 
   void onNewCameraSelected(CameraDescription? cameraDescription) async {
     if (cameraDescription == null) return;
@@ -266,46 +432,26 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
       androidUseOpenGL: useOpenGL,
     );
 
-    // If the controller is updated then update the UI.
     controller!.addListener(() async {
       if (mounted) setState(() {});
-
-      if (controller != null) {
-        if (controller!.value.hasError) {
-          showInSnackBar('Camera error ${controller!.value.errorDescription}');
-          await stopVideoStreaming();
-        } else {
-          try {
-            final Map<dynamic, dynamic> event =
-                controller!.value.event as Map<dynamic, dynamic>;
-            print('Event $event');
-            final String eventType = event['eventType'] as String;
-            if (isVisible && isStreaming && eventType == 'rtmp_retry') {
-              // showInSnackBar('BadName received, endpoint in use.');
-              // await stopVideoStreaming();
-            }
-          } catch (e) {
-            print(e);
-          }
-        }
+      if (controller != null && controller!.value.hasError) {
+        debugPrint('Camera error: ${controller!.value.errorDescription}');
+        await stopVideoStreaming();
       }
     });
 
     try {
       await controller?.initialize();
     } on CameraException catch (e) {
-      print(e);
-      // _showCameraException(e);
+      debugPrint('Camera init error: ${e.code} - ${e.description}');
     }
 
-    if (mounted) {
-      setState(() {});
-    }
+    if (mounted) setState(() {});
   }
 
   void onVideoStreamingButtonPressed() async {
     if (isStartingOrEnding) return;
-    isStartingOrEnding = true;
+    setState(() => isStartingOrEnding = true);
     try {
       final result = await VideoService.createVideo(
           widget.setting['description'],
@@ -315,119 +461,88 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
           eventId: widget.setting['eventId'],
           isLive: true);
       videoId = result['docId'];
-      startVideoStreaming(result['stream_key'], result['srt_passphrase'])
-          .then((String? url) {
-        if (mounted) setState(() {});
-        print('-------------${controller!.value.isStreamingVideoRtmp}');
-        // showInSnackBar('Streaming video to $url');
-        WakelockPlus.enable();
-      });
+      await startVideoStreaming(
+          result['stream_key'], result['srt_passphrase']);
+      if (mounted) {
+        setState(() {});
+        _startDurationTimer();
+      }
+      WakelockPlus.enable();
     } catch (e) {
-      print('-----------$e');
-      AppHelper.showAlert(
-          context: context, content: 'Failed to initialize live streaming');
+      debugPrint('Live streaming error: $e');
+      if (mounted) {
+        AppHelper.showAlert(
+            context: context,
+            content: 'Failed to start live streaming. Please try again.');
+      }
     } finally {
-      isStartingOrEnding = false;
+      if (mounted) setState(() => isStartingOrEnding = false);
     }
   }
 
   void onStopStreamingButtonPressed() async {
     if (isStartingOrEnding) return;
-    isStartingOrEnding = true;
+    setState(() => isStartingOrEnding = true);
     try {
+      _stopDurationTimer();
       await stopVideoStreaming();
-      if (mounted) setState(() {});
-      Navigator.pop(context);
+      if (mounted) {
+        setState(() {});
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      debugPrint('Stop streaming error: $e');
     } finally {
-      isStartingOrEnding = false;
+      if (mounted) setState(() => isStartingOrEnding = false);
     }
   }
 
-  void onPauseStreamingButtonPressed() {
-    pauseVideoStreaming().then((_) {
-      if (mounted) setState(() {});
-      showInSnackBar('Video streaming paused');
-    });
-  }
-
-  void onResumeStreamingButtonPressed() {
-    resumeVideoStreaming().then((_) {
-      if (mounted) setState(() {});
-      showInSnackBar('Video streaming resumed');
-    });
-  }
-
-  Future<String?> startVideoStreaming(
+  Future<void> startVideoStreaming(
       String streamKey, String passPhrase) async {
-    // await stopVideoStreaming();
-    if (controller == null) {
-      return null;
-    }
-    if (!isControllerInitialized) {
-      showInSnackBar('Error: select a camera first.');
-      return null;
-    }
+    if (controller == null || !isControllerInitialized) return;
+    if (controller?.value.isStreamingVideoRtmp ?? false) return;
 
-    if (controller?.value.isStreamingVideoRtmp ?? false) {
-      return null;
-    }
-    print('-----------$streamKey $passPhrase');
-    // Open up a dialog for the url
     String myUrl = "rtmp://global-live.mux.com:5222/app/$streamKey";
-
     try {
-      url = myUrl;
-      await controller!.startVideoStreaming(url!);
+      await controller!.startVideoStreaming(myUrl);
     } on CameraException catch (e) {
-      _showCameraException(e);
-      return null;
+      debugPrint('Streaming error: ${e.code} - ${e.description}');
+      if (mounted) {
+        AppHelper.showAlert(
+            context: context, content: 'Failed to connect to streaming server');
+      }
     }
-    return url;
   }
 
   Future<void> stopVideoStreaming() async {
-    if (controller == null || !isControllerInitialized) {
-      return;
-    }
+    if (controller == null || !isControllerInitialized) return;
     try {
       await controller!.stopVideoStreaming();
       if (videoId != null) {
         await VideoService.stopLiveStreaming(videoId!);
       }
     } on CameraException catch (e) {
-      _showCameraException(e);
+      debugPrint('Stop streaming error: ${e.code} - ${e.description}');
     }
   }
 
   Future<void> pauseVideoStreaming() async {
-    if (!isStreamingVideoRtmp) {
-      return;
-    }
-
+    if (!isStreamingVideoRtmp) return;
     try {
       await controller!.pauseVideoStreaming();
+      _stopwatch.stop();
     } on CameraException catch (e) {
-      _showCameraException(e);
-      rethrow;
+      debugPrint('Pause error: ${e.code} - ${e.description}');
     }
   }
 
   Future<void> resumeVideoStreaming() async {
-    if (!isStreamingVideoRtmp) {
-      return;
-    }
-
+    if (!isStreamingVideoRtmp) return;
     try {
       await controller!.resumeVideoStreaming();
+      _stopwatch.start();
     } on CameraException catch (e) {
-      _showCameraException(e);
-      rethrow;
+      debugPrint('Resume error: ${e.code} - ${e.description}');
     }
-  }
-
-  void _showCameraException(CameraException e) {
-    logError(e.code, e.description ?? "No description found");
-    showInSnackBar(
-        'Error: ${e.code}\n${e.description ?? "No description found"}');
   }
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:spectraven/common/components/new/sso_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/core/services/push_notification_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 
@@ -118,12 +120,42 @@ class SSOButtons extends StatelessWidget {
       user = await AuthService.signInWithGoogle();
       AppHelper.setShowLoading(false);
       if (user != null) {
-        context.go('/my_events');
+        final route = await AuthService.getPostLoginRoute();
+        PushNotificationService.instance.saveToken();
+        if (context.mounted) context.go(route);
+      }
+    } on PlatformException catch (e) {
+      AppHelper.setShowLoading(false);
+      debugPrint('Google sign-in PlatformException: ${e.code} - ${e.message}');
+      if (context.mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: e.message ?? 'Google Sign-In failed. Please try again.',
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      AppHelper.setShowLoading(false);
+      if (context.mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: e.message ?? 'Failed to login with Google',
+        );
       }
     } catch (e) {
-      print(e);
+      debugPrint('Google sign-in error: $e');
       AppHelper.setShowLoading(false);
-      AppHelper.showAlert(context: context, content: 'Failed to login');
+      if (context.mounted) {
+        String errorMessage = 'Failed to login with Google';
+        if (e.toString().contains('SHA-1')) {
+          errorMessage = 'Configuration error: Please verify SHA-1 fingerprint in Firebase Console';
+        } else if (e.toString().isNotEmpty) {
+          errorMessage = e.toString();
+        }
+        AppHelper.showAlert(
+          context: context,
+          content: errorMessage,
+        );
+      }
     }
   }
 
@@ -134,12 +166,16 @@ class SSOButtons extends StatelessWidget {
       user = await AuthService.signInWithApple();
       AppHelper.setShowLoading(false);
       if (user != null) {
-        context.go("/my_events");
+        final route = await AuthService.getPostLoginRoute();
+        PushNotificationService.instance.saveToken();
+        if (context.mounted) context.go(route);
       }
     } catch (e) {
       AppHelper.setShowLoading(false);
-      print(e);
-      AppHelper.showAlert(context: context, content: 'Failed to login');
+      debugPrint('Apple sign-in error: $e');
+      if (context.mounted) {
+        AppHelper.showAlert(context: context, content: 'Failed to login');
+      }
     }
   }
 
@@ -150,11 +186,15 @@ class SSOButtons extends StatelessWidget {
       user = await AuthService.signInWithFacebook();
       AppHelper.setShowLoading(false);
       if (user != null) {
-        context.go("/my_events");
+        final route = await AuthService.getPostLoginRoute();
+        PushNotificationService.instance.saveToken();
+        if (context.mounted) context.go(route);
       }
     } catch (e) {
       AppHelper.setShowLoading(false);
-      AppHelper.showAlert(context: context, content: 'Failed to login');
+      if (context.mounted) {
+        AppHelper.showAlert(context: context, content: 'Failed to login');
+      }
     }
   }
 }

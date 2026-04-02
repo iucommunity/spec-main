@@ -4,7 +4,7 @@ import 'package:intl_phone_field/countries.dart';
 import 'package:intl_phone_field/country_picker_dialog.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:intl_phone_field/phone_number.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
+import 'package:spectraven/design/tokens.dart';
 
 class CustomPhoneField extends StatefulWidget {
   final String label;
@@ -49,48 +49,89 @@ class _CustomPhoneFieldState extends State<CustomPhoneField> {
             children: [
               Text(
                 widget.label,
-                style: TextStyles.label.copyWith(color: ColorConstants.typo),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.8,
+                  color: AppColors.textSecondary,
+                ),
               ),
               if (widget.optional)
-                Text(
+                const Text(
                   " (OPTIONAL)",
-                  style: TextStyles.label.copyWith(color: ColorConstants.typo),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.8,
+                    color: AppColors.textMuted,
+                  ),
                 )
             ],
           ),
         const SizedBox(height: 8),
         ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadii.sm),
             child: Material(
-              color: Colors.white,
+              color: Colors.transparent,
               child: IntlPhoneField(
                 initialCountryCode: widget.initialCode,
                 initialValue: widget.initialNumber,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: TextStyles.field.copyWith(color: ColorConstants.typo),
-                dropdownTextStyle:
-                    TextStyles.field.copyWith(color: ColorConstants.typo),
+                style: const TextStyle(
+                  fontSize: 16,
+                  color: AppColors.textPrimary,
+                ),
+                dropdownTextStyle: const TextStyle(
+                  fontSize: 16,
+                  color: AppColors.textPrimary,
+                ),
+                dropdownIcon: const Icon(
+                  Icons.arrow_drop_down,
+                  color: AppColors.icon,
+                ),
                 pickerDialogStyle: PickerDialogStyle(
-                  // backgroundColor: ColorConstants.white,
-                  countryCodeStyle:
-                      TextStyles.field.copyWith(color: ColorConstants.typo),
-                  countryNameStyle:
-                      TextStyles.field.copyWith(color: ColorConstants.typo),
+                  backgroundColor: AppColors.surface,
+                  countryCodeStyle: const TextStyle(
+                    fontSize: 16,
+                    color: AppColors.textPrimary,
+                  ),
+                  countryNameStyle: const TextStyle(
+                    fontSize: 16,
+                    color: AppColors.textPrimary,
+                  ),
+                  searchFieldInputDecoration: InputDecoration(
+                    hintText: 'Search country...',
+                    hintStyle: const TextStyle(color: AppColors.textMuted),
+                    filled: true,
+                    fillColor: AppColors.glassFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
                 ),
                 decoration: InputDecoration(
                   counterText: "",
-                  // fillColor: ColorConstants.white,
-                  hintStyle:
-                      TextStyles.field.copyWith(color: ColorConstants.hint),
+                  filled: true,
+                  fillColor: AppColors.glassFill,
+                  hintStyle: const TextStyle(
+                    fontSize: 16,
+                    color: AppColors.textMuted,
+                  ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
                     borderSide: const BorderSide(
-                        color: ColorConstants.inputBorder, width: 1.5),
+                        color: AppColors.glassBorder, width: 1.5),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
                     borderSide: const BorderSide(
-                        color: ColorConstants.inputBorder, width: 1.5),
+                        color: AppColors.glassBorder, width: 1.5),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
+                    borderSide: const BorderSide(
+                        color: AppColors.primary, width: 1.5),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,

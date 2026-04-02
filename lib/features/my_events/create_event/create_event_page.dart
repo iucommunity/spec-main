@@ -8,19 +8,18 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:reown_appkit/modal/pages/public/appkit_modal_main_wallets_page.dart';
-import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
-import 'package:spectraven/common/components/new/custom_divider.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/helpers/reown_helper.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/event_service.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
 part 'create_event_page_mixin.dart';
 
 class CreateEventPage extends StatefulWidget {
@@ -36,370 +35,582 @@ class _CreateEventPageState extends State<CreateEventPage>
   Widget build(BuildContext context) {
     return GestureDetector(
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: CupertinoPageScaffold(
-            navigationBar: CupertinoNavigationBar(
-              middle: Text("Create New Event"),
+        child: AppScaffold(
+        appBar: AppBar(
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          centerTitle: true,
+          title: const Text(
+            'Create New Event',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
             ),
-            child: SafeArea(
-                child: SingleChildScrollView(
-                    child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Column(
+          ),
+          iconTheme: const IconThemeData(color: AppColors.textPrimary),
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Cover image picker ──
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () {
+                  ImagePicker()
+                      .pickMultiImage()
+                      .then((selectedImages) {
+                    setState(() {
+                      images = selectedImages.take(4).toList();
+                    });
+                  }).catchError((error) {});
+                },
+                child: images.isEmpty
+                    ? DottedBorder(
+                        options: RoundedRectDottedBorderOptions(
+                          dashPattern: const [16, 8],
+                          radius: const Radius.circular(20),
+                          color: AppColors.primary,
+                        ),
+                        child: SizedBox(
+                          height: 200,
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: const [
+                                Icon(CupertinoIcons.photo_on_rectangle,
+                                    size: 36, color: AppColors.textMuted),
+                                SizedBox(height: 8),
+                                Text(
+                                  'Add Cover Photos',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : Container(
+                        height: 200,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          image: DecorationImage(
+                            fit: BoxFit.cover,
+                            image: FileImage(File(images[0].path)),
+                          ),
+                        ),
+                      ),
+              ),
+
+              // Secondary images
+              if (images.length > 1) ...[
+                const SizedBox(height: 12),
+                Row(
+                  spacing: 12,
+                  children: images.sublist(1).map((image) {
+                    return Expanded(
+                      child: AspectRatio(
+                        aspectRatio: 1,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.file(
+                            File(image.path),
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+
+              const SizedBox(height: 28),
+
+              // ── Section header ──
+              const Text(
+                'Event Details',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // ── Form fields ──
+              Column(
+                spacing: 16,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MyInput(
+                    label: 'Event Name',
+                    controller: nameController,
+                  ),
+                  MyInput(
+                    label: 'Description',
+                    keyboardType: TextInputType.multiline,
+                    multiline: true,
+                    controller: descriptionController,
+                  ),
+                  CustomDropdown(
+                    onSelected: (val) {
+                      setState(() {
+                        category = val;
+                      });
+                    },
+                    value: category,
+                    placeholder: 'Category',
+                    label: 'Category',
+                    options: eventTypes
+                        .map((type) => MapEntry(type, type))
+                        .toList(),
+                  ),
+                  DateTimeRangeSelector(
+                    label: 'Date & Time',
+                    onChange: (s, e) {
+                      setState(() {
+                        start = s;
+                        end = e;
+                      });
+                    },
+                  ),
+                  MyInput(
+                    label: 'Budget',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                          RegExp(r'(^\d*\.?\d*)'))
+                    ],
+                    controller: budgetController,
+                    prefixIcon: const Icon(
+                      CupertinoIcons.money_dollar,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  CustomDropdown(
+                    onSelected: (val) {
+                      setState(() {
+                        visibility = val;
+                      });
+                    },
+                    value: visibility,
+                    label: 'Event Type',
+                    options: const [
+                      MapEntry('Private', 'private'),
+                      MapEntry('Public', 'public'),
+                    ],
+                  ),
+                  if (visibility == 'public')
+                    Column(spacing: 16, children: [
+                      CustomDropdown(
+                        onSelected: (val) {
+                          setState(() {
+                            ptype = val;
+                          });
+                        },
+                        value: ptype,
+                        label: 'Ticket Type',
+                        options: const [
+                          MapEntry('Free', 'Free'),
+                          MapEntry('Paid', 'Paid'),
+                        ],
+                      ),
+                      if (ptype == 'Paid')
+                        Column(
+                          spacing: 16,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            GestureDetector(
-                              behavior: HitTestBehavior.translucent,
-                              onTap: () {
-                                ImagePicker()
-                                    .pickMultiImage()
-                                    .then((selectedImages) {
-                                  setState(() {
-                                    images = selectedImages.take(4).toList();
-                                  });
-                                }).catchError((error) {});
-                              },
-                              child: images.isEmpty
-                                  ? DottedBorder(
-                                      options: RoundedRectDottedBorderOptions(
-                                          dashPattern: [16, 8],
-                                          radius: Radius.circular(24),
-                                          color: ColorConstants.primaryBlue),
-                                      child: SizedBox(
-                                          height: 200,
-                                          child: Center(
-                                              child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                Icon(CupertinoIcons.plus),
-                                                Text("Add Cover Photos",
-                                                    style: TextStyle(
-                                                        color: ColorConstants
-                                                            .hint))
-                                              ]))))
-                                  : Container(
-                                      height: 200,
-                                      decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(24),
-                                          image: DecorationImage(
-                                              fit: BoxFit.cover,
-                                              image: FileImage(
-                                                  File(images[0].path))))),
+                            MyInput(
+                              label: 'Maximum tickets per user',
+                              controller: maxTicketsController,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                    RegExp(r'(^\d*)'))
+                              ],
                             ),
-                            if (images.length > 1)
-                              Column(children: [
-                                const SizedBox(height: 16),
-                                Row(
-                                  spacing: 16,
-                                  children: images
-                                      .sublist(1)
-                                      .map((image) => Container(
-                                          height: (MediaQuery.of(context)
-                                                      .size
-                                                      .width -
-                                                  96) /
-                                              4,
-                                          width: (MediaQuery.of(context)
-                                                      .size
-                                                      .width -
-                                                  96) /
-                                              4,
-                                          decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(16),
-                                              image: DecorationImage(
-                                                  fit: BoxFit.cover,
-                                                  image: FileImage(
-                                                      File(image.path))))))
-                                      .toList(),
-                                )
-                              ]),
-                            CustomDivider(),
-                            Text("Event Details", style: TextStyles.textBold),
-                            SizedBox(height: 24),
+
+                            // ── Payment options ──
                             Column(
-                                spacing: 16,
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Supported Payment Options',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                const Padding(
+                                  padding: EdgeInsets.only(bottom: 10),
+                                  child: Text(
+                                    'Connecting a crypto wallet is recommended — attendees pay no network fees, payouts are instant after the event, and NFT ticket processing is smoother.',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textMuted,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+
+                                // USD row
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.glassFill,
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadii.sm),
+                                    border: Border.all(
+                                        color: AppColors.glassBorder),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      CupertinoCheckbox(
+                                        activeColor: AppColors.primary,
+                                        value: supportUSD,
+                                        onChanged: (val) {
+                                          if (supportUSDC == false &&
+                                              val == false) {
+                                            return;
+                                          }
+                                          if (onboardingFinished) {
+                                            setState(() {
+                                              supportUSD = val!;
+                                              determinePayType();
+                                            });
+                                          }
+                                        },
+                                      ),
+                                      const Text(
+                                        'USD',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      onboardingFinished
+                                          ? const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.check_circle_rounded,
+                                                  color: AppColors.success,
+                                                  size: 16,
+                                                ),
+                                                SizedBox(width: 6),
+                                                Text(
+                                                  'Connected',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: AppColors.success,
+                                                  ),
+                                                ),
+                                              ],
+                                            )
+                                          : _buildCompactButton(
+                                              'Connect Stripe',
+                                              onConnectStripe,
+                                            ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+
+                                // USDC row
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.glassFill,
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadii.sm),
+                                    border: Border.all(
+                                        color: AppColors.glassBorder),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      CupertinoCheckbox(
+                                        activeColor: AppColors.primary,
+                                        value: supportUSDC,
+                                        onChanged: (val) {
+                                          if (supportUSD == false &&
+                                              val == false) {
+                                            return;
+                                          }
+                                          if (AuthService
+                                                  .meDetail!.walletAddress !=
+                                              '') {
+                                            setState(() {
+                                              supportUSDC = val!;
+                                              determinePayType();
+                                            });
+                                          }
+                                        },
+                                      ),
+                                      const Text(
+                                        'USDC',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      AuthService.meDetail!.walletAddress != ''
+                                          ? const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.check_circle_rounded,
+                                                  color: AppColors.success,
+                                                  size: 16,
+                                                ),
+                                                SizedBox(width: 6),
+                                                Text(
+                                                  'Connected',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: AppColors.success,
+                                                  ),
+                                                ),
+                                              ],
+                                            )
+                                          : _buildCompactButton(
+                                              'Connect Wallet',
+                                              onConnectWallet,
+                                            ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            // ── Minimum attendance percentage ──
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: AppColors.glassFill,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadii.md),
+                                border: Border.all(
+                                    color: AppColors.glassBorder),
+                              ),
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
                                 children: [
-                                  MyInput(
-                                    label: "Event Name",
-                                    controller: nameController,
+                                  const Text(
+                                    'Minimum Attendance %',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
                                   ),
-                                  MyInput(
-                                    label: "Description",
-                                    keyboardType: TextInputType.multiline,
-                                    multiline: true,
-                                    controller: descriptionController,
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Set the minimum percentage of ticket holders who must attend (QR verified) '
+                                    'for the event to be considered successful. If attendance falls below this '
+                                    'percentage after the event ends, it will be automatically cancelled '
+                                    'and all ticket holders will be refunded.',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textSecondary,
+                                      height: 1.4,
+                                    ),
                                   ),
-                                  CustomDropdown(
-                                      onSelected: (val) {
-                                        setState(() {
-                                          category = val;
-                                        });
-                                      },
-                                      value: category,
-                                      placeholder: 'Category',
-                                      label: 'Category',
-                                      options: eventTypes
-                                          .map((type) => MapEntry(type, type))
-                                          .toList()),
-                                  DateTimeRangeSelector(
-                                      label: "Date & Time",
-                                      onChange: (s, e) {
-                                        setState(() {
-                                          start = s;
-                                          end = e;
-                                        });
-                                      }),
+                                  const SizedBox(height: 14),
                                   MyInput(
-                                    label: "Budget",
+                                    label: 'Percentage (0-100)',
+                                    controller: minAttendanceController,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(
+                                          RegExp(r'(^\d*)'))
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            // Price, Quantity & Add
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              spacing: 10,
+                              children: [
+                                Expanded(
+                                  child: MyInput(
+                                    label: 'Price',
+                                    controller: priceController,
                                     keyboardType: TextInputType.number,
                                     inputFormatters: [
                                       FilteringTextInputFormatter.allow(
                                           RegExp(r'(^\d*\.?\d*)'))
                                     ],
-                                    controller: budgetController,
-                                    prefixIcon: Icon(
-                                      CupertinoIcons.money_dollar,
-                                      color: ColorConstants.icon,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: MyInput(
+                                    label: 'Qty',
+                                    controller: ticketCountController,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(
+                                          RegExp(r'(^\d*)'))
+                                    ],
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: _addTicket,
+                                  child: Container(
+                                    height: 48,
+                                    width: 48,
+                                    decoration: BoxDecoration(
+                                      gradient: AppGradients.primary,
+                                      borderRadius: BorderRadius.circular(
+                                          AppRadii.sm),
+                                    ),
+                                    child: const Icon(
+                                      Icons.add_rounded,
+                                      color: Colors.white,
+                                      size: 24,
                                     ),
                                   ),
-                                  CustomDropdown(
-                                      onSelected: (val) {
-                                        setState(() {
-                                          visibility = val;
-                                        });
-                                      },
-                                      value: visibility,
-                                      label: 'Event Type',
-                                      options: [
-                                        MapEntry('Private', 'private'),
-                                        MapEntry('Public', 'public')
-                                      ]),
-                                  if (visibility == 'public')
-                                    Column(spacing: 16, children: [
-                                      CustomDropdown(
-                                          onSelected: (val) {
-                                            setState(() {
-                                              ptype = val;
-                                            });
-                                          },
-                                          value: ptype,
-                                          label: 'Ticket Type',
-                                          options: [
-                                            MapEntry('Free', 'Free'),
-                                            MapEntry('Paid', 'Paid')
-                                          ]),
-                                      if (ptype == 'Paid')
-                                        Column(
-                                            spacing: 16,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              MyInput(
-                                                label:
-                                                    'Maximum tickets per user',
-                                                controller:
-                                                    maxTicketsController,
-                                                keyboardType:
-                                                    TextInputType.number,
-                                                inputFormatters: [
-                                                  FilteringTextInputFormatter
-                                                      .allow(RegExp(r'(^\d*)'))
-                                                ],
-                                              ),
-                                              Column(
-                                                spacing: 8,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    "Supported Payment Options",
-                                                    style: TextStyles.label,
+                                ),
+                              ],
+                            ),
+                            MyInput(
+                              label: 'Description',
+                              controller: ticketDescriptionController,
+                              placeholder: "What's included with this ticket?",
+                            ),
+
+                            // Tickets list
+                            if (_tickets.isNotEmpty)
+                              ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxHeight: 250),
+                                child: ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: _tickets.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 8),
+                                  itemBuilder: (context, index) {
+                                    final ticket = _tickets[index];
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 16, vertical: 12),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.glassFill,
+                                        borderRadius: BorderRadius.circular(
+                                            AppRadii.sm),
+                                        border: Border.all(
+                                            color: AppColors.glassBorder),
+                                      ),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  '#${index + 1}  ${AppHelper.priceToStringByType(ticket.price!, payType!)}  ×  ${ticket.quantity}',
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    color:
+                                                        AppColors.textPrimary,
                                                   ),
-                                                  Row(
-                                                    children: [
-                                                      CupertinoCheckbox(
-                                                          activeColor:
-                                                              ColorConstants
-                                                                  .primaryBlue,
-                                                          value: supportUSD,
-                                                          onChanged: (val) {
-                                                            if (supportUSDC ==
-                                                                    false &&
-                                                                val == false) {
-                                                              return;
-                                                            }
-                                                            if (onboardingFinished) {
-                                                              setState(() {
-                                                                supportUSD =
-                                                                    val!;
-                                                                determinePayType();
-                                                              });
-                                                            }
-                                                          }),
-                                                      const Text("USD"),
-                                                      const Spacer(),
-                                                      onboardingFinished
-                                                          ? Row(
-                                                              spacing: 8,
-                                                              children: [
-                                                                const Icon(
-                                                                  Icons
-                                                                      .check_circle_outline_rounded,
-                                                                  color: ColorConstants
-                                                                      .primaryBlue,
-                                                                ),
-                                                                const Text(
-                                                                    "Stripe Connected")
-                                                              ],
-                                                            )
-                                                          : MyButton(
-                                                              onPressed:
-                                                                  onConnectStripe,
-                                                              buttonText:
-                                                                  'Connect Stripe',
-                                                            )
-                                                    ],
-                                                  ),
-                                                  Row(
-                                                    children: [
-                                                      CupertinoCheckbox(
-                                                          activeColor:
-                                                              ColorConstants
-                                                                  .primaryBlue,
-                                                          value: supportUSDC,
-                                                          onChanged: (val) {
-                                                            if (supportUSD ==
-                                                                    false &&
-                                                                val == false) {
-                                                              return;
-                                                            }
-                                                            if (AuthService
-                                                                    .meDetail!
-                                                                    .walletAddress !=
-                                                                '') {
-                                                              setState(() {
-                                                                supportUSDC =
-                                                                    val!;
-                                                                determinePayType();
-                                                              });
-                                                            }
-                                                          }),
-                                                      const Text("USDC"),
-                                                      const Spacer(),
-                                                      AuthService.meDetail!
-                                                                  .walletAddress !=
-                                                              ''
-                                                          ? Row(
-                                                              spacing: 8,
-                                                              children: [
-                                                                const Icon(
-                                                                  Icons
-                                                                      .check_circle_outline_rounded,
-                                                                  color: ColorConstants
-                                                                      .primaryBlue,
-                                                                ),
-                                                                const Text(
-                                                                    "Wallet Connected")
-                                                              ],
-                                                            )
-                                                          : MyButton(
-                                                              onPressed:
-                                                                  onConnectWallet,
-                                                              buttonText:
-                                                                  'Connect Wallet',
-                                                            )
-                                                    ],
-                                                  )
-                                                ],
-                                              ),
-                                              Row(
-                                                spacing: 10,
-                                                children: [
-                                                  Expanded(
-                                                      child: MyInput(
-                                                    label: 'Price',
-                                                    controller: priceController,
-                                                    keyboardType:
-                                                        TextInputType.number,
-                                                    inputFormatters: [
-                                                      FilteringTextInputFormatter
-                                                          .allow(RegExp(
-                                                              r'(^\d*\.?\d*)'))
-                                                    ],
-                                                  )),
-                                                  Expanded(
-                                                    child: MyInput(
-                                                      label: 'Quantity',
-                                                      controller:
-                                                          ticketCountController,
-                                                      keyboardType:
-                                                          TextInputType.number,
-                                                      inputFormatters: [
-                                                        FilteringTextInputFormatter
-                                                            .allow(RegExp(
-                                                                r'(^\d*)'))
-                                                      ],
+                                                ),
+                                                if (ticket
+                                                    .description.isNotEmpty)
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                            top: 4),
+                                                    child: Text(
+                                                      ticket.description,
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        color: AppColors
+                                                            .textMuted,
+                                                      ),
                                                     ),
                                                   ),
-                                                ],
-                                              ),
-                                              SizedBox(
-                                                  width: 200,
-                                                  child: ActionButton(
-                                                    onPressed: _addTicket,
-                                                    buttonText: "Add Ticket",
-                                                  )),
-                                              ConstrainedBox(
-                                                constraints:
-                                                    const BoxConstraints(
-                                                        maxHeight: 200),
-                                                child: ListView.builder(
-                                                  shrinkWrap: true,
-                                                  itemCount: _tickets.length,
-                                                  itemBuilder:
-                                                      (context, index) {
-                                                    final ticket =
-                                                        _tickets[index];
-                                                    return Card(
-                                                      color: Colors.transparent,
-                                                      shadowColor:
-                                                          Colors.transparent,
-                                                      child: ListTile(
-                                                        tileColor:
-                                                            Colors.transparent,
-                                                        title: Text(
-                                                            '#${index + 1} Price:  ${AppHelper.priceToStringByType(ticket.price!, payType!)} | Quantity: ${ticket.quantity}',
-                                                            style: TextStyles
-                                                                .s14w400),
-                                                        trailing: IconButton(
-                                                            icon: const Icon(
-                                                                Icons.delete,
-                                                                color:
-                                                                    Colors.red),
-                                                            onPressed: () => {
-                                                                  setState(() {
-                                                                    _tickets
-                                                                        .removeAt(
-                                                                            index);
-                                                                  })
-                                                                }),
-                                                      ),
-                                                    );
-                                                  },
-                                                ),
-                                              ),
-                                            ])
-                                    ]),
-                                ]),
-                            const SizedBox(height: 24),
-                            MyButton(
-                              buttonText: 'Create',
-                              onPressed: onCreate,
-                            )
+                                              ],
+                                            ),
+                                          ),
+                                          GestureDetector(
+                                            onTap: () {
+                                              setState(() {
+                                                _tickets.removeAt(index);
+                                              });
+                                            },
+                                            child: const Icon(
+                                              Icons
+                                                  .remove_circle_outline_rounded,
+                                              color: AppColors.error,
+                                              size: 20,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
                           ],
-                        ))))));
+                        ),
+                    ]),
+                ],
+              ),
+
+              const SizedBox(height: 32),
+              MyButton(
+                buttonText: 'Create Event',
+                onPressed: onCreate,
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactButton(String label, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadii.xs),
+          border: Border.all(color: AppColors.primary),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: AppColors.primary,
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -18,7 +18,7 @@ class ReownHelper {
             final result = await FirebaseFunctions.instance
                 .httpsCallable('getNonce')
                 .call();
-            print('-----------get nonce success');
+            debugPrint('-----------get nonce success');
             return result.data;
           } catch (error) {
             debugPrint('[SIWEConfig] getNonce error: $error');
@@ -29,7 +29,7 @@ class ReownHelper {
           debugPrint('[SIWEConfig] getMessageParams()');
           final url = pairingMetadata.url;
           final uri = Uri.parse(url);
-          print('-----------param success');
+          debugPrint('-----------param success');
           return SIWEMessageArgs(
               // exp: DateTime(9000).toIso8601String(),
               domain: uri.authority,
@@ -40,7 +40,7 @@ class ReownHelper {
         createMessage: (SIWECreateMessageArgs args) {
           final splits = args.address.split(':');
           splits.last = EthereumAddress.fromHex(splits.last).eip55With0x;
-          print('-----------create success');
+          debugPrint('-----------create success');
           return SIWEUtils.formatMessage(
               args.copyWith(address: splits.join(':')));
         },
@@ -49,7 +49,7 @@ class ReownHelper {
             await FirebaseFunctions.instance
                 .httpsCallable('verify')
                 .call(args.toJson());
-            print('-----------verified success');
+            debugPrint('-----------verified success');
             return true;
           } catch (e) {
             debugPrint('[SIWEConfig] verifyMessage error: $e');
@@ -63,7 +63,7 @@ class ReownHelper {
                 .call();
             final address = result.data['wallet_address'];
             final chainId = dotenv.env['CHAIN_ID'];
-            print('-----------session success');
+            debugPrint('-----------session success');
             return SIWESession(address: address, chains: [chainId!]);
           } catch (error) {
             debugPrint('[SIWEConfig] getSession error: $error');

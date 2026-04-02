@@ -1,13 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
-
 import 'package:spectraven/common/widgets/no_data_widget.dart';
-import 'package:spectraven/core/constants/ui_constants.dart';
-import 'package:flutter/material.dart';
+import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/app_scaffold.dart';
+import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -20,8 +20,7 @@ class MyProfilePage extends StatefulWidget {
 
 class MyProfilePageState extends State<MyProfilePage> {
   late Stream userSnapshot;
-  late Future<AggregateQuerySnapshot> eventsThisMonth;
-  late Future<AggregateQuerySnapshot> rating;
+  late Future<AggregateQuerySnapshot> totalEvents;
   late Future<AggregateQuerySnapshot> totalAttendees;
   @override
   void initState() {
@@ -30,17 +29,10 @@ class MyProfilePageState extends State<MyProfilePage> {
         .collection('users')
         .doc(AuthService.me!.uid)
         .snapshots();
-    final now = DateTime.now();
-    final firstDayOfMonth = now.copyWith(day: 1, hour: 0, minute: 0, second: 0);
-    final firstDayOfNextMonth = now.month < 12
-        ? DateTime(now.year, now.month + 1, 1)
-        : DateTime(now.year + 1, 1, 1);
-    eventsThisMonth = FirebaseFirestore.instance
+    totalEvents = FirebaseFirestore.instance
         .collection('events')
-        .where(Filter.and(
-            Filter('start', isGreaterThanOrEqualTo: firstDayOfMonth),
-            Filter('end', isLessThan: firstDayOfNextMonth),
-            Filter('user_id', isEqualTo: AuthService.me?.uid)))
+        .where('user_id', isEqualTo: AuthService.me?.uid)
+        .where('status', whereIn: ['editable', 'finished'])
         .count()
         .get();
     totalAttendees = FirebaseFirestore.instance
@@ -49,97 +41,129 @@ class MyProfilePageState extends State<MyProfilePage> {
             Filter('visibility', isEqualTo: 'private')))
         .aggregate(sum('total_attendees'))
         .get();
-    rating = FirebaseFirestore.instance
-        .collection('events')
-        .where('user_id', isEqualTo: AuthService.me?.uid)
-        .aggregate(average('rating'))
-        .get();
   }
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: const Text("Profile"),
-        trailing: IconButton(
-          onPressed: () {
-            context.push('/my_profile/edit');
-          },
-          icon: const Icon(
-            IconlyLight.edit,
-            size: 24,
-          ),
+    return AppScaffold(
+        appBar: GlassAppBar(
+          title: "My Profile",
+          actions: [
+            IconButton(
+              onPressed: () {
+                context.push('/my_profile/edit');
+              },
+              icon: const Icon(
+                IconlyLight.edit,
+                size: 24,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
         ),
-      ),
-      child: SafeArea(
-        child: StreamBuilder(
-          stream: userSnapshot,
-          builder: (BuildContext context, AsyncSnapshot snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const LoadingOverlay();
-            }
-            if (snapshot.hasError || !snapshot.hasData) {
-              return const NoDataWidget();
-            }
-            Map<String, dynamic> userData =
-                snapshot.data!.data() as Map<String, dynamic>;
-            final bool profileCompleted =
-                (userData['profile_completed'] ?? false) == true;
+        body: SafeArea(
+          top: false,
+          child: StreamBuilder(
+            stream: userSnapshot,
+            builder: (BuildContext context, AsyncSnapshot snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const LoadingOverlay();
+              }
+              if (snapshot.hasError || !snapshot.hasData) {
+                return const NoDataWidget();
+              }
+              Map<String, dynamic> userData =
+                  snapshot.data!.data() as Map<String, dynamic>;
+              final bool profileCompleted =
+                  (userData['profile_completed'] ?? false) == true;
 
-            if (!profileCompleted) {
-              return Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 40),
-                      Text(
-                        "You haven't completed your profile yet.",
-                        style:
-                            TextStyles.h3.copyWith(color: ColorConstants.typo),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Please finish setting up your profile to continue.',
-                        style: TextStyles.text
-                            .copyWith(color: ColorConstants.neutral2),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 32),
-                      ActionButton(
-                        buttonText: 'Continue',
-                        onPressed: () {
-                          context.push('/profile_complete');
-                        },
-                      ),
-                    ],
+              if (!profileCompleted) {
+                return Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 40),
+                        Text(
+                          "You haven't completed your profile yet.",
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Please finish setting up your profile to continue.',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w400,
+                            color: AppColors.textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 32),
+                        ActionButton(
+                          buttonText: 'Continue',
+                          onPressed: () {
+                            context.push('/profile_complete');
+                          },
+                        ),
+                      ],
+                    ),
                   ),
+                );
+              }
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  spacing: 24,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildUserInfo(userData),
+                    _buildEventStatistics(userData),
+                    Center(
+                      child: GestureDetector(
+                        onTap: () {
+                          context
+                              .push('/browse_profile/${AuthService.me!.uid}');
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          decoration: BoxDecoration(
+                            gradient: AppGradients.primary,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                            boxShadow: AppEffects.glowShadow,
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(IconlyLight.show,
+                                  size: 20, color: Colors.white),
+                              SizedBox(width: 10),
+                              Text(
+                                'View Public Profile',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               );
-            }
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                spacing: 24,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildUserInfo(userData),
-                  _buildEventStatistics(),
-                  ActionButton(
-                    buttonText: 'View Public Profile',
-                    onPressed: () {
-                      context.push('/browse_profile/${AuthService.me!.uid}');
-                    },
-                  ),
-                ],
-              ),
-            );
-          },
+            },
+          ),
         ),
-      ),
     );
   }
 
@@ -163,7 +187,11 @@ class MyProfilePageState extends State<MyProfilePage> {
           (data['first_name'] ?? getEmailPrefix(data['email'])) +
               ' ' +
               (data['last_name'] ?? ''),
-          style: TextStyles.h2.copyWith(color: ColorConstants.typo),
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 16),
@@ -186,12 +214,16 @@ class MyProfilePageState extends State<MyProfilePage> {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: ColorConstants.neutral2),
+        Icon(icon, size: 20, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
             text,
-            style: TextStyles.s14w400.copyWith(color: ColorConstants.neutral2),
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              color: AppColors.textSecondary,
+            ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -199,12 +231,20 @@ class MyProfilePageState extends State<MyProfilePage> {
     );
   }
 
-  Widget _buildEventStatistics() {
+  Widget _buildEventStatistics(Map<String, dynamic> userData) {
+    final avgRating = (userData['average_rating'] ?? 0.0).toDouble();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        Text("Event Statistics", style: TextStyles.h4),
+        Text(
+          "Event Statistics",
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
         Column(
           spacing: 12,
           children: [
@@ -216,38 +256,40 @@ class MyProfilePageState extends State<MyProfilePage> {
                   return Text(
                     snapshot.hasData
                         ? NumberFormat('#,###').format(
-                            snapshot.data!.getSum('total_attendees')!.toInt())
+                            (snapshot.data!.getSum('total_attendees') ?? 0).toInt())
                         : '-',
-                    style: TextStyles.text.copyWith(color: ColorConstants.typo),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textPrimary,
+                    ),
                   );
                 },
               ),
             ),
             _buildStatItem(
               'Average Rating',
-              FutureBuilder(
-                future: rating,
-                builder: (context, snapshot) {
-                  return Text(
-                    snapshot.hasData
-                        ? snapshot.data!
-                                .getAverage('rating')
-                                ?.toStringAsFixed(1) ??
-                            '0'
-                        : '-',
-                    style: TextStyles.text.copyWith(color: ColorConstants.typo),
-                  );
-                },
+              Text(
+                avgRating.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
             _buildStatItem(
-              'Events This Month',
+              'Total Events',
               FutureBuilder(
-                future: eventsThisMonth,
+                future: totalEvents,
                 builder: (context, snapshot) {
                   return Text(
                     snapshot.hasData ? snapshot.data!.count.toString() : '-',
-                    style: TextStyles.text.copyWith(color: ColorConstants.typo),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textPrimary,
+                    ),
                   );
                 },
               ),
@@ -259,19 +301,31 @@ class MyProfilePageState extends State<MyProfilePage> {
   }
 
   Widget _buildStatItem(String label, Widget child) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          child: Text(
-            label,
-            style: TextStyles.text.copyWith(color: ColorConstants.neutral2),
-            overflow: TextOverflow.ellipsis,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.glassFillLight,
+        border: Border.all(color: AppColors.glassBorder),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w400,
+                color: AppColors.textSecondary,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-        const SizedBox(width: 16),
-        Flexible(child: child),
-      ],
+          const SizedBox(width: 16),
+          Flexible(child: child),
+        ],
+      ),
     );
   }
 }

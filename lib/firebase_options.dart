@@ -64,5 +64,6 @@ class DefaultFirebaseOptions {
     projectId: 'event-manager-466315',
     storageBucket: 'event-manager-466315.firebasestorage.app',
     iosBundleId: 'com.spectraven.spectraven',
+    iosClientId: '1039792030799-atv1q12o3cq100asbjnlaplukqlg1jkg.apps.googleusercontent.com',
   );
 }

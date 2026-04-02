@@ -19,8 +19,17 @@ const sendVerificationEmail = onCall(async (req) => {
   await users.docs[0].ref.update({verification_code: vcode});
   await sendEmail(
       req.data.email,
-      "SpectraVen Verification Code",
-      `<h1>Hello.</h1>Here's your verification code:</p><br><b>${vcode}</b><br><p>Thank you,</p><p>The SpectraVen Team</p>`,
+      "Your SpectraVen Verification Code",
+      `<div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #0A0E21; color: #F0F2FF; border-radius: 16px;">
+        <h1 style="color: #4A7DFF; font-size: 24px; margin-bottom: 8px;">Welcome to SpectraVen!</h1>
+        <p style="font-size: 16px; line-height: 1.6; color: #F0F2FF;">We're excited to have you on board. To complete your sign-up, please enter the verification code below in the app:</p>
+        <div style="text-align: center; margin: 24px 0;">
+          <span style="display: inline-block; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #4A7DFF; background: #131A35; padding: 16px 32px; border-radius: 12px; border: 1px solid #2A3A7A;">${vcode}</span>
+        </div>
+        <p style="font-size: 14px; color: #8B98C4;">This code will expire shortly, so please use it as soon as possible. If you did not request this code, you can safely ignore this email.</p>
+        <hr style="border: none; border-top: 1px solid #1A2340; margin: 24px 0;" />
+        <p style="font-size: 14px; color: #8B98C4;">Thank you for joining us,<br/><strong style="color: #4A7DFF;">The SpectraVen Team</strong></p>
+      </div>`,
   );
 });
 const verifyCode = onCall(async (request) => {

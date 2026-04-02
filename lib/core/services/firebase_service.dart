@@ -20,6 +20,15 @@ class FirebaseService {
       FirebaseFirestore.instance.collection('decorations');
   static CollectionReference<Map<String, dynamic>> talentCollection =
       FirebaseFirestore.instance.collection('talents');
+
+  /// Helper method to get the current user's UID safely
+  static String _getUserId() {
+    final uid = AuthService.me?.uid;
+    if (uid == null) {
+      throw Exception('User must be authenticated');
+    }
+    return uid;
+  }
   static Future<File> resizeImage(
       File imageFile, int maxWidth, int maxHeight) async {
     final originalBytes = await imageFile.readAsBytes();
@@ -64,7 +73,7 @@ class FirebaseService {
       final imageRef = storageRef.child('$basePath/$fileName');
       final metadata = SettableMetadata(
           contentType: 'image/jpeg',
-          customMetadata: {'owner': AuthService.me!.uid});
+          customMetadata: {'owner': _getUserId()});
       await imageRef.putFile(file, metadata);
       String downloadURL = await imageRef.getDownloadURL();
       return downloadURL;
@@ -131,7 +140,7 @@ class FirebaseService {
     try {
       HttpsCallableResult result = await FirebaseFunctions.instance
           .httpsCallable('getLoginLink')
-          .call({'user_id': AuthService.me!.uid});
+          .call({'user_id': _getUserId()});
       return result.data;
     } catch (e) {
       return '';
@@ -142,7 +151,7 @@ class FirebaseService {
     try {
       HttpsCallableResult result = await FirebaseFunctions.instance
           .httpsCallable('getOnboardingLink')
-          .call({'user_id': AuthService.me!.uid});
+          .call({'user_id': _getUserId()});
       return result.data;
     } catch (e) {
       return '';
@@ -152,7 +161,7 @@ class FirebaseService {
   static Future<bool> checkAccountCreated() async {
     try {
       final data =
-          await FirebaseService.userCollection.doc(AuthService.me!.uid).get();
+          await FirebaseService.userCollection.doc(_getUserId()).get();
       return data.data()!['onboarding_finished'] ?? false;
     } catch (error) {
       return false;
@@ -181,7 +190,7 @@ class FirebaseService {
         return false;
       }
       await FirebaseFirestore.instance.collection('posts').add({
-        'user_id': AuthService.me!.uid,
+        'user_id': _getUserId(),
         'description': description,
         'created_at': FieldValue.serverTimestamp(),
         'video_url': videoUrl,

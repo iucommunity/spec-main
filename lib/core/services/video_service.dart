@@ -34,4 +34,22 @@ class VideoService {
         .httpsCallable('likeVideo')
         .call({'videoId': videoId});
   }
+
+  static deleteVideo(String videoId) async {
+    await FirebaseFunctions.instance
+        .httpsCallable('deleteVideo')
+        .call({'videoId': videoId});
+  }
+
+  static approveVideo(String videoId) async {
+    await FirebaseFunctions.instance
+        .httpsCallable('approveVideo')
+        .call({'videoId': videoId});
+  }
+
+  static rejectVideo(String videoId) async {
+    await FirebaseFunctions.instance
+        .httpsCallable('rejectVideo')
+        .call({'videoId': videoId});
+  }
 }

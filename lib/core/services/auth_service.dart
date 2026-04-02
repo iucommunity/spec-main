@@ -4,12 +4,22 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/core/models/user_model.dart';
 
 class AuthService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
-  static final GoogleSignIn _googleSignIn = GoogleSignIn();
+  static final GoogleSignIn _googleSignIn = GoogleSignIn(
+    clientId: defaultTargetPlatform == TargetPlatform.iOS
+        ? '1039792030799-atv1q12o3cq100asbjnlaplukqlg1jkg.apps.googleusercontent.com'
+        : defaultTargetPlatform == TargetPlatform.android
+            ? '1039792030799-tu5ng7h75qeectg47tqme6mmjtofpvpc.apps.googleusercontent.com'
+            : null,
+    serverClientId: '1039792030799-d02qhcmt17d50ndi49kd8upg92i2vmpn.apps.googleusercontent.com',
+  );
   static UserModel? meDetail;
   static User? get me => _auth.currentUser;
   static Future<User> signInWithEmailPassword(
@@ -21,7 +31,6 @@ class AuthService {
 
   static Future<void> signOut() async {
     _googleSignIn.signOut();
-    // FacebookAuth.instance.logOut();
     await _auth.signOut();
   }
 
@@ -32,18 +41,43 @@ class AuthService {
   }
 
   static Future<User?> signInWithGoogle() async {
-    final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-    if (googleUser == null) return null;
-    final GoogleSignInAuthentication googleAuth =
-        await googleUser.authentication;
+    try {
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      if (googleUser == null) return null;
+      
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
 
-    final OAuthCredential credential = GoogleAuthProvider.credential(
-      accessToken: googleAuth.accessToken,
-      idToken: googleAuth.idToken,
-    );
+      if (googleAuth.idToken == null) {
+        throw Exception(
+          'Google Sign-In returned no ID token. '
+          'Verify that the serverClientId (Web client) is correctly configured '
+          'in Google Cloud Console and that Google Sign-In is enabled in Firebase Authentication.',
+        );
+      }
 
-    UserCredential result = await _auth.signInWithCredential(credential);
-    return result.user!;
+      final OAuthCredential credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      UserCredential result = await _auth.signInWithCredential(credential);
+      return result.user!;
+    } on PlatformException catch (e) {
+      // Handle platform-specific errors (e.g., Android error code 10)
+      if (e.code == 'sign_in_failed') {
+        throw Exception(
+          'Google Sign-In failed. Please ensure:\n'
+          '1. SHA-1 fingerprint is correctly configured in Firebase Console\n'
+          '2. Google Sign-In is enabled in Firebase Authentication\n'
+          '3. OAuth client IDs are correctly configured\n'
+          'Error details: ${e.message ?? e.toString()}',
+        );
+      }
+      rethrow;
+    } catch (e) {
+      rethrow;
+    }
   }
 
   // Sign in with Facebook
@@ -120,6 +154,28 @@ class AuthService {
         .httpsCallable('verifyCode')
         .call({'vcode': code, 'email': email});
     return result.data;
+  }
+
+  /// Checks if the current user has completed their profile.
+  /// Returns the route to navigate to: '/profile_complete' or '/my_events'.
+  static Future<String> getPostLoginRoute() async {
+    final uid = me?.uid;
+    if (uid == null) return '/login';
+    try {
+      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      if (!doc.exists) return '/profile_complete';
+      final data = doc.data()!;
+      // Check profile_completed flag, or fall back to checking if first_name exists
+      // (for users who completed profile before the flag was added)
+      final isComplete = data['profile_completed'] == true ||
+          (data['first_name'] != null && (data['first_name'] as String).isNotEmpty);
+      if (!isComplete) return '/profile_complete';
+      meDetail = UserModel.fromJson(data, doc.id);
+      return '/my_events';
+    } catch (_) {
+      // Firestore read may fail if email not yet verified or rules block access
+      return '/my_events';
+    }
   }
 
   static Future<void> updatePassword(
