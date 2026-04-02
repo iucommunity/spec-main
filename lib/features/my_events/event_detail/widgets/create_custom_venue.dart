@@ -54,7 +54,7 @@ class _CustomVenueInfoWidgetState extends State<CustomVenueInfoWidget> {
         });
       });
     } catch (e) {
-      print(e);
+      debugPrint('States load error: $e');
     }
   }
 
@@ -104,7 +104,7 @@ class _CustomVenueInfoWidgetState extends State<CustomVenueInfoWidget> {
                 });
               });
             } catch (e) {
-              print(e);
+              debugPrint('Cities load error: $e');
             }
           },
           value: selectedState,
@@ -181,7 +181,7 @@ class _CustomVenueInfoWidgetState extends State<CustomVenueInfoWidget> {
               Navigator.pop(
                   context, CustomVenueModel.fromMap(data['data'], data['id']));
             } catch (e) {
-              print('--------------------------------$e');
+              debugPrint('Custom venue creation error: $e');
               AppHelper.showAlert(
                   context: context, content: 'Failed to add a custom venue');
             } finally {

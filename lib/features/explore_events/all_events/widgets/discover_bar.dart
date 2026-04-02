@@ -13,8 +13,10 @@ class DiscoverEventBar extends StatefulWidget {
 
 class _DiscoverEventBarState extends State<DiscoverEventBar> {
   final List<String> _allLabels = [
-    "Location Radius",
+    'Category',
+    'Price Range',
     'Date Range',
+    'Location Radius',
   ];
 
   String? _openDropdown;
@@ -164,15 +166,161 @@ class _DiscoverEventBarState extends State<DiscoverEventBar> {
 
   Widget _buildDropdownContent(String label) {
     switch (label) {
-      case 'Location Radius':
-        return _buildLocationRadiusDropdown();
-      case 'Date Range':
-        return _buildDateRangeDropdown();
+      case 'Category':
+        return _buildCategoryDropdown();
       case 'Price Range':
         return _buildPriceRangeDropdown();
+      case 'Date Range':
+        return _buildDateRangeDropdown();
+      case 'Location Radius':
+        return _buildLocationRadiusDropdown();
       default:
         return Container();
     }
+  }
+
+  Widget _buildCategoryDropdown() {
+    final List<String> options = [
+      'Music & Concerts',
+      'Sports & Fitness',
+      'Arts & Exhibitions',
+      'Food & Drink',
+      'Workshops & Networking',
+    ];
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setStateLocal) {
+        return Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            border: Border.all(color: AppColors.glassBorder),
+            boxShadow: AppEffects.cardShadow,
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.category_outlined,
+                        color: AppColors.primary, size: 18),
+                    const SizedBox(width: 8),
+                    const Text('Select Category',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        )),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _tempValues['Category'] =
+                              _selectedValues['Category'];
+                          _openDropdown = null;
+                          _removeOverlay();
+                        });
+                      },
+                      child: const Icon(Icons.close_rounded,
+                          color: AppColors.textMuted, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+              Container(height: 1, color: AppColors.divider),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Column(
+                  children: options.map((option) {
+                    final isSelected = _tempValues['Category'] == option;
+                    return GestureDetector(
+                      onTap: () {
+                        setStateLocal(() {
+                          _tempValues['Category'] = option;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 12),
+                        margin: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? AppColors.primary.withValues(alpha: 0.08)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(AppRadii.xs),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.textMuted,
+                                  width: 2,
+                                ),
+                              ),
+                              child: isSelected
+                                  ? Center(
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              option,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: isSelected
+                                    ? AppColors.textPrimary
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              Container(height: 1, color: AppColors.divider),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _buildShowButton(onPressed: () {
+                      setState(() {
+                        _selectedValues['Category'] =
+                            _tempValues['Category'];
+                        _applyFilters();
+                        _openDropdown = null;
+                        _removeOverlay();
+                      });
+                    }),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildLocationRadiusDropdown() {

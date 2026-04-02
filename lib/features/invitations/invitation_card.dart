@@ -57,6 +57,8 @@ class InvitationCard extends StatelessWidget {
                         imageUrl: imageUrl,
                         width: 80,
                         height: 80,
+                        memCacheHeight: 160,
+                        memCacheWidth: 160,
                         fit: BoxFit.cover,
                         errorWidget: (context, url, error) => Container(
                           width: 80,

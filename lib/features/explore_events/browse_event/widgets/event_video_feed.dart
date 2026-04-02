@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
-import 'package:spectraven/features/video_feed/attached_videos.dart';
+import 'package:spectraven/features/video_feed/event_video_feed_page.dart';
 import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 
@@ -27,44 +27,39 @@ class EventVideoFeed extends StatefulWidget {
 }
 
 class _EventVideoFeedState extends State<EventVideoFeed> {
-  late Future<List<VideoModel>> _videosFuture;
   final _me = AuthService.me!.uid;
 
   @override
-  void initState() {
-    super.initState();
-    _videosFuture = _fetchVideos();
-  }
-
-  Future<List<VideoModel>> _fetchVideos() async {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('videos')
-        .where('event_id', isEqualTo: widget.eventId)
-        .where(Filter.or(
-          Filter('who_can_see', isEqualTo: 'everyone'),
-          Filter('user.id', isEqualTo: _me),
-          Filter('allowed_users', arrayContains: _me),
-        ))
-        .orderBy('score', descending: true)
-        .limit(20)
-        .get();
-
-    return snapshot.docs
-        .map((doc) => VideoModel.fromJson(doc.data(), doc.id))
-        .where((v) =>
-            (v.publishStatus == 'approved') ||
-            (v.publishStatus != 'approved' && v.user.id == _me))
-        .take(10)
-        .toList();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<VideoModel>>(
-      future: _videosFuture,
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('videos')
+          .where('event_id', isEqualTo: widget.eventId)
+          .where(Filter.or(
+            Filter('who_can_see', isEqualTo: 'everyone'),
+            Filter('user.id', isEqualTo: _me),
+            Filter('allowed_users', arrayContains: _me),
+          ))
+          .orderBy('score', descending: true)
+          .limit(20)
+          .snapshots(),
       builder: (context, snapshot) {
-        final videos = snapshot.data ?? [];
+        final allVideos = (snapshot.data?.docs ?? [])
+            .map((doc) => VideoModel.fromJson(
+                doc.data() as Map<String, dynamic>, doc.id))
+            .where((v) =>
+                (v.publishStatus == 'approved') ||
+                (v.publishStatus != 'approved' && v.user.id == _me))
+            .toList();
         final isLoading = snapshot.connectionState == ConnectionState.waiting;
+
+        // Split into ad videos (organizer) and attendee feeds
+        final adVideos = allVideos
+            .where((v) => v.user.id == widget.organizerId)
+            .toList();
+        final feedVideos = allVideos
+            .where((v) => v.user.id != widget.organizerId)
+            .toList();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,27 +77,39 @@ class _EventVideoFeedState extends State<EventVideoFeed> {
                     color: AppColors.textPrimary,
                   ),
                 ),
-                if (videos.length > 3)
+                if (_me != widget.organizerId && widget.isAttendee)
                   GestureDetector(
-                    onTap: () {
-                      Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) =>
-                            AttachedVideos(eventId: widget.eventId),
-                      ));
-                    },
-                    child: const Text(
-                      'View All',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.primary,
+                    onTap: () => context.push('/record_video', extra: {
+                      'eventId': widget.eventId,
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        gradient: AppGradients.primary,
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: [
+                          Icon(Icons.videocam_outlined,
+                              size: 14, color: Colors.white),
+                          Text(
+                            'Submit Video Feed',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
               ],
             ),
 
-            // Video thumbnails
             if (isLoading)
               const SizedBox(
                 height: 160,
@@ -110,213 +117,296 @@ class _EventVideoFeedState extends State<EventVideoFeed> {
                   child: CircularProgressIndicator(color: AppColors.primary),
                 ),
               )
-            else if (videos.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 32),
-                decoration: BoxDecoration(
-                  color: AppColors.glassFill,
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(color: AppColors.glassBorder),
-                ),
-                child: Column(
-                  spacing: 8,
-                  children: [
-                    Icon(Icons.videocam_off_outlined,
-                        size: 36,
-                        color: AppColors.textMuted.withValues(alpha: 0.5)),
-                    const Text(
-                      'No videos yet',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              SizedBox(
-                height: 200,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: videos.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    return _VideoThumbnail(
-                      video: videos[index],
-                      isOrganizer:
-                          videos[index].user.id == widget.organizerId,
-                    );
-                  },
-                ),
-              ),
-
-            // Submit Video button for attendees
-            if (widget.isAttendee && _me != widget.organizerId)
-              GestureDetector(
-                onTap: () => context.push('/record_video', extra: {
-                  'eventId': widget.eventId,
-                }),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.3),
-                    ),
+            else ...[
+              // ── Ad Videos (organizer) — horizontal scroll ──
+              if (adVideos.isNotEmpty)
+                SizedBox(
+                  height: 240,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: adVideos.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (_, i) => _AdVideoCard(video: adVideos[i]),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  decoration: BoxDecoration(
+                    color: AppColors.glassFill,
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    border: Border.all(color: AppColors.glassBorder),
+                  ),
+                  child: Column(
                     spacing: 8,
                     children: [
-                      Icon(Icons.videocam_rounded,
-                          size: 20, color: AppColors.primary),
-                      Text(
-                        'Submit Video Feed',
+                      Icon(Icons.videocam_off_outlined,
+                          size: 36,
+                          color: AppColors.textMuted.withValues(alpha: 0.5)),
+                      const Text(
+                        'No ad videos yet',
                         style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
+                          fontSize: 14,
+                          color: AppColors.textMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
+
+              // ── Video Feeds (attendees) — count widget ──
+              _buildFeedCountWidget(feedVideos),
+            ],
           ],
         );
       },
     );
   }
+
+  Widget _buildFeedCountWidget(List<VideoModel> feedVideos) {
+    final count = feedVideos.length;
+    return GestureDetector(
+      onTap: count > 0
+          ? () {
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => EventVideoFeedPage(
+                  eventId: widget.eventId,
+                  organizerId: widget.organizerId,
+                ),
+              ));
+            }
+          : null,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.glassFillLight,
+          border: Border.all(color: AppColors.glassBorder),
+          borderRadius: BorderRadius.circular(AppRadii.md),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              count > 0
+                  ? Icons.video_library_rounded
+                  : Icons.video_library_outlined,
+              size: 20,
+              color:
+                  count > 0 ? AppColors.primary : AppColors.textSecondary,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                count > 0
+                    ? '$count Video Feed${count == 1 ? '' : 's'}'
+                    : 'No video feeds yet',
+                style: TextStyle(
+                  fontSize: 15,
+                  color: count > 0
+                      ? AppColors.textPrimary
+                      : AppColors.textSecondary,
+                ),
+              ),
+            ),
+            if (count > 0)
+              const Icon(IconlyLight.arrow_right_2,
+                  size: 16, color: AppColors.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _VideoThumbnail extends StatelessWidget {
+/// Full-width ad video card with thumbnail, "Ad" badge, expandable description, likes.
+class _AdVideoCard extends StatefulWidget {
   final VideoModel video;
-  final bool isOrganizer;
+  const _AdVideoCard({required this.video});
 
-  const _VideoThumbnail({
-    required this.video,
-    required this.isOrganizer,
-  });
+  @override
+  State<_AdVideoCard> createState() => _AdVideoCardState();
+}
+
+class _AdVideoCardState extends State<_AdVideoCard> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
+    final video = widget.video;
     final thumbUrl = video.thumbUrl;
     final hasThumb = thumbUrl != null && thumbUrl.isNotEmpty;
+    final isReady = video.playbackId != null && video.playbackId!.isNotEmpty;
+    final desc = video.description;
+    final words = desc.split(RegExp(r'\s+'));
+    final isLong = words.length > 30;
+    final displayText =
+        isLong && !_expanded ? '${words.take(30).join(' ')}...' : desc;
 
     return GestureDetector(
-      onTap: () {
-        showCupertinoModalPopup(
-          context: context,
-          useRootNavigator: true,
-          builder: (context) => VideoItemPage(video: video, play: true),
-        );
-      },
+      onTap: isReady
+          ? () {
+              showCupertinoModalPopup(
+                context: context,
+                useRootNavigator: true,
+                builder: (_) => VideoItemPage(
+                      video: video,
+                      play: true,
+                      displayMode: VideoDisplayMode.avatarHeartComment,
+                    ),
+              );
+            }
+          : null,
       child: Container(
-        width: 130,
+        width: 250,
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.glassFill,
           borderRadius: BorderRadius.circular(AppRadii.md),
           border: Border.all(color: AppColors.glassBorder),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Thumbnail
-            Expanded(
+            // Thumbnail with Ad badge
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppRadii.md),
+              ),
               child: Stack(
-                fit: StackFit.expand,
                 children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(AppRadii.md),
-                    ),
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
                     child: hasThumb
                         ? CachedNetworkImage(
                             imageUrl: thumbUrl,
                             fit: BoxFit.cover,
+                            memCacheHeight: 400,
                             errorWidget: (_, __, ___) => Container(
                               color: AppColors.surface,
                               child: const Icon(Icons.videocam,
-                                  color: AppColors.textMuted),
+                                  size: 40, color: AppColors.textMuted),
                             ),
                           )
                         : Container(
                             color: AppColors.surface,
                             child: const Icon(Icons.videocam,
-                                color: AppColors.textMuted),
+                                size: 40, color: AppColors.textMuted),
                           ),
                   ),
-                  // Play button overlay
-                  Center(
+                  // Play overlay or Processing indicator
+                  Positioned.fill(
+                    child: Center(
+                      child: isReady
+                          ? Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.5),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.play_arrow_rounded,
+                                  size: 28, color: Colors.white),
+                            )
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                borderRadius: BorderRadius.circular(AppRadii.sm),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Processing...',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                  ),
+                  // Ad badge
+                  Positioned(
+                    top: 8,
+                    left: 8,
                     child: Container(
-                      width: 36,
-                      height: 36,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.5),
-                        shape: BoxShape.circle,
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(AppRadii.xs),
                       ),
-                      child: const Icon(
-                        Icons.play_arrow_rounded,
-                        size: 22,
-                        color: Colors.white,
+                      child: const Text(
+                        'Ad',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
-                  // Organizer badge
-                  if (isOrganizer)
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(AppRadii.xs),
-                        ),
-                        child: const Text(
-                          'Ad',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
-            // Info row
+            // Info section with expandable description
             Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Text(
-                      video.description,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
+                  Text(
+                    displayText,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
+                      height: 1.3,
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  const Icon(IconlyLight.heart,
-                      size: 12, color: AppColors.textMuted),
-                  const SizedBox(width: 2),
-                  Text(
-                    video.totalLikes.toString(),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textMuted,
+                  if (isLong) ...[
+                    const SizedBox(height: 4),
+                    GestureDetector(
+                      onTap: () => setState(() => _expanded = !_expanded),
+                      child: Text(
+                        _expanded ? 'less' : 'more',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
                     ),
+                  ],
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(IconlyLight.heart,
+                          size: 16, color: AppColors.textMuted),
+                      const SizedBox(width: 4),
+                      Text(
+                        video.totalLikes.toString(),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

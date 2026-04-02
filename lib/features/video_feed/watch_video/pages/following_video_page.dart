@@ -52,7 +52,7 @@ class _FollowingVideoPageState extends State<FollowingVideoPage> {
         }
       }
     } catch (e) {
-      print('---------------Failed to load videos $e');
+      debugPrint('Failed to load videos: $e');
     } finally {
       isLoading = false;
       if (!isInitialized && mounted) {

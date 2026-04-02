@@ -39,6 +39,7 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
   final TextEditingController ticketCountController = TextEditingController();
   final TextEditingController ticketDescriptionController =
       TextEditingController();
+  final TextEditingController minAttendanceController = TextEditingController();
   final List<Ticket> _tickets = [];
 
   void _addTicket() {
@@ -145,9 +146,23 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
           AppHelper.showAlert(
               context: context, content: 'Please enter a max ticket count');
           return;
+        } else if (minAttendanceController.text.isEmpty) {
+          AppHelper.showAlert(
+              context: context, content: 'Please enter a minimum attendance percentage');
+          return;
         }
       }
     }
+    final result = await AppHelper.showAlert(
+      barrierDismissible: false,
+      context: context,
+      title: 'Heads Up',
+      content:
+          'Please note that images, title, description, venue, and date & time can\'t be updated after 2 days before the event start time. Please make sure everything looks good!',
+      showCancelButton: true,
+    );
+    if (result == 'Cancel' || result == null || !mounted) return;
+
     AppHelper.setShowLoading(true);
     List<String> urls = [];
     String eventId = FirebaseFirestore.instance.collection('events').doc().id;
@@ -176,6 +191,9 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
         maxTicketsPerUser: maxTicketsController.text.isEmpty
             ? null
             : int.parse(maxTicketsController.text),
+        minAttendancePercent: minAttendanceController.text.isEmpty
+            ? null
+            : int.parse(minAttendanceController.text),
         payType: payType,
         visibility: visibility!,
       );

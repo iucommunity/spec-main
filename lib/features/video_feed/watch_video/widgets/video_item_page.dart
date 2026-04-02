@@ -15,15 +15,29 @@ import 'package:spectraven/features/video_feed/watch_video/video_watch_page.dart
 import 'package:flutter/material.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+/// Controls which action buttons appear on the right side.
+enum VideoDisplayMode {
+  /// All buttons (avatar, camera, heart, comment, event) — default feed behavior.
+  full,
+  /// Avatar only — organizer viewing a submission from notification.
+  avatarOnly,
+  /// Avatar + heart + comment — attendee viewing event video feeds.
+  avatarHeartComment,
+  /// Heart + comment only — organizer viewing own ad video.
+  heartCommentOnly,
+}
+
 class VideoItemPage extends StatefulWidget {
   final VideoModel video;
   final bool play;
   final bool showLive;
+  final VideoDisplayMode displayMode;
   const VideoItemPage(
       {super.key,
       required this.video,
       required this.play,
-      this.showLive = false});
+      this.showLive = false,
+      this.displayMode = VideoDisplayMode.full});
 
   @override
   _VideoItemPageState createState() => _VideoItemPageState();
@@ -36,6 +50,25 @@ class _VideoItemPageState extends State<VideoItemPage> {
   bool doFollowing = true;
   bool isHidden = false;
   bool _isTabActive = VideoWatchPage.tabActive.value;
+
+  bool get _showAvatar =>
+      widget.displayMode == VideoDisplayMode.full ||
+      widget.displayMode == VideoDisplayMode.avatarOnly ||
+      widget.displayMode == VideoDisplayMode.avatarHeartComment;
+
+  bool get _showCamera => widget.displayMode == VideoDisplayMode.full;
+
+  bool get _showHeart =>
+      widget.displayMode == VideoDisplayMode.full ||
+      widget.displayMode == VideoDisplayMode.avatarHeartComment ||
+      widget.displayMode == VideoDisplayMode.heartCommentOnly;
+
+  bool get _showComment =>
+      widget.displayMode == VideoDisplayMode.full ||
+      widget.displayMode == VideoDisplayMode.avatarHeartComment ||
+      widget.displayMode == VideoDisplayMode.heartCommentOnly;
+
+  bool get _showEvent => widget.displayMode == VideoDisplayMode.full;
 
   void _onTabActiveChanged() {
     if (mounted) {
@@ -84,10 +117,71 @@ class _VideoItemPageState extends State<VideoItemPage> {
     super.dispose();
   }
 
+  bool get _isReady {
+    if (widget.showLive) {
+      return widget.video.livePlaybackId != null &&
+          widget.video.livePlaybackId!.isNotEmpty;
+    }
+    return widget.video.playbackId != null &&
+        widget.video.playbackId!.isNotEmpty;
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomPad = MediaQuery.of(context).padding.bottom;
-    return Container(
+
+    if (!_isReady) {
+      return Material(
+        color: Colors.black,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 32,
+                height: 32,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Video is still processing...',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Please check back in a moment',
+                style: TextStyle(color: Colors.white54, fontSize: 13),
+              ),
+              const SizedBox(height: 24),
+              GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.white38),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'Go Back',
+                    style: TextStyle(color: Colors.white, fontSize: 14),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Material(
       color: Colors.black,
       child: Stack(children: [
         // Full-screen video player
@@ -110,87 +204,123 @@ class _VideoItemPageState extends State<VideoItemPage> {
           ),
         ),
 
-        // Right-side TikTok action column (clear the floating bottom nav)
+        // Back button
+        Positioned(
+          left: 12,
+          top: MediaQuery.of(context).padding.top + 8,
+          child: GestureDetector(
+            onTap: () => Navigator.of(context).maybePop(),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.4),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.arrow_back_rounded,
+                  color: Colors.white, size: 22),
+            ),
+          ),
+        ),
+
+        // Bottom-left: username + description with fade
+        Positioned(
+          left: 12,
+          right: 80,
+          bottom: bottomPad + 24,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${widget.video.user.firstName} ${widget.video.user.lastName}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (widget.video.description.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                ShaderMask(
+                  shaderCallback: (bounds) => const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.white, Colors.white, Colors.transparent],
+                    stops: [0.0, 0.6, 1.0],
+                  ).createShader(bounds),
+                  blendMode: BlendMode.dstIn,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 54),
+                    child: Text(
+                      widget.video.description,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        fontSize: 13,
+                        height: 1.4,
+                        shadows: const [
+                          Shadow(color: Colors.black, blurRadius: 4),
+                        ],
+                      ),
+                      overflow: TextOverflow.clip,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+
+        // Right-side action column
         Positioned(
           right: 12,
           bottom: bottomPad + 24,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Profile avatar with follow badge
-              GestureDetector(
-                onTap: () =>
-                    context.push('/browse_profile/${widget.video.user.id}'),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    AvatarWidget(
-                      avatarUrl: widget.video.user.avatarUrl,
-                      name: widget.video.user.firstName,
-                      radius: 24,
-                    ),
-                    if (widget.video.user.id != AuthService.me!.uid &&
-                        !following)
-                      Positioned(
-                        bottom: -7,
-                        left: 0,
-                        right: 0,
-                        child: GestureDetector(
-                          onTap: onFollow,
-                          child: Center(
-                            child: Container(
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: AppGradients.primary,
-                                border: Border.all(
-                                    color: Colors.black, width: 1.5),
-                              ),
-                              child: const Icon(Icons.add_rounded,
-                                  color: Colors.white, size: 14),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
-
               // Camera button
-              _buildActionButton(
-                icon: IconlyBold.camera,
-                label: '',
-                color: Colors.white,
-                glowColor: AppColors.primary,
-                onTap: _onTapCamera,
-              ),
-              const SizedBox(height: 18),
+              if (_showCamera) ...[
+                _buildActionButton(
+                  icon: IconlyBold.camera,
+                  label: '',
+                  color: Colors.white,
+                  glowColor: AppColors.primary,
+                  onTap: _onTapCamera,
+                ),
+                const SizedBox(height: 18),
+              ],
 
               // Like button
-              _buildActionButton(
-                icon: like ? IconlyBold.heart : IconlyLight.heart,
-                label: _formatCount(widget.video.totalLikes),
-                color: like ? AppColors.error : Colors.white,
-                glowColor: like ? AppColors.error : null,
-                onTap: onLike,
-              ),
-              const SizedBox(height: 18),
+              if (_showHeart) ...[
+                _buildActionButton(
+                  icon: like ? IconlyBold.heart : IconlyLight.heart,
+                  label: _formatCount(widget.video.totalLikes),
+                  color: like ? AppColors.error : Colors.white,
+                  glowColor: like ? AppColors.error : null,
+                  onTap: onLike,
+                ),
+                const SizedBox(height: 18),
+              ],
 
               // Comment button
-              _buildActionButton(
-                icon: IconlyLight.chat,
-                label: !widget.video.allowComments ||
-                        widget.video.totalComments == -1
-                    ? '-'
-                    : _formatCount(widget.video.totalComments ?? 0),
-                color: Colors.white,
-                onTap: onSeeComments,
-              ),
-              const SizedBox(height: 18),
+              if (_showComment) ...[
+                _buildActionButton(
+                  icon: IconlyLight.chat,
+                  label: !widget.video.allowComments ||
+                          widget.video.totalComments == -1
+                      ? '-'
+                      : _formatCount(widget.video.totalComments ?? 0),
+                  color: Colors.white,
+                  onTap: onSeeComments,
+                ),
+              ],
 
               // Mapped event shortcut
-              if (widget.video.eventId.isNotEmpty)
+              if (_showEvent && widget.video.eventId.isNotEmpty) ...[
+                const SizedBox(height: 18),
                 _buildActionButton(
                   icon: IconlyBold.location,
                   label: 'Event',
@@ -198,6 +328,50 @@ class _VideoItemPageState extends State<VideoItemPage> {
                   onTap: () =>
                       context.push('/explore_events/${widget.video.eventId}'),
                 ),
+              ],
+
+              // Profile avatar with follow badge — at the bottom
+              if (_showAvatar) ...[
+                const SizedBox(height: 18),
+                GestureDetector(
+                  onTap: () =>
+                      context.push('/browse_profile/${widget.video.user.id}'),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AvatarWidget(
+                        avatarUrl: widget.video.user.avatarUrl,
+                        name: widget.video.user.firstName,
+                        radius: 24,
+                      ),
+                      if (widget.video.user.id != AuthService.me!.uid &&
+                          !following)
+                        Positioned(
+                          bottom: -7,
+                          left: 0,
+                          right: 0,
+                          child: GestureDetector(
+                            onTap: onFollow,
+                            child: Center(
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: AppGradients.primary,
+                                  border: Border.all(
+                                      color: Colors.black, width: 1.5),
+                                ),
+                                child: const Icon(Icons.add_rounded,
+                                    color: Colors.white, size: 14),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),

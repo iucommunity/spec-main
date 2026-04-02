@@ -1,9 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
-import 'package:spectraven/core/services/vendor_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
@@ -21,7 +19,39 @@ class VendorDashboardPage extends StatefulWidget {
 
 class _VendorDashboardPageState extends State<VendorDashboardPage> {
   final _uid = AuthService.me?.uid ?? '';
-  bool _responding = false;
+  late final Stream<QuerySnapshot> _earningsStream;
+  late final Stream<QuerySnapshot> _upcomingBookingsStream;
+  late final Stream<QuerySnapshot> _pendingBookingsStream;
+  late final Stream<QuerySnapshot> _servicesStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _earningsStream = FirebaseFirestore.instance
+        .collection('bookings')
+        .where('vendor_id', isEqualTo: _uid)
+        .where('status', isEqualTo: 'completed')
+        .snapshots();
+    _upcomingBookingsStream = FirebaseFirestore.instance
+        .collection('bookings')
+        .where('vendor_id', isEqualTo: _uid)
+        .where('status', isEqualTo: 'completed')
+        .where('event_end_date', isGreaterThanOrEqualTo: Timestamp.now())
+        .orderBy('event_end_date')
+        .limit(10)
+        .snapshots();
+    _pendingBookingsStream = FirebaseFirestore.instance
+        .collection('bookings')
+        .where('vendor_id', isEqualTo: _uid)
+        .where('status', isEqualTo: 'pending')
+        .snapshots();
+    _servicesStream = FirebaseFirestore.instance
+        .collection('users')
+        .doc(_uid)
+        .collection('services')
+        .orderBy('created_at', descending: true)
+        .snapshots();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +73,8 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
             _buildBookingsSection(),
             const SizedBox(height: 28),
             _buildMyServicesSection(),
+            const SizedBox(height: 28),
+            _buildBookingRequestsButton(),
             const SizedBox(height: 40),
           ],
         ),
@@ -53,11 +85,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
   // ===== Earnings Section =====
   Widget _buildEarningsSection() {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('bookings')
-          .where('vendor_id', isEqualTo: _uid)
-          .where('status', isEqualTo: 'completed')
-          .snapshots(),
+      stream: _earningsStream,
       builder: (context, snapshot) {
         double totalEarned = 0;
         double incoming = 0;
@@ -141,7 +169,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
     );
   }
 
-  // ===== Bookings Section (horizontal scroll) =====
+  // ===== Upcoming Bookings Section (completed bookings with future event dates) =====
   Widget _buildBookingsSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,13 +200,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
         ),
         const SizedBox(height: 12),
         StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('bookings')
-              .where('vendor_id', isEqualTo: _uid)
-              .where('status', whereIn: ['pending', 'confirmed'])
-              .orderBy('created_at', descending: true)
-              .limit(10)
-              .snapshots(),
+          stream: _upcomingBookingsStream,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(
@@ -215,10 +237,8 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
               );
             }
 
-            final hasPending = docs.any((d) =>
-                (d.data() as Map<String, dynamic>)['status'] == 'pending');
             return SizedBox(
-              height: hasPending ? 320 : 260,
+              height: 260,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: docs.length,
@@ -230,17 +250,17 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
                     index: index,
                     axis: Axis.horizontal,
                     child: Align(
-                    alignment: Alignment.topCenter,
-                    child: BookingCard(
-                      booking: data,
-                      bookingId: doc.id,
-                      onTap: () => context.push(
-                        '/marketplace/vendor/booking/${doc.id}',
+                      alignment: Alignment.topCenter,
+                      child: BookingCard(
+                        booking: data,
+                        bookingId: doc.id,
+                        isVendor: false,
+                        onTap: () => context.push(
+                          '/marketplace/vendor/booking/${doc.id}',
+                        ),
                       ),
-                      onAccept: () => _respondBooking(doc.id, true),
-                      onDecline: () => _respondBooking(doc.id, false),
                     ),
-                  ));
+                  );
                 },
               ),
             );
@@ -250,32 +270,64 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
     );
   }
 
-  Future<void> _respondBooking(String bookingId, bool accept) async {
-    if (_responding) return;
-    setState(() => _responding = true);
-    try {
-      await VendorService.respondToBooking(
-        bookingId: bookingId,
-        accept: accept,
-      );
-      if (mounted) {
-        AppHelper.showAlert(
-          context: context,
-          content: accept
-              ? 'Booking accepted!'
-              : 'Booking declined.',
+  // ===== View Booking Requests Button with pending count badge =====
+  Widget _buildBookingRequestsButton() {
+    return StreamBuilder<QuerySnapshot>(
+      stream: _pendingBookingsStream,
+      builder: (context, snapshot) {
+        final pendingCount = snapshot.data?.docs.length ?? 0;
+        return GestureDetector(
+          onTap: () => context.push('/marketplace/vendor/booking-requests'),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            decoration: BoxDecoration(
+              gradient: AppGradients.primary,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              boxShadow: AppEffects.glowShadow,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.inbox_rounded,
+                    size: 20, color: Colors.white),
+                const SizedBox(width: 10),
+                const Text(
+                  'View Booking Requests',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                if (pendingCount > 0) ...[
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: const BoxDecoration(
+                      color: AppColors.badge,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        pendingCount > 99 ? '99+' : '$pendingCount',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         );
-      }
-    } catch (e) {
-      if (mounted) {
-        AppHelper.showAlert(
-          context: context,
-          content: 'Failed to respond to booking. Please try again.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _responding = false);
-    }
+      },
+    );
   }
 
   // ===== My Services Section =====
@@ -324,12 +376,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
         ),
         const SizedBox(height: 12),
         StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('users')
-              .doc(_uid)
-              .collection('services')
-              .orderBy('created_at', descending: true)
-              .snapshots(),
+          stream: _servicesStream,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(

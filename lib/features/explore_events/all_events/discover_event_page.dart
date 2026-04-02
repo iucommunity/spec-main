@@ -66,6 +66,11 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
         .where('status', isEqualTo: 'editable')
         .orderBy('start');
 
+    // Apply Category Filter
+    if (currentFilters['Category'] != null) {
+      query = query.where('category', isEqualTo: currentFilters['Category']);
+    }
+
     // Apply Date Range Filter
     if (currentFilters['Date Range'] != null) {
       DateTime now = DateTime.now();
@@ -196,7 +201,9 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
 
       final items = snapshot.docs
           .map((doc) => EventModel.fromMap(doc.data(), doc.id))
-          .where((event) => event.name.toLowerCase().contains(searchTerm))
+          .where((event) =>
+              event.name.toLowerCase().contains(searchTerm) ||
+              event.description.toLowerCase().contains(searchTerm))
           .toList();
 
       if (mounted) {
@@ -261,6 +268,9 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
           }
         });
       },
+      onMapTap: () {
+        context.push('/explore_events/map');
+      },
     );
   }
 
@@ -308,15 +318,48 @@ class _DiscoverEventsPageState extends State<DiscoverEventsPage> {
     );
   }
 
+  bool _matchesPriceFilter(EventModel event) {
+    final priceFilter = currentFilters['Price Range'];
+    if (priceFilter == null) return true;
+
+    final firstPrice = event.tickets.isNotEmpty
+        ? (event.tickets.first.price ?? 0)
+        : 0.0;
+    final isFree = event.payType == null ||
+        event.payType == 'Free' ||
+        event.tickets.isEmpty ||
+        firstPrice == 0;
+
+    switch (priceFilter) {
+      case 'Free':
+        return isFree;
+      case '\$0 - \$50':
+        return firstPrice <= 50;
+      case '\$50 - \$100':
+        return firstPrice >= 50 && firstPrice <= 100;
+      case '\$100 - \$200':
+        return firstPrice >= 100 && firstPrice <= 200;
+      case '\$200 - \$500':
+        return firstPrice >= 200 && firstPrice <= 500;
+      case '+\$500':
+        return firstPrice > 500;
+      default:
+        return true;
+    }
+  }
+
   Widget _buildFirestoreList() {
     return PaginatedFirestoreListView(
       query: query,
       fromJson: (data, id) => EventModel.fromMap(data, id),
-      itemBuilder: (event, index) => GestureDetector(
-          onTap: () {
-            context.push('/explore_events/${event.id}');
-          },
-          child: DiscoverEventItem(event: event)),
+      itemBuilder: (event, index) {
+        if (!_matchesPriceFilter(event)) return const SizedBox.shrink();
+        return GestureDetector(
+            onTap: () {
+              context.push('/explore_events/${event.id}');
+            },
+            child: DiscoverEventItem(event: event));
+      },
     );
   }
 }

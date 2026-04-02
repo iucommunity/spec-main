@@ -49,6 +49,8 @@ class GuestCard extends StatelessWidget {
                     imageUrl: guest.avatarUrl,
                     width: 42,
                     height: 42,
+                    memCacheHeight: 84,
+                    memCacheWidth: 84,
                     fit: BoxFit.cover,
                     errorWidget: (context, url, error) => _initialsAvatar,
                   )

@@ -33,19 +33,29 @@ class EventCard extends StatefulWidget {
 }
 
 class _EventCardState extends State<EventCard> {
-  bool _pressed = false;
+  final ValueNotifier<bool> _pressed = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _pressed.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: widget.onTap,
-      onTapDown: widget.onTap != null ? (_) => setState(() => _pressed = true) : null,
-      onTapUp: widget.onTap != null ? (_) => setState(() => _pressed = false) : null,
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedScale(
-        scale: _pressed ? kPressScale : 1.0,
-        duration: AppDurations.fast,
-        curve: AppCurves.standard,
+      onTapDown: widget.onTap != null ? (_) => _pressed.value = true : null,
+      onTapUp: widget.onTap != null ? (_) => _pressed.value = false : null,
+      onTapCancel: () => _pressed.value = false,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _pressed,
+        builder: (context, pressed, child) => AnimatedScale(
+          scale: pressed ? kPressScale : 1.0,
+          duration: AppDurations.fast,
+          curve: AppCurves.standard,
+          child: child!,
+        ),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.borderRadius),
@@ -113,6 +123,7 @@ class _EventCardState extends State<EventCard> {
           CachedNetworkImage(
             imageUrl: widget.imageUrl!,
             fit: BoxFit.cover,
+            memCacheHeight: (widget.imageHeight * 2).toInt(),
             placeholder: (_, __) => Container(color: AppColors.surface),
             errorWidget: (_, __, ___) => Container(
               color: AppColors.surface,
@@ -240,6 +251,8 @@ class EventCardCompact extends StatelessWidget {
                     ? CachedNetworkImage(
                         imageUrl: imageUrl!,
                         fit: BoxFit.cover,
+                        memCacheHeight: 144,
+                        memCacheWidth: 144,
                         placeholder: (_, __) =>
                             Container(color: AppColors.surface),
                         errorWidget: (_, __, ___) =>

@@ -50,6 +50,7 @@ class _SlideWidgetState extends State<SlideWidget> {
     return CachedNetworkImage(
       imageUrl: imageUrl,
       fit: BoxFit.cover,
+      memCacheHeight: 500,
       placeholder: (context, url) => const Center(
         child: CircularProgressIndicator(),
       ),

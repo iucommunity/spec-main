@@ -173,9 +173,9 @@ class _MyVideoPageState extends State<MyVideoPage> {
                                           });
                                         },
                                         child: GestureDetector(
-                                            onTap: () {
+                                            onTap: () async {
                                               if (isSelectionMode) return;
-                                              showModalBottomSheet(
+                                              await showModalBottomSheet(
                                                   context: context,
                                                   isScrollControlled: true,
                                                   useRootNavigator: true,
@@ -185,6 +185,7 @@ class _MyVideoPageState extends State<MyVideoPage> {
                                                       VideoItemPage(
                                                           video: videos[index],
                                                           play: true));
+                                              if (mounted) setState(() {});
                                             },
                                             behavior:
                                                 HitTestBehavior.translucent,

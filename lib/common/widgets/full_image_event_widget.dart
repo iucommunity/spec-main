@@ -1,9 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/widgets/event_attendees_widget.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/design/tokens.dart';
 
@@ -30,6 +32,7 @@ class FullImageEventWidget extends StatelessWidget {
               child: CachedNetworkImage(
                 imageUrl: event.imageUrls[0],
                 fit: BoxFit.cover,
+                memCacheHeight: 800,
                 placeholder: (_, __) => Container(color: AppColors.surface),
                 errorWidget: (_, __, ___) =>
                     Container(color: AppColors.surface),
@@ -48,6 +51,12 @@ class FullImageEventWidget extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Stack(
                 children: [
+                  // Ticket badge top left
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    child: _TicketBadge(eventId: event.id),
+                  ),
                   // Date badge top right
                   Positioned(
                     top: 0,
@@ -165,6 +174,40 @@ class FullImageEventWidget extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _TicketBadge extends StatelessWidget {
+  final String eventId;
+  const _TicketBadge({required this.eventId});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = AuthService.me?.uid;
+    if (uid == null) return const SizedBox.shrink();
+    return FutureBuilder<QuerySnapshot>(
+      future: FirebaseFirestore.instance
+          .collectionGroup('tickets')
+          .where('event.id', isEqualTo: eventId)
+          .where('user_id', isEqualTo: uid)
+          .limit(1)
+          .get(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: AppColors.glassFill,
+            borderRadius: BorderRadius.circular(AppRadii.xs),
+            border: Border.all(color: AppColors.glassBorderSubtle),
+          ),
+          child: const Icon(Icons.confirmation_num_outlined,
+              size: 16, color: AppColors.primary),
+        );
+      },
     );
   }
 }

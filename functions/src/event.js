@@ -42,6 +42,11 @@ const updateVenueOfEvent = onCall(
       ) {
         throw new PermissionDenied();
       }
+      // Block edits within 2 days of event start — unless no venue is set yet
+      const hasVenue = eventData.venue_id && eventData.venue_id.length > 0;
+      if (hasVenue && eventData.start && eventData.start.toMillis() - Date.now() < TWO_DAYS_MS) {
+        throw new HttpsError("failed-precondition", "Cannot update venue within 2 days of the event start.");
+      }
       await db.collection("events").doc(eventId).update({
         venue_id: venueId,
         venue_title: venueDoc.data().title,
@@ -141,7 +146,7 @@ const inviteGuest = onCall(
         });
         batch.create(db.collection("users").doc(contact.id).collection("notifications").doc(), {
           created_at: admin.firestore.FieldValue.serverTimestamp(),
-          message: `You have been invited to ${eventData.name}`,
+          message: `You have been invited to '${eventData.name}'`,
           read: false,
         });
       }
@@ -154,6 +159,8 @@ const inviteGuest = onCall(
       };
     }),
 );
+
+const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
 const updateDateTime = onCall(
     {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
@@ -169,6 +176,10 @@ const updateDateTime = onCall(
       eventData.status != "editable"
       ) {
         throw new PermissionDenied();
+      }
+      // Block changes within 2 days of event start
+      if (eventData.start && eventData.start.toMillis() - Date.now() < TWO_DAYS_MS) {
+        throw new HttpsError("failed-precondition", "Cannot change the date within 2 days of the event start.");
       }
 
       await db

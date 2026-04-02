@@ -54,11 +54,10 @@ class _TrendingVideoPageState extends State<TrendingVideoPage> {
             videos.addAll(result.docs.map((doc) => VideoModel.fromJson(
                 doc.data() as Map<String, dynamic>, doc.id)));
           });
-          print(videos[0].id);
         }
       }
     } catch (e) {
-      print('---------------Failed to load videos $e');
+      debugPrint('Failed to load videos: $e');
     } finally {
       isLoading = false;
       if (!isInitialized && mounted) {

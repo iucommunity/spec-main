@@ -8,6 +8,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
+import 'package:intl/intl.dart';
 import 'package:reown_appkit/reown_appkit.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
@@ -252,7 +253,10 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
+        // Price breakdown
+        _buildPriceBreakdown(),
+        const SizedBox(height: 20),
         // Checkout button
         GestureDetector(
           onTap: _isProcessing ? null : onCheckout,
@@ -282,6 +286,59 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildPriceBreakdown() {
+    final ticket = widget.event.tickets[selectedIndex];
+    final price = ticket.price ?? 0;
+    final subtotal = price * ticketCount;
+    final isFiat = selectedPaymentMethod == 'FIAT';
+    final serviceFeeRate = isFiat ? 0.015 : 0.02;
+    final serviceFee = subtotal * serviceFeeRate;
+    final stripeFee = isFiat ? ((subtotal + serviceFee) * 0.029 + 0.30) : 0.0;
+    final total = subtotal + serviceFee + stripeFee;
+    final fmt = NumberFormat.simpleCurrency(name: 'USD');
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.glassBorder),
+      ),
+      child: Column(
+        children: [
+          _priceRow('Subtotal', fmt.format(subtotal)),
+          const SizedBox(height: 8),
+          _priceRow('Service fee (${(serviceFeeRate * 100).toStringAsFixed(1)}%)',
+              fmt.format(serviceFee)),
+          if (isFiat) ...[
+            const SizedBox(height: 8),
+            _priceRow('Network fee', fmt.format(stripeFee)),
+          ],
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Divider(color: AppColors.glassBorder, height: 1),
+          ),
+          _priceRow('Total', fmt.format(total), bold: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _priceRow(String label, String value, {bool bold = false}) {
+    final style = TextStyle(
+      fontSize: 13,
+      fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+      color: bold ? AppColors.textPrimary : AppColors.textSecondary,
+    );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: style),
+        Text(value, style: style),
       ],
     );
   }
@@ -324,7 +381,9 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
     try {
       HttpsCallableResult result = await BlockchainService.generatePermitParams(
         widget.event.contractAddress!,
-        widget.event.tickets[selectedIndex].price! * ticketCount,
+        widget.event.id,
+        selectedIndex,
+        ticketCount,
         walletAddress,
       );
       AppHelper.setShowLoading(false);
@@ -446,6 +505,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
       }
       return;
     }
+    bool paymentConfirmed = false;
     try {
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(
@@ -472,7 +532,9 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
       });
       try {
         await Stripe.instance.presentPaymentSheet();
+        paymentConfirmed = true;
       } on StripeException {
+        // User explicitly cancelled — safe to release reservation
         AppHelper.setShowLoading(false);
         await FirebaseFunctions.instance
             .httpsCallable('releaseReservedTicket')
@@ -480,30 +542,43 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
         return;
       }
 
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .collection('tickets')
-          .doc(newDocId)
-          .snapshots()
-          .firstWhere((doc) => doc.exists)
-          .timeout(const Duration(seconds: 30));
-      if (!mounted) return;
-      context.pop();
-      AppHelper.popAllAndPush(context, route: '/tickets/$newDocId');
-    } catch (e) {
-      // Release reservation on any failure after reserve
+      // Payment was confirmed — wait for ticket doc from webhook
+      // Do NOT release reservation on timeout; the webhook will handle it
       try {
-        await FirebaseFunctions.instance
-            .httpsCallable('releaseReservedTicket')
-            .call({'eventId': widget.event.id});
-      } catch (e) {
-        debugPrint('Failed to release reserved ticket: $e');
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .collection('tickets')
+            .doc(newDocId)
+            .snapshots()
+            .firstWhere((doc) => doc.exists)
+            .timeout(const Duration(seconds: 120));
+        if (!mounted) return;
+        context.pop();
+        AppHelper.popAllAndPush(context, route: '/tickets/$newDocId');
+      } on TimeoutException {
+        if (mounted) {
+          context.pop();
+          AppHelper.showAlert(
+            context: context,
+            content: 'Payment is processing. Check your tickets shortly.',
+          );
+        }
+        return;
+      }
+    } catch (e) {
+      // Only release reservation if payment was NOT confirmed
+      if (!paymentConfirmed) {
+        try {
+          await FirebaseFunctions.instance
+              .httpsCallable('releaseReservedTicket')
+              .call({'eventId': widget.event.id});
+        } catch (releaseErr) {
+          debugPrint('Failed to release reserved ticket: $releaseErr');
+        }
       }
       String msg = "Failed to purchase";
-      if (e is TimeoutException) {
-        msg = "Payment is processing. Check your tickets shortly.";
-      } else if (e is FirebaseFunctionsException && e.message != null) {
+      if (e is FirebaseFunctionsException && e.message != null) {
         msg = e.message!;
       }
       if (mounted) {

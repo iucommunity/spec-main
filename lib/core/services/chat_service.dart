@@ -42,7 +42,10 @@ class ChatService {
   }
 
   static clearUnread(String roomId) async {
-    final myId = AuthService.me!.uid;
+    final myId = AuthService.me?.uid;
+    if (myId == null) {
+      throw Exception('User must be authenticated to clear unread messages');
+    }
     final docRef =
         FirebaseFirestore.instance.collection('chatrooms').doc(roomId);
     final userStatsRef =

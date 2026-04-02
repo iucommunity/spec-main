@@ -80,13 +80,23 @@ async function handleCreateEvent({
     start: Timestamp.fromMillis(event.start * 1000),
     end: Timestamp.fromMillis(event.end * 1000),
     user_id: userId,
-    rating: 0,
+    average_rating: 0,
+    review_amount: 0,
     created_at: admin.firestore.FieldValue.serverTimestamp(),
+    ...(event.min_attendance_percent != null ? {min_attendance_percent: event.min_attendance_percent} : {}),
   };
   let data;
   if (event_id) {
-    data = await db.collection("events").doc(event_id).set(event);
-  } else data = await db.collection("events").add(event);
+    // Verify event_id doesn't already exist to prevent overwriting other events
+    const existingDoc = await db.collection("events").doc(event_id).get();
+    if (existingDoc.exists) {
+      throw new HttpsError("already-exists", "Event with this ID already exists");
+    }
+    await db.collection("events").doc(event_id).set(event);
+    data = {id: event_id};
+  } else {
+    data = await db.collection("events").add(event);
+  }
 
   if (event.visibility === "private" && selectedContacts) {
     const ids = selectedContacts.map((item) => item.id);
@@ -163,7 +173,7 @@ async function inviteMultipleGuests(eventId, userIds, eventData) {
 
     batch.set(notifRef, {
       created_at: timestamp,
-      message: `You have been invited to "${eventData.name}"!`,
+      message: `You have been invited to '${eventData.name}'!`,
       read: false,
     });
   }
@@ -204,13 +214,19 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
 
   // Collect all writes, then chunk into batches of 450 (Firestore limit is 500)
   const writes = [];
+  let cancelMessage;
+  if (event.cancel_reason === "low_attendance") {
+    cancelMessage = `The event '${event.name}' has been cancelled because attendance did not meet the minimum required percentage. Your refund will be processed automatically.`;
+  } else {
+    cancelMessage = `The event '${event.name}' has been cancelled. Your refund will be processed automatically.`;
+  }
   notifiedUsers.forEach((user_id) => {
     writes.push({
       type: "set",
       ref: db.collection("users").doc(user_id).collection("notifications").doc(),
       data: {
         created_at: admin.firestore.FieldValue.serverTimestamp(),
-        message: `The event '${event.name}' has been canceled.`,
+        message: cancelMessage,
         read: false,
       },
     });
@@ -243,6 +259,13 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
           created_at: admin.firestore.FieldValue.serverTimestamp(),
         },
       });
+    } else {
+      // Mark ticket for retry instead of leaving it in limbo
+      writes.push({
+        type: "update",
+        ref: result.ticket.ref,
+        data: {refund_status: "failed"},
+      });
     }
     // Send notification for refund status
     const refundMessage = `Refund of ${ticketData.is_fiat ?
@@ -251,7 +274,7 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
           currency: "USD",
         }).format(ticketData.actual_amount / 100) :
         total_price + " USDC"
-    } for the event '${event.name}' has ${result.refunded ? "been successfully initiated." : "failed."
+    } for the event '${event.name}' has ${result.refunded ? "been successfully initiated." : "failed. We will retry automatically."
     }`;
     writes.push({
       type: "set",
@@ -277,6 +300,8 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
     for (const op of chunk) {
       if (op.type === "delete") {
         batch.delete(op.ref);
+      } else if (op.type === "update") {
+        batch.update(op.ref, op.data);
       } else {
         batch.set(op.ref, op.data);
       }

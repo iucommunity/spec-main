@@ -69,7 +69,6 @@ class _PaginatedFirestoreListViewState<T>
           .map((doc) =>
               widget.fromJson(doc.data() as Map<String, dynamic>, doc.id))
           .toList();
-          print(snapshot.docs.map((doc)=>doc.id));
       if (snapshot.docs.isNotEmpty) {
         _lastDoc = snapshot.docs.last;
       }

@@ -73,8 +73,13 @@ const createVendorListing = onCall(
         website_url: z.string().optional(),
         instagram_url: z.string().optional(),
         tiktok_url: z.string().optional(),
+        listing_type: z.enum(["venue", "catering", "decoration"]).optional(),
         phone_number: z.string().min(1),
         email: z.string().email(),
+        address: z.string().min(1),
+        city: z.string().min(1),
+        state: z.string().min(1),
+        zip_code: z.string().min(1),
         full_address: z.string().min(1),
         latitude: z.number(),
         longitude: z.number(),
@@ -102,7 +107,8 @@ const createVendorListing = onCall(
       }
 
       const profile = profileDoc.data();
-      const collection = categoryToCollection[profile.category];
+      const listingCategory = request.data.listing_type || profile.category;
+      const collection = categoryToCollection[listingCategory];
       if (!collection) {
         throw new HttpsError("failed-precondition", "Invalid category");
       }
@@ -119,7 +125,7 @@ const createVendorListing = onCall(
       // Build listing data
       const listingData = {
         vendor_id: uid,
-        listing_type: profile.category,
+        listing_type: listingCategory,
         title: request.data.title,
         description: request.data.description,
         image_urls: request.data.image_urls,
@@ -128,6 +134,10 @@ const createVendorListing = onCall(
         price: request.data.price,
         phone_number: request.data.phone_number,
         email: request.data.email,
+        address: request.data.address,
+        city: request.data.city,
+        state: request.data.state,
+        zip_code: request.data.zip_code,
         full_address: request.data.full_address,
         latitude: request.data.latitude,
         longitude: request.data.longitude,
@@ -136,7 +146,7 @@ const createVendorListing = onCall(
         tiktok_url: request.data.tiktok_url ?? "",
         average_rating: 0,
         review_amount: 0,
-        type: profile.category,
+        type: listingCategory,
         created_at: FieldValue.serverTimestamp(),
       };
 
@@ -161,7 +171,7 @@ const createVendorListing = onCall(
           .doc(listingRef.id)
           .set({
             listing_id: listingRef.id,
-            listing_type: profile.category,
+            listing_type: listingCategory,
             created_at: FieldValue.serverTimestamp(),
           });
 
@@ -295,6 +305,7 @@ const createBooking = onCall(
         price: z.number().positive(),
         notes: z.string().optional(),
         event_date: z.number().optional(),
+        event_end_date: z.number().optional(),
         persons: z.number().int().positive().optional(),
       });
 
@@ -325,6 +336,9 @@ const createBooking = onCall(
         notes: request.data.notes ?? "",
         event_date: request.data.event_date ?
           admin.firestore.Timestamp.fromMillis(request.data.event_date * 1000) :
+          null,
+        event_end_date: request.data.event_end_date ?
+          admin.firestore.Timestamp.fromMillis(request.data.event_end_date * 1000) :
           null,
         persons: request.data.persons ?? null,
         created_at: FieldValue.serverTimestamp(),
@@ -514,8 +528,12 @@ const completeBookingPayment = onCall(
         throw new HttpsError("failed-precondition", "Payment has not succeeded");
       }
 
+      // Get the charge ID from the PaymentIntent for later payout transfer
+      const chargeId = paymentIntent.latest_charge;
+
       await bookingDoc.ref.update({
         status: "completed",
+        charge_id: chargeId || null,
         updated_at: FieldValue.serverTimestamp(),
       });
 
@@ -552,6 +570,95 @@ const completeBookingPayment = onCall(
     }),
 );
 
+// =============================================
+// Submit a review for a listing or event
+// =============================================
+const submitReview = onCall(
+    withAuth(async (request) => {
+      const schema = z.object({
+        type: z.enum(["event_review", "service_review"]),
+        event_id: z.string().min(1).optional(),
+        listing_id: z.string().min(1).optional(),
+        listing_type: z.enum(["venue", "catering", "decoration"]).optional(),
+        rating: z.number().int().min(1).max(5),
+        notification_id: z.string().min(1).optional(),
+        notification_path: z.string().min(1).optional(),
+      }).refine(
+          (d) => d.type === "event_review" ? !!d.event_id : (!!d.listing_id && !!d.listing_type),
+          {message: "Missing required fields for review type"},
+      );
+
+      try {
+        schema.parse(request.data);
+      } catch (e) {
+        logger.error(e);
+        throw new InvalidArgumentError();
+      }
+
+      const uid = request.auth.uid;
+      const {type, rating} = request.data;
+      const batch = db.batch();
+
+      if (type === "event_review") {
+        const eventRef = db.collection("events").doc(request.data.event_id);
+        const eventDoc = await eventRef.get();
+        if (!eventDoc.exists) {
+          throw new HttpsError("not-found", "Event not found");
+        }
+
+        const reviewRef = eventRef.collection("reviews").doc();
+        batch.set(reviewRef, {
+          event_id: request.data.event_id,
+          user_id: uid,
+          rating,
+          content: "",
+          created_at: FieldValue.serverTimestamp(),
+        });
+      } else {
+        const collection = categoryToCollection[request.data.listing_type];
+        if (!collection) {
+          throw new HttpsError("invalid-argument", "Invalid listing type");
+        }
+
+        const listingRef = db.collection(collection).doc(request.data.listing_id);
+        const listingDoc = await listingRef.get();
+        if (!listingDoc.exists) {
+          throw new HttpsError("not-found", "Listing not found");
+        }
+
+        const reviewRef = listingRef.collection("reviews").doc();
+        batch.set(reviewRef, {
+          listing_id: request.data.listing_id,
+          listing_type: request.data.listing_type,
+          user_id: uid,
+          rating,
+          content: "",
+          created_at: FieldValue.serverTimestamp(),
+        });
+
+        // Update average rating on the listing
+        const reviewsSnap = await listingRef.collection("reviews").get();
+        const totalRatings = reviewsSnap.docs.reduce(
+            (sum, doc) => sum + (doc.data().rating || 0), 0,
+        ) + rating;
+        const reviewCount = reviewsSnap.size + 1;
+        batch.update(listingRef, {
+          average_rating: Math.round((totalRatings / reviewCount) * 10) / 10,
+          review_amount: reviewCount,
+        });
+      }
+
+      // Mark notification as reviewed
+      if (request.data.notification_path) {
+        const notifRef = db.doc(request.data.notification_path);
+        batch.update(notifRef, {reviewed: true});
+      }
+
+      await batch.commit();
+      return {success: true};
+    }),
+);
+
 module.exports = {
   createVendorProfile,
   createVendorListing,
@@ -561,4 +668,5 @@ module.exports = {
   respondToBooking,
   getBookingPaymentSheet,
   completeBookingPayment,
+  submitReview,
 };

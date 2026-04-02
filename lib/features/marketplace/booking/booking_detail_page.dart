@@ -24,6 +24,7 @@ class BookingDetailPage extends StatefulWidget {
 }
 
 class _BookingDetailPageState extends State<BookingDetailPage> {
+  late final Stream<DocumentSnapshot> _bookingStream;
   Map<String, dynamic>? _event;
   UserModel? _organizer;
   bool _loadingExtras = true;
@@ -32,6 +33,10 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
   @override
   void initState() {
     super.initState();
+    _bookingStream = FirebaseFirestore.instance
+        .collection('bookings')
+        .doc(widget.bookingId)
+        .snapshots();
   }
 
   Future<void> _loadExtras(Map<String, dynamic> booking) async {
@@ -85,10 +90,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
         ),
       ),
       body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('bookings')
-            .doc(widget.bookingId)
-            .snapshots(),
+        stream: _bookingStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
@@ -242,6 +244,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                 imageUrl: images.first,
                 width: double.infinity,
                 height: 180,
+                memCacheHeight: 360,
                 fit: BoxFit.cover,
                 placeholder: (_, __) =>
                     Container(height: 180, color: AppColors.surface),

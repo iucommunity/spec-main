@@ -13,6 +13,9 @@ import 'package:spectraven/firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/core/services/connectivity_service.dart';
+import 'package:spectraven/core/services/push_notification_service.dart';
 import 'package:spectraven/core/utils/router/router_manager.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:go_router/go_router.dart';
@@ -26,8 +29,7 @@ void main() async {
   // Global error handling for Flutter framework errors
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
-
-    debugPrint('Flutter error!: ${details.exceptionAsString()}');
+    debugPrint('Flutter error: ${details.exceptionAsString()}');
   };
 
   // Global error handling for async errors
@@ -36,24 +38,40 @@ void main() async {
     return true;
   };
 
+  // Firebase must init first (other services depend on it)
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  await dotenv.load();
-  await EasyLocalization.ensureInitialized();
+
+  // Parallelize independent initialization
+  final results = await Future.wait([
+    dotenv.load(),
+    EasyLocalization.ensureInitialized(),
+    ConnectivityService.instance.init(),
+    SharedPreferences.getInstance(),
+    PushNotificationService.instance.init(),
+  ]);
+
+  // Extract results with named variables to avoid magic indices
+  final sharedPreferences = results[3] as SharedPreferences;
+
+  // Check profile completion for logged-in users & save FCM token
+  String? initialRoute;
+  if (FirebaseAuth.instance.currentUser != null) {
+    initialRoute = await AuthService.getPostLoginRoute();
+    PushNotificationService.instance.saveToken();
+  }
 
   Stripe.publishableKey = dotenv.env['STRIPE_PUBLISHABLE_KEY']!;
   Stripe.merchantIdentifier = dotenv.env['STRIPE_MERCHANT_ID'];
   Stripe.instance.applySettings();
 
   timeago.setLocaleMessages('en', MyCustomMessages());
-
-  final sharedPreferences = await SharedPreferences.getInstance();
   final isNew = sharedPreferences.getBool('isNew') ?? true;
   if (isNew) {
     sharedPreferences.setBool('isNew', false);
   }
-  runApp(LocalizationManager(child: MyApp(isNew: isNew)));
+  runApp(LocalizationManager(child: MyApp(isNew: isNew, initialRoute: initialRoute)));
 }
 
 class MyCustomMessages implements timeago.LookupMessages {
@@ -93,7 +111,8 @@ class MyCustomMessages implements timeago.LookupMessages {
 
 class MyApp extends StatefulWidget {
   final bool isNew;
-  const MyApp({super.key, required this.isNew});
+  final String? initialRoute;
+  const MyApp({super.key, required this.isNew, this.initialRoute});
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -105,11 +124,11 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
-    routerConfig = RouterManager.getRouter(widget.isNew);
+    routerConfig = RouterManager.getRouter(widget.isNew, initialRoute: widget.initialRoute);
   }
 
   @override
-  Future<void> didChangeDependencies() async {
+  void didChangeDependencies() {
     super.didChangeDependencies();
   }
 
@@ -129,8 +148,50 @@ class _MyAppState extends State<MyApp> {
                     debugShowCheckedModeBanner: false,
                     routerConfig: routerConfig,
                     builder: (context, widget) {
-                      return Stack(children: [
+                      // Scale text relative to a 412dp design baseline (Android).
+                      // Smaller iPhones (375dp etc.) get proportionally smaller text.
+                      final screenWidth = MediaQuery.sizeOf(context).width;
+                      const designWidth = 412.0;
+                      final scale = (screenWidth / designWidth).clamp(0.85, 1.0);
+
+                      return MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          textScaler: TextScaler.linear(scale),
+                        ),
+                        child: Stack(children: [
                         widget!,
+                        // Offline banner
+                        ValueListenableBuilder<bool>(
+                            valueListenable:
+                                ConnectivityService.instance.isOnline,
+                            builder: (context, online, child) {
+                              if (online) return const SizedBox.shrink();
+                              return Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                child: SafeArea(
+                                  bottom: false,
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 6),
+                                    color: AppColors.error,
+                                    child: const Text(
+                                      'No internet connection',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        decoration: TextDecoration.none,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                        // Loading overlay
                         ValueListenableBuilder(
                             valueListenable: AppHelper.showLoading,
                             builder: (context, showWidget, child) {
@@ -138,7 +199,8 @@ class _MyAppState extends State<MyApp> {
                                   ? const LoadingOverlayWithBackdrop()
                                   : const SizedBox.shrink();
                             })
-                      ]);
+                      ]),
+                      );
                     }))));
   }
 }

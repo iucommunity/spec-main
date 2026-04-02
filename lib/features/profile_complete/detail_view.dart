@@ -12,6 +12,7 @@ import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/core/models/user_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/location_service.dart';
+import 'package:spectraven/core/services/push_notification_service.dart';
 import 'package:spectraven/core/services/user_service.dart';
 import 'package:country_state_city/country_state_city.dart'
     as country_state_city;
@@ -34,6 +35,7 @@ class _ProfileCompletePageState extends State<ProfileCompletePage>
         child: AppScaffold(
                 appBar: const GlassAppBar(
                   title: "Complete Profile",
+                  automaticallyImplyLeading: false,
                 ),
                 body: SafeArea(
                   top: false,
@@ -64,7 +66,7 @@ class _ProfileCompletePageState extends State<ProfileCompletePage>
                                 });
                               });
                             } catch (e) {
-                              print(e);
+                              debugPrint('Country load error: $e');
                             }
                           },
                           onChange: phoneNumberChanged),
@@ -84,7 +86,7 @@ class _ProfileCompletePageState extends State<ProfileCompletePage>
                                 });
                               });
                             } catch (e) {
-                              print(e);
+                              debugPrint('Cities load error: $e');
                             }
                           },
                           value: selectedState,

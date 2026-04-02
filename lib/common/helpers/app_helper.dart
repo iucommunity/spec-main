@@ -191,7 +191,7 @@ class AppHelper {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
           NavigationDelegate(onNavigationRequest: (request) {
-        print('-------------${request.url}');
+        debugPrint('Navigation: ${request.url}');
         if (request.url == "https://spectraven.com/refresh" ||
             request.url == "https://spectraven.com/return") {
           Navigator.of(dialogContext)

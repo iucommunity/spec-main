@@ -90,7 +90,7 @@ class _EditProfileState extends State<EditProfile> {
       if (!mounted) return;
       setState(() {});
     } catch (e) {
-      print(e);
+      debugPrint('Edit profile error: $e');
     }
   }
 
@@ -158,7 +158,7 @@ class _EditProfileState extends State<EditProfile> {
                         });
                       }
                     } catch (e) {
-                      print(e);
+                      debugPrint('State selection error: $e');
                     }
                   },
                   value: selectedState,

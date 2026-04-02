@@ -32,7 +32,7 @@ mixin VerifyViewMixin on State<VerifyView> {
     try {
       await AuthService.sendVerificationEmail(widget.email);
     } catch (e) {
-      print(e);
+      debugPrint('Verify error: $e');
     }
   }
 
@@ -50,7 +50,7 @@ mixin VerifyViewMixin on State<VerifyView> {
       AppHelper.showAlert(
           context: context, content: "Successfully sent verification code");
     } catch (e) {
-      print(e);
+      debugPrint('Verify error: $e');
       AppHelper.showAlert(
           context: context, content: "Failed to send verification code");
     } finally {
@@ -70,12 +70,14 @@ mixin VerifyViewMixin on State<VerifyView> {
         // see the updated emailVerified claim.
         await AuthService.me?.reload();
         await AuthService.me?.getIdToken(true);
-        context.go('/my_events');
+        PushNotificationService.instance.saveToken();
+        final route = await AuthService.getPostLoginRoute();
+        if (mounted) context.go(route);
       } else {
         AppHelper.showAlert(context: context, content: 'Verification failed');
       }
     } catch (e) {
-      print(e);
+      debugPrint('Verify error: $e');
       AppHelper.showAlert(context: context, content: 'Verification failed');
     } finally {
       AppHelper.setShowLoading(false);

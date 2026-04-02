@@ -46,7 +46,7 @@ class _VenueDropdownState extends State<VenueDropdown> {
         });
       }
     } catch (e) {
-      print('Failed to get venues $e');
+      debugPrint('Failed to get venues: $e');
     }
   }
 

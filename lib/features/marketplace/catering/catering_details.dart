@@ -29,6 +29,8 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
   late Stream<DocumentSnapshot> cateringStream;
   late Future<DocumentSnapshot> future;
   bool showFullText = false;
+  Future<DocumentSnapshot>? _vendorFuture;
+  String? _lastVendorId;
 
   @override
   void initState() {
@@ -87,15 +89,22 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.textPrimary,
                                     ))),
-                            Row(spacing: 4, children: [
-                              Text(
-                                  catering.averageRating.toStringAsFixed(1),
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary)),
-                              const Icon(Icons.star_outline_rounded,
-                                  color: AppColors.primary, size: 18)
-                            ])
+                            if (catering.averageRating > 0)
+                              Row(spacing: 6, children: [
+                                const Icon(Icons.star_rounded,
+                                    color: Color(0xFFFFB800), size: 24),
+                                Text(
+                                    catering.averageRating.toStringAsFixed(1),
+                                    style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary)),
+                                Text(
+                                    '(${catering.reviewAmount})',
+                                    style: const TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.textSecondary)),
+                              ])
                           ]),
                       if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                         _buildVendorOwnerSection(vendorId),
@@ -139,11 +148,15 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
   }
 
   Widget _buildVendorOwnerSection(String vendorId) {
-    return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance
+    if (vendorId != _lastVendorId) {
+      _lastVendorId = vendorId;
+      _vendorFuture = FirebaseFirestore.instance
           .collection('users')
           .doc(vendorId)
-          .get(),
+          .get();
+    }
+    return FutureBuilder<DocumentSnapshot>(
+      future: _vendorFuture,
       builder: (context, userSnapshot) {
         if (!userSnapshot.hasData || !userSnapshot.data!.exists) {
           return const SizedBox.shrink();

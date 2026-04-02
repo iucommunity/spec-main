@@ -23,12 +23,19 @@ class ViewTickets extends StatefulWidget {
 
 class _ViewTicketsState extends State<ViewTickets> {
   final _anim = ListAnimationTracker();
-  final query = FirebaseFirestore.instance
-      .collection('users')
-      .doc(AuthService.me!.uid)
-      .collection('tickets')
-      .where('user_id', isEqualTo: AuthService.me!.uid)
-      .orderBy('created_at', descending: true);
+
+  Query<Map<String, dynamic>> get query {
+    final uid = AuthService.me?.uid;
+    if (uid == null) {
+      throw Exception('User not authenticated');
+    }
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('tickets')
+        .where('user_id', isEqualTo: uid)
+        .orderBy('created_at', descending: true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +86,8 @@ class _ViewTicketsState extends State<ViewTickets> {
                                   imageUrl: imageUrl,
                                   width: 80,
                                   height: 80,
+                                  memCacheHeight: 160,
+                                  memCacheWidth: 160,
                                   fit: BoxFit.cover,
                                   errorWidget: (context, url, error) =>
                                       Container(

@@ -7,6 +7,7 @@ import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
 
+import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/video_service.dart';
 import 'package:spectraven/core/models/contact_model.dart';
 import 'package:spectraven/core/models/event_model.dart';
@@ -280,32 +281,55 @@ class PostVideoState extends State<PostVideo> {
         setState(() {
           showUploadProgress = true;
         });
-        print(result['uploadUrl']);
         final upchunk = MyUpChunk(
             chunkSize: 1024,
             endPoint: result['uploadUrl'],
             file: XFile(widget.videoPath),
-            onSuccess: () {
+            onSuccess: () async {
               setState(() {
                 showUploadProgress = false;
               });
-              AppHelper.showAlert(
-                  context: context, content: 'Successfully posted');
-              AppHelper.popAllAndPush(context);
+              if (attachedEvent != null) {
+                final isOrganizer =
+                    attachedEvent!.userId == AuthService.me?.uid;
+                if (!isOrganizer) {
+                  await AppHelper.showAlert(
+                    context: context,
+                    content:
+                        'This video is waiting for approval by the organizer. If approved, other users will be able to view it.',
+                  );
+                  if (mounted) {
+                    AppHelper.popAllAndPush(context,
+                        route: '/explore_events/${attachedEvent!.id}');
+                  }
+                } else {
+                  await AppHelper.showAlert(
+                    context: context,
+                    content: 'Successfully posted',
+                  );
+                  if (mounted) {
+                    AppHelper.popAllAndPush(context,
+                        route: '/my_events/${attachedEvent!.id}');
+                  }
+                }
+              } else {
+                AppHelper.showAlert(
+                    context: context, content: 'Successfully posted');
+                AppHelper.popAllAndPush(context);
+              }
             },
             onError: (message, chunk, attempts) {
               setState(() {
                 showUploadProgress = false;
               });
-              print('---error ${message}');
+              debugPrint('Upload error: $message');
               AppHelper.showAlert(
                   context: context, content: 'Failed to upload video');
             },
             onAttemptFailure: (message, chunkNumber, attemptsLeft) {
-              print('---attempfailure ${message}');
+              debugPrint('Upload attempt failure: $message');
             },
             onProgress: (val) {
-              print(progress);
               setState(() {
                 progress = val;
               });
@@ -313,7 +337,7 @@ class PostVideoState extends State<PostVideo> {
         await upchunk.startUpload();
       } catch (e) {
         AppHelper.setShowLoading(false);
-        print(e);
+        debugPrint('Post video error: $e');
         AppHelper.showAlert(context: context, content: 'Failed to post');
       }
     }

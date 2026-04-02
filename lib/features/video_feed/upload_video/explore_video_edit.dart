@@ -26,7 +26,7 @@ class _ExploreVideoEditState extends State<ExploreVideoEdit> {
   final double height = 60;
   double speed = 1.0;
   @override
-  void dispose() async {
+  void dispose() {
     _exportingProgress.dispose();
     _isExporting.dispose();
     super.dispose();

@@ -248,6 +248,7 @@ class _BookingImage extends StatelessWidget {
                       imageUrl: imageUrl,
                       width: double.infinity,
                       height: 130,
+                      memCacheHeight: 260,
                       fit: BoxFit.cover,
                       placeholder: (_, __) =>
                           Container(height: 130, color: AppColors.surface),

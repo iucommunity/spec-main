@@ -233,7 +233,6 @@ class _FixedTrimViewerState extends State<FixedTrimViewer>
             : _videoDuration.toDouble();
 
         widget.onChangeEnd!(_videoEndPos);
-        print("==================");
         _endPos = Offset(
           maxLengthPixels != null ? maxLengthPixels! : _thumbnailViewerW,
           _thumbnailViewerH,

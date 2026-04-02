@@ -36,6 +36,7 @@ dependencies:
   shared_preferences: ^2.3.2
   easy_localization: ^3.0.5
   permission_handler: ^11.3.0
+  connectivity_plus: ^6.1.4
   device_info_plus: ^10.0.1
   uuid: ^4.3.3
   cached_network_image: ^3.3.1
@@ -111,6 +112,8 @@ dependencies:
   omni_datetime_picker: ^2.0.4
   dotted_line: ^3.2.3
   url_launcher: ^6.2.5
+  firebase_messaging: ^15.1.6
+  flutter_local_notifications: ^18.0.1
 dependency_overrides:
   intl: ^0.19.0
 dev_dependencies:

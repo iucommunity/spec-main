@@ -79,13 +79,8 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
           .where('status', whereIn: ['editable', 'finished'])
           .count()
           .get(),
-      db
-          .collection('events')
-          .where('user_id', isEqualTo: widget.userId)
-          .where('visibility', isEqualTo: 'public')
-          .where('status', whereIn: ['editable', 'finished'])
-          .aggregate(average('rating'))
-          .get(),
+      // Placeholder — average rating is read from user document instead
+      Future.value(null),
       db
           .collection('events')
           .where('user_id', isEqualTo: widget.userId)
@@ -173,7 +168,7 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
       user: userData,
       totalEvents: (results[1] as AggregateQuerySnapshot).count ?? 0,
       averageRating:
-          (results[2] as AggregateQuerySnapshot).getAverage('rating') ?? 0.0,
+          (userData['average_rating'] ?? 0.0).toDouble(),
       recentEvents: (results[3] as QuerySnapshot)
           .docs
           .map((doc) =>
@@ -265,7 +260,7 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
                 return const LoadingOverlay();
               }
               if (snapshot.hasError || !snapshot.hasData) {
-                print(snapshot.error);
+                debugPrint('Profile load error: ${snapshot.error}');
                 return const NoDataWidget();
               }
 

@@ -33,6 +33,10 @@ class VendorService {
     required double price,
     required String phoneNumber,
     required String email,
+    required String address,
+    required String city,
+    required String state,
+    required String zipCode,
     required String fullAddress,
     required double latitude,
     required double longitude,
@@ -41,6 +45,7 @@ class VendorService {
     String? websiteUrl,
     String? instagramUrl,
     String? tiktokUrl,
+    String? listingType,
   }) async {
     final data = <String, dynamic>{
       'title': title,
@@ -50,6 +55,10 @@ class VendorService {
       'price': price,
       'phone_number': phoneNumber,
       'email': email,
+      'address': address,
+      'city': city,
+      'state': state,
+      'zip_code': zipCode,
       'full_address': fullAddress,
       'latitude': latitude,
       'longitude': longitude,
@@ -64,6 +73,9 @@ class VendorService {
     }
     if (tiktokUrl != null && tiktokUrl.isNotEmpty) {
       data['tiktok_url'] = tiktokUrl;
+    }
+    if (listingType != null && listingType.isNotEmpty) {
+      data['listing_type'] = listingType;
     }
 
     final result = await FirebaseFunctions.instance
@@ -96,6 +108,7 @@ class VendorService {
     required double price,
     String? notes,
     int? eventDateSeconds,
+    int? eventEndDateSeconds,
     int? persons,
   }) async {
     final data = <String, dynamic>{
@@ -108,6 +121,7 @@ class VendorService {
     };
     if (notes != null && notes.isNotEmpty) data['notes'] = notes;
     if (eventDateSeconds != null) data['event_date'] = eventDateSeconds;
+    if (eventEndDateSeconds != null) data['event_end_date'] = eventEndDateSeconds;
     if (persons != null) data['persons'] = persons;
 
     final result = await FirebaseFunctions.instance

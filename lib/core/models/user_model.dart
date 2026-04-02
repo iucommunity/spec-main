@@ -20,6 +20,8 @@ class UserModel {
   String virtualWalletAddress;
   String avatarUrl;
   bool isVendor;
+  double averageRating;
+  int reviewAmount;
   UserModel(
       {required this.id,
       required this.firstName,
@@ -41,7 +43,9 @@ class UserModel {
       required this.walletAddress,
       required this.virtualWalletAddress,
       required this.avatarUrl,
-      required this.isVendor});
+      required this.isVendor,
+      required this.averageRating,
+      required this.reviewAmount});
 
   // Factory constructor to create UserModel from JSON
   factory UserModel.fromJson(Map<String, dynamic> json, String id) {
@@ -66,6 +70,8 @@ class UserModel {
         walletAddress: json['wallet_address'] ?? '',
         virtualWalletAddress: json['virtual_wallet_address'] ?? '',
         avatarUrl: json['avatar_url'] ?? '',
-        isVendor: json['is_vendor'] ?? false);
+        isVendor: json['is_vendor'] ?? false,
+        averageRating: (json['average_rating'] ?? 0).toDouble(),
+        reviewAmount: json['review_amount'] ?? 0);
   }
 }

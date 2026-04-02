@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -101,15 +102,9 @@ class _BookingListItem extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: AppGradients.primary,
-                borderRadius: BorderRadius.circular(AppRadii.sm),
-              ),
-              child: const Icon(Icons.storefront_rounded,
-                  color: Colors.white, size: 22),
+            _ServiceImageWidget(
+              listingId: data['listing_id'] as String?,
+              listingType: data['listing_type'] as String?,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -177,6 +172,66 @@ class _BookingListItem extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ServiceImageWidget extends StatelessWidget {
+  final String? listingId;
+  final String? listingType;
+
+  const _ServiceImageWidget({this.listingId, this.listingType});
+
+  static const _typeToCollection = {
+    'venue': 'venues',
+    'catering': 'caterings',
+    'decoration': 'decorations',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final collection = _typeToCollection[listingType];
+    if (listingId == null || collection == null) return _fallback();
+
+    return FutureBuilder<DocumentSnapshot>(
+      future: FirebaseFirestore.instance
+          .collection(collection)
+          .doc(listingId)
+          .get(),
+      builder: (context, snapshot) {
+        if (snapshot.hasData && snapshot.data!.exists) {
+          final data = snapshot.data!.data() as Map<String, dynamic>?;
+          final images = List<String>.from(data?['image_urls'] ?? []);
+          if (images.isNotEmpty) {
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+              child: CachedNetworkImage(
+                imageUrl: images.first,
+                width: 44,
+                height: 44,
+                memCacheHeight: 88,
+                memCacheWidth: 88,
+                fit: BoxFit.cover,
+                errorWidget: (_, __, ___) => _fallback(),
+              ),
+            );
+          }
+        }
+        return _fallback();
+      },
+    );
+  }
+
+  static Widget _fallback() {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        gradient: AppGradients.primary,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+      ),
+      child: const Icon(Icons.storefront_rounded,
+          color: Colors.white, size: 22),
     );
   }
 }

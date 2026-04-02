@@ -2,13 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:country_state_city/country_state_city.dart' as csc;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
+import 'package:spectraven/core/services/location_service.dart';
 import 'package:spectraven/core/services/vendor_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
@@ -35,19 +38,33 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
-  final _cityController = TextEditingController();
-  final _stateController = TextEditingController();
   final _countryController = TextEditingController();
   String _category = 'catering';
+
+  // State/City dropdowns for profile
+  List<csc.State> _states = [];
+  List<csc.City> _cities = [];
+  csc.State? _selectedState;
+  csc.City? _selectedCity;
 
   // Step 2: Service Catalog
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _serviceAddressController = TextEditingController();
+  final _serviceZipcodeController = TextEditingController();
+
+  // State/City dropdowns for service location
+  List<csc.State> _serviceStates = [];
+  List<csc.City> _serviceCities = [];
+  csc.State? _selectedServiceState;
+  csc.City? _selectedServiceCity;
   final _availabilityController = TextEditingController();
   final _websiteController = TextEditingController();
   final _instagramController = TextEditingController();
   final _tiktokController = TextEditingController();
   List<XFile> _images = [];
+
+  final LocationService _locationService = LocationService();
 
   // Step 3: Pricing
   String _priceType = 'perEvent';
@@ -73,10 +90,17 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
       _emailController.text = user.email;
       _phoneController.text = user.phoneNumber;
       _addressController.text = user.address;
-      _cityController.text = user.city ?? '';
-      _stateController.text = user.state;
       _countryController.text = user.country;
     }
+    // Load US states by default for both profile and service dropdowns
+    csc.getStatesOfCountry('US').then((data) {
+      if (mounted) {
+        setState(() {
+          _states = data;
+          _serviceStates = data;
+        });
+      }
+    });
   }
 
   @override
@@ -86,11 +110,11 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
     _emailController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
-    _cityController.dispose();
-    _stateController.dispose();
     _countryController.dispose();
     _titleController.dispose();
     _descriptionController.dispose();
+    _serviceAddressController.dispose();
+    _serviceZipcodeController.dispose();
     _availabilityController.dispose();
     _websiteController.dispose();
     _instagramController.dispose();
@@ -182,12 +206,30 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
         _buildTextField(_emailController, 'Email'),
         _buildTextField(_phoneController, 'Phone'),
         _buildTextField(_addressController, 'Address'),
-        Row(
-          spacing: 12,
-          children: [
-            Expanded(child: _buildTextField(_cityController, 'City')),
-            Expanded(child: _buildTextField(_stateController, 'State')),
-          ],
+        CustomDropdown(
+          label: 'STATE',
+          value: _selectedState,
+          options: _states.map((s) => MapEntry(s.name, s)).toList(),
+          onSelected: (val) {
+            setState(() {
+              _selectedState = val;
+              _selectedCity = null;
+              _cities = [];
+            });
+            if (val != null) {
+              csc.getStateCities('US', val.isoCode).then((data) {
+                if (mounted) setState(() => _cities = data);
+              });
+            }
+          },
+        ),
+        CustomDropdown(
+          label: 'CITY',
+          value: _selectedCity,
+          options: _cities.map((c) => MapEntry(c.name, c)).toList(),
+          onSelected: (val) {
+            setState(() => _selectedCity = val);
+          },
         ),
         _buildTextField(_countryController, 'Country'),
         const SizedBox(height: 8),
@@ -286,6 +328,42 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
           maxLines: 4,
           maxLength: 300,
         ),
+        // Service address
+        const Text(
+          'Service Location',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        _buildTextField(_serviceAddressController, 'Address'),
+        CustomDropdown(
+          label: 'STATE',
+          value: _selectedServiceState,
+          options: _serviceStates.map((s) => MapEntry(s.name, s)).toList(),
+          onSelected: (val) {
+            setState(() {
+              _selectedServiceState = val;
+              _selectedServiceCity = null;
+              _serviceCities = [];
+            });
+            if (val != null) {
+              csc.getStateCities('US', val.isoCode).then((data) {
+                if (mounted) setState(() => _serviceCities = data);
+              });
+            }
+          },
+        ),
+        CustomDropdown(
+          label: 'CITY',
+          value: _selectedServiceCity,
+          options: _serviceCities.map((c) => MapEntry(c.name, c)).toList(),
+          onSelected: (val) {
+            setState(() => _selectedServiceCity = val);
+          },
+        ),
+        _buildTextField(_serviceZipcodeController, 'Zipcode'),
         // Image picker
         const Text(
           'Photos (5-10 images)',
@@ -752,8 +830,8 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
             phone: _phoneController.text,
             email: _emailController.text,
             address: _addressController.text,
-            city: _cityController.text,
-            state: _stateController.text,
+            city: _selectedCity?.name ?? '',
+            state: _selectedState?.isoCode ?? '',
             country: _countryController.text,
             category: _category,
           );
@@ -779,6 +857,16 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
           AppHelper.showAlert(
             context: context,
             content: 'Please add a title, description, and at least one photo',
+          );
+          return;
+        }
+        if (_serviceAddressController.text.isEmpty ||
+            _selectedServiceCity == null ||
+            _selectedServiceState == null ||
+            _serviceZipcodeController.text.isEmpty) {
+          AppHelper.showAlert(
+            context: context,
+            content: 'Please fill in the service address',
           );
           return;
         }
@@ -828,7 +916,21 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
         throw Exception('Failed to upload images');
       }
 
-      final user = AuthService.meDetail;
+      // Geocode the service address
+      final serviceAddress =
+          '${_serviceAddressController.text}, ${_selectedServiceCity?.name ?? ''}, ${_selectedServiceState?.name ?? ''} ${_serviceZipcodeController.text}';
+      final coordinates = await _locationService.getCoordinates(serviceAddress);
+      if (coordinates == null) {
+        if (mounted) {
+          AppHelper.showAlert(
+            context: context,
+            content: 'Could not find the service address. Please check and try again.',
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
+
       await VendorService.createVendorListing(
         title: _titleController.text,
         description: _descriptionController.text,
@@ -837,9 +939,13 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
         price: double.parse(_priceController.text),
         phoneNumber: _phoneController.text,
         email: _emailController.text,
-        fullAddress: _addressController.text,
-        latitude: user?.latitude ?? 0,
-        longitude: user?.longitude ?? 0,
+        address: _serviceAddressController.text,
+        city: _selectedServiceCity?.name ?? '',
+        state: _selectedServiceState?.isoCode ?? '',
+        zipCode: _serviceZipcodeController.text,
+        fullAddress: coordinates['full_address'] as String,
+        latitude: coordinates['latitude'] as double,
+        longitude: coordinates['longitude'] as double,
         availability: _availabilityController.text,
         capacity: _capacityController.text.isNotEmpty
             ? int.tryParse(_capacityController.text)

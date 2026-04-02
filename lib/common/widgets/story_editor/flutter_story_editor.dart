@@ -83,6 +83,7 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
     /// Cleans up resources and controllers on widget disposal.
     keyboardSubscription.cancel();
     _isExporting.dispose();
+    _exportingProgress.dispose();
     super.dispose();
   }
 
@@ -204,6 +205,12 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
   }
 
   void _exportVideo() async {
+    // Dismiss text editing mode so the text UI controls are not captured in the export
+    widget.controller.setStoryEditingModeSelected = StoryEditingModes.none;
+    FocusManager.instance.primaryFocus?.unfocus();
+    // Allow the UI to rebuild without the text controls before capturing
+    await Future.delayed(const Duration(milliseconds: 100));
+
     // FFmpeg is not available on iOS simulator - show message and return original
     if (!PlatformHelper.isFFmpegAvailable) {
       log('FFmpeg not available on iOS simulator - using original video');
@@ -316,7 +323,7 @@ class _FlutterStoryEditorState extends State<FlutterStoryEditor> {
     final command =
         '${sb.toString()} -filter_complex \'$filter\' -map "[final_out]" -map "[audio_spedup]" -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart $outputPath';
 
-    print('ffmpeg command: $command');
+    debugPrint('ffmpeg command: $command');
 
     FFmpegKit.executeAsync(
       command,

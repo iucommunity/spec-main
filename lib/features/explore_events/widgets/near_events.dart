@@ -1,12 +1,14 @@
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
-import 'package:spectraven/common/widgets/PaginatedFirestoreListHorizontal.dart';
+import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/widgets/full_image_event_widget.dart';
+import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/design/widgets/glass_chips.dart';
 
 class NearEvents extends StatefulWidget {
@@ -28,32 +30,64 @@ class _NearEventsState extends State<NearEvents> {
     'Workshops & Networking',
   ];
 
-  Query _buildQuery() {
-    double userLocationLatitude = AuthService.meDetail?.latitude ?? 0;
-    double userLocationLongitude = AuthService.meDetail?.longitude ?? 0;
+  late Future<List<EventModel>> _eventsFuture;
 
-    // Default radius of 25 miles for near events
-    double radiusInMiles = 25;
-    double radiusInDegrees = radiusInMiles / 69;
-    double latMin = userLocationLatitude - radiusInDegrees;
-    double latMax = userLocationLatitude + radiusInDegrees;
-    double lonMin = userLocationLongitude -
-        (radiusInDegrees / cos(userLocationLatitude * pi / 180));
-    double lonMax = userLocationLongitude +
-        (radiusInDegrees / cos(userLocationLatitude * pi / 180));
+  @override
+  void initState() {
+    super.initState();
+    _eventsFuture = _fetchNearbyEvents();
+  }
 
-    Query query = FirebaseFirestore.instance
+  double _distanceMiles(
+      double lat1, double lon1, double lat2, double lon2) {
+    const earthRadiusMiles = 3958.8;
+    final dLat = (lat2 - lat1) * pi / 180;
+    final dLon = (lon2 - lon1) * pi / 180;
+    final a = sin(dLat / 2) * sin(dLat / 2) +
+        cos(lat1 * pi / 180) *
+            cos(lat2 * pi / 180) *
+            sin(dLon / 2) *
+            sin(dLon / 2);
+    final c = 2 * atan2(sqrt(a), sqrt(1 - a));
+    return earthRadiusMiles * c;
+  }
+
+  Future<List<EventModel>> _fetchNearbyEvents() async {
+    final userLat = AuthService.meDetail?.latitude ?? 0;
+    final userLon = AuthService.meDetail?.longitude ?? 0;
+    final category = _labels[_selectedIndex];
+
+    // Use the same indexed query with wide geo bounds to fetch all events,
+    // then sort client-side by distance (smallest first).
+    const wideLat = 90.0;
+    const wideLon = 180.0;
+
+    final snapshot = await FirebaseFirestore.instance
         .collection('events')
-        .where('visibility', isEqualTo: "public")
+        .where('visibility', isEqualTo: 'public')
         .where('status', isEqualTo: 'editable')
-        .where('category', isEqualTo: _labels[_selectedIndex])
-        .where('latitude', isGreaterThanOrEqualTo: latMin)
-        .where('latitude', isLessThanOrEqualTo: latMax)
-        .where('longitude', isGreaterThanOrEqualTo: lonMin)
-        .where('longitude', isLessThanOrEqualTo: lonMax)
-        .orderBy('start');
+        .where('category', isEqualTo: category)
+        .where('latitude', isGreaterThanOrEqualTo: -wideLat)
+        .where('latitude', isLessThanOrEqualTo: wideLat)
+        .where('longitude', isGreaterThanOrEqualTo: -wideLon)
+        .where('longitude', isLessThanOrEqualTo: wideLon)
+        .orderBy('start')
+        .limit(50)
+        .get();
 
-    return query;
+    final events = snapshot.docs
+        .map((doc) => EventModel.fromMap(doc.data(), doc.id))
+        .toList();
+
+    events.sort((a, b) {
+      final distA = _distanceMiles(
+          userLat, userLon, a.latitude ?? 0, a.longitude ?? 0);
+      final distB = _distanceMiles(
+          userLat, userLon, b.latitude ?? 0, b.longitude ?? 0);
+      return distA.compareTo(distB);
+    });
+
+    return events;
   }
 
   @override
@@ -74,23 +108,50 @@ class _NearEventsState extends State<NearEvents> {
         onSelected: (index) {
           setState(() {
             _selectedIndex = index;
+            _eventsFuture = _fetchNearbyEvents();
           });
         },
       ),
       const SizedBox(height: 16),
-      PaginatedFirestoreListHorizontal<EventModel>(
+      FutureBuilder<List<EventModel>>(
         key: ValueKey(_labels[_selectedIndex]),
-        query: _buildQuery(),
-        fromJson: (data, id) => EventModel.fromMap(data, id),
-        noDataString: "No Nearby Events",
-        pageSize: 10,
-        separator: const SizedBox(width: 16),
-        padding: EdgeInsets.zero,
-        height: 200,
-        itemBuilder: (event, index) {
-          return _buildEventCard(event);
+        future: _eventsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox(
+              height: 200,
+              child: Center(child: LoadingOverlay()),
+            );
+          }
+
+          final events = snapshot.data ?? [];
+          if (events.isEmpty) {
+            return const SizedBox(
+              height: 200,
+              child: Center(
+                child: NoDataWidget(text: 'No Nearby Events'),
+              ),
+            );
+          }
+
+          return SizedBox(
+            height: 200,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.zero,
+              separatorBuilder: (_, __) => const SizedBox(width: 16),
+              itemCount: events.length,
+              itemBuilder: (context, index) {
+                return AnimatedListItem(
+                  index: index,
+                  axis: Axis.horizontal,
+                  child: _buildEventCard(events[index]),
+                );
+              },
+            ),
+          );
         },
-      )
+      ),
     ]);
   }
 

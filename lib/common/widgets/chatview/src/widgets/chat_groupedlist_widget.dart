@@ -237,7 +237,6 @@ class _ChatGroupedListWidgetState extends State<ChatGroupedListWidget>
   }
 
   Future<void> _onReplyTap(String id) async {
-    print(123);
     // Finds the replied message if exists
     final repliedMsgAutoScrollConfig =
         chatListConfig.repliedMessageConfig?.repliedMsgAutoScrollConfig;
@@ -332,7 +331,6 @@ class _ChatGroupedListWidgetState extends State<ChatGroupedListWidget>
                     if (snapshot.hasMore && index + 1 == snapshot.docs.length) {
                       // Tell FirestoreQueryBuilder to try to obtain more items.
                       // It is safe to call this function from within the build method.
-                      print('--------fetchmore ${snapshot.docs.length}');
                       snapshot.fetchMore();
                     }
 

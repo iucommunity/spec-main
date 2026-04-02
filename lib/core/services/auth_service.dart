@@ -7,7 +7,9 @@ import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/core/models/user_model.dart';
+
 class AuthService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static final GoogleSignIn _googleSignIn = GoogleSignIn(
@@ -152,6 +154,28 @@ class AuthService {
         .httpsCallable('verifyCode')
         .call({'vcode': code, 'email': email});
     return result.data;
+  }
+
+  /// Checks if the current user has completed their profile.
+  /// Returns the route to navigate to: '/profile_complete' or '/my_events'.
+  static Future<String> getPostLoginRoute() async {
+    final uid = me?.uid;
+    if (uid == null) return '/login';
+    try {
+      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      if (!doc.exists) return '/profile_complete';
+      final data = doc.data()!;
+      // Check profile_completed flag, or fall back to checking if first_name exists
+      // (for users who completed profile before the flag was added)
+      final isComplete = data['profile_completed'] == true ||
+          (data['first_name'] != null && (data['first_name'] as String).isNotEmpty);
+      if (!isComplete) return '/profile_complete';
+      meDetail = UserModel.fromJson(data, doc.id);
+      return '/my_events';
+    } catch (_) {
+      // Firestore read may fail if email not yet verified or rules block access
+      return '/my_events';
+    }
   }
 
   static Future<void> updatePassword(

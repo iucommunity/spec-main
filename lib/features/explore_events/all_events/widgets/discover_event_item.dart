@@ -1,6 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/widgets/event_attendees_widget.dart';
@@ -8,7 +8,6 @@ import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/design/tokens.dart';
-import 'package:spectraven/features/video_feed/attached_videos.dart';
 
 class DiscoverEventItem extends StatefulWidget {
   final EventModel event;
@@ -19,38 +18,6 @@ class DiscoverEventItem extends StatefulWidget {
 }
 
 class _DiscoverEventItemState extends State<DiscoverEventItem> {
-  bool _hasVideo = false;
-  bool _loaded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkAttachedVideos();
-  }
-
-  void _checkAttachedVideos() async {
-    try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('videos')
-          .where('event_id', isEqualTo: widget.event.id)
-          .where(Filter.or(
-            Filter('who_can_see', isEqualTo: 'everyone'),
-            Filter('user.id', isEqualTo: AuthService.me!.uid),
-            Filter('allowed_users', arrayContains: AuthService.me!.uid),
-          ))
-          .limit(1)
-          .get();
-      if (mounted) {
-        setState(() {
-          _hasVideo = snapshot.docs.isNotEmpty;
-          _loaded = true;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loaded = true);
-    }
-  }
-
   String getFormattedDate(DateTime datetime) {
     return DateFormat('E, d MMM yyyy').format(datetime);
   }
@@ -83,6 +50,7 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                 child: SizedBox(
                   width: double.infinity,
                   child: CachedNetworkImage(
+                    memCacheHeight: 440,
                     imageUrl: widget.event.imageUrls.isEmpty
                         ? ''
                         : widget.event.imageUrls[0],
@@ -110,6 +78,12 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                     ),
                   ),
                 ),
+              ),
+              // Ticket badge
+              Positioned(
+                top: 12,
+                left: 12,
+                child: _TicketBadge(eventId: widget.event.id),
               ),
               // Date badge
               Positioned(
@@ -217,14 +191,18 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                EventAttendeesWidget(
-                    eventId: widget.event.id,
-                    attendeeCount: widget.event.attendeeCount,
-                    recentAttendees: widget.event.recentAttendees,
-                    avatarRadius: 12),
-                const SizedBox(height: 10),
-                // Attached video row
-                if (_loaded) _buildVideoRow(),
+                Row(
+                  children: [
+                    Expanded(
+                      child: EventAttendeesWidget(
+                          eventId: widget.event.id,
+                          attendeeCount: widget.event.attendeeCount,
+                          recentAttendees: widget.event.recentAttendees,
+                          avatarRadius: 12),
+                    ),
+                    _buildPriceBadge(),
+                  ],
+                ),
               ],
             ),
           ),
@@ -233,48 +211,78 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
     );
   }
 
-  Widget _buildVideoRow() {
-    if (_hasVideo) {
-      return Align(
-        alignment: Alignment.centerRight,
-        child: GestureDetector(
-          onTap: () {
-            Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => AttachedVideos(eventId: widget.event.id),
-            ));
-          },
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.check_circle_rounded,
-                color: AppColors.success,
-                size: 18,
-              ),
-              SizedBox(width: 6),
-              Text(
-                'Attached Video',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.success,
-                ),
-              ),
-            ],
-          ),
+  Widget _buildPriceBadge() {
+    final event = widget.event;
+    final payType = event.payType;
+    if (payType == null || payType == 'Free' || event.tickets.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(AppRadii.pill),
         ),
-      );
-    } else {
-      return const Align(
-        alignment: Alignment.centerRight,
-        child: Text(
-          'No video attached',
+        child: const Text(
+          'Free',
           style: TextStyle(
-            fontSize: 16,
-            color: AppColors.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
           ),
         ),
       );
     }
+    final price = event.tickets.first.price ?? 0;
+    final label = payType == 'USDC'
+        ? '${price.toStringAsFixed(0)} USDC'
+        : '\$${price.toStringAsFixed(2)}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primary,
+        ),
+      ),
+    );
+  }
+}
+
+class _TicketBadge extends StatelessWidget {
+  final String eventId;
+  const _TicketBadge({required this.eventId});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = AuthService.me?.uid;
+    if (uid == null) return const SizedBox.shrink();
+    return FutureBuilder<QuerySnapshot>(
+      future: FirebaseFirestore.instance
+          .collectionGroup('tickets')
+          .where('event.id', isEqualTo: eventId)
+          .where('user_id', isEqualTo: uid)
+          .limit(1)
+          .get(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: const Color(0xCC131A35),
+            borderRadius: BorderRadius.circular(AppRadii.xs),
+            border: Border.all(color: AppColors.glassBorderSubtle),
+          ),
+          child: const Icon(Icons.confirmation_num_outlined,
+              size: 18, color: AppColors.primary),
+        );
+      },
+    );
   }
 }

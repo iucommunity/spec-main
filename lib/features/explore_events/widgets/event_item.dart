@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/widgets/event_attendees_widget.dart';
 import 'package:spectraven/core/models/event_model.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
 
 class EventUIItem extends StatelessWidget {
@@ -22,7 +24,7 @@ class EventUIItem extends StatelessWidget {
         width: cardWidth,
         child: Container(
           decoration: BoxDecoration(
-            color: AppColors.glassFillLight,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadii.lg),
             border: Border.all(color: AppColors.glassBorder),
             boxShadow: AppEffects.cardShadow,
@@ -39,6 +41,7 @@ class EventUIItem extends StatelessWidget {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadii.sm),
                       child: CachedNetworkImage(
+                        memCacheHeight: 300,
                         imageUrl: event.imageUrls.isEmpty
                             ? ''
                             : event.imageUrls[0],
@@ -63,6 +66,12 @@ class EventUIItem extends StatelessWidget {
                               gradient: AppGradients.imageScrimBottom),
                         ),
                       ),
+                    ),
+                    // Ticket badge
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: _TicketBadge(eventId: event.id),
                     ),
                     // Date badge
                     Positioned(
@@ -111,10 +120,8 @@ class EventUIItem extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Expanded(
-                  child: Column(
+                Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       Text(
                         event.name,
@@ -161,19 +168,99 @@ class EventUIItem extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      EventAttendeesWidget(
-                          eventId: event.id,
-                          attendeeCount: event.attendeeCount,
-                          recentAttendees: event.recentAttendees,
-                          avatarRadius: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: EventAttendeesWidget(
+                                eventId: event.id,
+                                attendeeCount: event.attendeeCount,
+                                recentAttendees: event.recentAttendees,
+                                avatarRadius: 12),
+                          ),
+                          _buildPriceBadge(),
+                        ],
+                      ),
                     ],
                   ),
-                ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildPriceBadge() {
+    final payType = event.payType;
+    if (payType == null || payType == 'Free' || event.tickets.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+        ),
+        child: const Text(
+          'Free',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
+          ),
+        ),
+      );
+    }
+    final price = event.tickets.first.price ?? 0;
+    final label = payType == 'USDC'
+        ? '${price.toStringAsFixed(0)} USDC'
+        : '\$${price.toStringAsFixed(2)}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primary,
+        ),
+      ),
+    );
+  }
+}
+
+class _TicketBadge extends StatelessWidget {
+  final String eventId;
+  const _TicketBadge({required this.eventId});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = AuthService.me?.uid;
+    if (uid == null) return const SizedBox.shrink();
+    return FutureBuilder<QuerySnapshot>(
+      future: FirebaseFirestore.instance
+          .collectionGroup('tickets')
+          .where('event.id', isEqualTo: eventId)
+          .where('user_id', isEqualTo: uid)
+          .limit(1)
+          .get(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: const Color(0xCC131A35),
+            borderRadius: BorderRadius.circular(AppRadii.xs),
+            border: Border.all(color: AppColors.glassBorderSubtle),
+          ),
+          child: const Icon(Icons.confirmation_num_outlined,
+              size: 14, color: AppColors.primary),
+        );
+      },
     );
   }
 }

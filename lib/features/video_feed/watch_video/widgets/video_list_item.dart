@@ -32,6 +32,8 @@ class VideoListItem extends StatelessWidget {
                           imageUrl: _thumbUrl!,
                           width: 90,
                           height: 160,
+                          memCacheHeight: 320,
+                          memCacheWidth: 180,
                           fit: BoxFit.cover,
                           errorWidget: (context, url, error) =>
                               const Icon(Icons.error, color: AppColors.textSecondary),

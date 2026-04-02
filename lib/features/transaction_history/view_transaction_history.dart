@@ -1,8 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
-import 'package:spectraven/common/helpers/app_helper.dart';
-
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
@@ -54,19 +52,19 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
               final date = (transaction['created_at'] as Timestamp?)?.toDate() ?? DateTime.now();
               final event = transaction['event'] as Map<String, dynamic>? ?? {};
               final eventName = event['name'] as String? ?? 'Event';
-              var quantity;
-              var amount;
-              if (transaction['type'] == 'fund') {
+              final type = transaction['type'] as String? ?? '';
+              var quantity = transaction['quantity'] ?? 0;
+              var amount = 0.0;
+              if (type == 'fund') {
+                // fund transactions use usdc_amount and fiat_amount
+              } else if (type == 'booking_refund') {
+                amount = (transaction['amount'] ?? 0).toDouble();
               } else {
-                quantity = transaction['quantity'] ?? 0;
-                amount = (transaction['price'] ?? 0) * quantity;
+                amount = ((transaction['price'] ?? 0) * quantity).toDouble();
               }
-              if (transaction['type'] == 'refund' &&
-                  transaction['is_fiat']) {
-                amount = transaction['actual_amount'] / 100;
+              if (type == 'refund' && transaction['is_fiat'] == true) {
+                amount = ((transaction['actual_amount'] ?? 0) / 100).toDouble();
               }
-
-              final type = transaction['type'] as String;
               final IconData icon;
               final Color iconColor;
               if (type == 'purchase') {
@@ -75,7 +73,7 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
               } else if (type == 'fund') {
                 icon = Icons.account_balance_wallet_outlined;
                 iconColor = AppColors.success;
-              } else if (type == 'refund') {
+              } else if (type == 'refund' || type == 'booking_refund') {
                 icon = Icons.replay_rounded;
                 iconColor = AppColors.warning;
               } else {
@@ -106,13 +104,15 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            transaction['type'] == 'refund'
-                                ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${eventName} has been successfully initiated.'
-                                : transaction['type'] == 'refund-fail'
-                                    ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${eventName} has failed.'
-                                    : transaction['type'] == 'purchase'
-                                        ? 'Purchased $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${AppHelper.formatDouble(amount)}USDC"}) for the ${eventName}'
-                                        : 'Received fund for ${eventName}.\n${AppHelper.formatDouble(transaction['usdc_amount'])}USDC\n${NumberFormat.compactSimpleCurrency(name: 'USD').format((transaction['fiat_amount'] ?? 0) / 100)}',
+                            type == 'refund'
+                                ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${amount.toStringAsFixed(2)}USDC"}) for $eventName has been successfully initiated.'
+                                : type == 'refund-fail'
+                                    ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${amount.toStringAsFixed(2)}USDC"}) for $eventName has failed.'
+                                    : type == 'purchase'
+                                        ? 'Purchased $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${amount.toStringAsFixed(2)}USDC"}) for $eventName'
+                                        : type == 'booking_refund'
+                                            ? 'Booking refund of ${NumberFormat.compactSimpleCurrency(name: 'USD').format(amount)} for ${transaction['listing_title'] ?? 'service'}. $eventName was cancelled.'
+                                            : 'Received fund for $eventName.\n${((transaction['usdc_amount'] ?? 0) as num).toStringAsFixed(2)}USDC\n${NumberFormat.compactSimpleCurrency(name: 'USD').format(((transaction['fiat_amount'] ?? 0) as num) / 100)}',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w400,

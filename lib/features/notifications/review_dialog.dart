@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/core/services/connectivity_service.dart';
 import 'package:spectraven/design/tokens.dart';
 
 class ReviewDialog extends StatefulWidget {
@@ -40,47 +42,53 @@ class _ReviewDialogState extends State<ReviewDialog> {
 
   Future<void> _submit() async {
     if (_rating == 0 || _submitting) return;
+    if (!ConnectivityService.checkAndAlert(context)) return;
     setState(() => _submitting = true);
 
     try {
-      if (widget.type == 'event_review') {
-        final eventId = widget.data['event_id'] as String;
-        await FirebaseFirestore.instance
-            .collection('events')
-            .doc(eventId)
-            .collection('reviews')
-            .add({
-          'event_id': eventId,
-          'user_id': AuthService.me!.uid,
-          'rating': _rating,
-          'content': '',
-          'created_at': FieldValue.serverTimestamp(),
-        });
-      } else {
-        final listingId = widget.data['listing_id'] as String;
-        final listingType = widget.data['listing_type'] as String;
-        final collection = switch (listingType) {
-          'venue' => 'venues',
-          'catering' => 'caterings',
-          'decoration' => 'decorations',
-          _ => 'venues',
-        };
-        await FirebaseFirestore.instance
-            .collection(collection)
-            .doc(listingId)
-            .collection('reviews')
-            .add({
-          'listing_id': listingId,
-          'listing_type': listingType,
-          'user_id': AuthService.me!.uid,
-          'rating': _rating,
-          'content': '',
-          'created_at': FieldValue.serverTimestamp(),
-        });
+      final uid = AuthService.me?.uid;
+      if (uid == null) {
+        if (mounted) {
+          AppHelper.showAlert(
+              context: context, content: 'Please sign in to submit a review.');
+        }
+        return;
       }
 
-      // Mark notification as reviewed
-      await widget.notificationRef.update({'reviewed': true});
+      final params = <String, dynamic>{
+        'type': widget.type,
+        'rating': _rating,
+        'notification_path': widget.notificationRef.path,
+      };
+
+      if (widget.type == 'event_review') {
+        final eventId = widget.data['event_id'] as String?;
+        if (eventId == null || eventId.isEmpty) {
+          if (mounted) {
+            AppHelper.showAlert(
+                context: context, content: 'Missing event information.');
+          }
+          return;
+        }
+        params['event_id'] = eventId;
+      } else {
+        final listingId = widget.data['listing_id'] as String?;
+        final listingType = widget.data['listing_type'] as String?;
+        if (listingId == null || listingId.isEmpty ||
+            listingType == null || listingType.isEmpty) {
+          if (mounted) {
+            AppHelper.showAlert(
+                context: context, content: 'Missing service information.');
+          }
+          return;
+        }
+        params['listing_id'] = listingId;
+        params['listing_type'] = listingType;
+      }
+
+      await FirebaseFunctions.instance
+          .httpsCallable('submitReview')
+          .call(params);
 
       if (mounted) {
         Navigator.pop(context);
@@ -91,7 +99,8 @@ class _ReviewDialogState extends State<ReviewDialog> {
       debugPrint('Review error: $e');
       if (mounted) {
         AppHelper.showAlert(
-            context: context, content: 'Failed to submit review.');
+            context: context,
+            content: 'Failed to submit review. ${e.toString()}');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);

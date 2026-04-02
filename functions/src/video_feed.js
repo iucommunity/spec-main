@@ -82,8 +82,8 @@ const createVideo = onCall(
       } catch (muxError) {
         console.error("Mux API error:", muxError);
         throw new HttpsError(
-          "unavailable",
-          "Failed to initialize video streaming. Please try again.",
+            "unavailable",
+            "Failed to initialize video streaming. Please try again.",
         );
       }
       await db.runTransaction(async (transaction) => {
@@ -91,27 +91,38 @@ const createVideo = onCall(
         const userData = await transaction.get(userDoc);
         if (!userData.exists) throw new UserNotFound();
         // Determine publish_status and ensure organizer can see event videos
-      let publishStatus = "approved";
-      const finalAllowedUsers = [...allowedUsers];
-      let eventData = null;
-      let organizerId = null;
-      if (eventId) {
-        const eventDoc = await transaction.get(db.collection("events").doc(eventId));
-        if (eventDoc.exists) {
-          eventData = eventDoc.data();
-          organizerId = eventData.user_id;
-          if (organizerId !== req.auth.uid) {
-            // Attendee video: requires organizer approval
-            publishStatus = "pending_approval";
-          }
-          // Add organizer to allowed_users so they can always query event videos
-          if (!finalAllowedUsers.includes(organizerId)) {
-            finalAllowedUsers.push(organizerId);
+        let publishStatus = "approved";
+        const finalAllowedUsers = [...allowedUsers];
+        let eventData = null;
+        let organizerId = null;
+        if (eventId) {
+          const eventDoc = await transaction.get(db.collection("events").doc(eventId));
+          if (eventDoc.exists) {
+            eventData = eventDoc.data();
+            organizerId = eventData.user_id;
+            if (organizerId !== req.auth.uid) {
+            // Attendee must own a ticket for this event
+              const ticketSnap = await db
+                  .collection("users")
+                  .doc(req.auth.uid)
+                  .collection("tickets")
+                  .where("event.id", "==", eventId)
+                  .limit(1)
+                  .get();
+              if (ticketSnap.empty) {
+                throw new PermissionDenied("You must have a ticket to submit a video for this event");
+              }
+              // Attendee video: requires organizer approval
+              publishStatus = "pending_approval";
+            }
+            // Add organizer to allowed_users so they can always query event videos
+            if (!finalAllowedUsers.includes(organizerId)) {
+              finalAllowedUsers.push(organizerId);
+            }
           }
         }
-      }
 
-      const data = {
+        const data = {
           event_id: eventId,
           user: {
             id: req.auth.uid,
@@ -148,7 +159,7 @@ const createVideo = onCall(
             created_at: FieldValue.serverTimestamp(),
             read: false,
             type: "video_submission",
-            message: `${userData.data().first_name} ${userData.data().last_name} submitted a video for ${eventData.name}`,
+            message: `'${userData.data().first_name} ${userData.data().last_name}' submitted a video for '${eventData.name}'`,
             data: {
               video_id: videoDoc.id,
               event_id: eventId,
@@ -362,6 +373,26 @@ const approveVideo = onCall(
       }
 
       await videoDoc.ref.update({publish_status: "approved"});
+
+      // Notify the attendee that their video was approved
+      const submitterId = video.user.id;
+      const eventName = eventDoc.data().name;
+      await db
+          .collection("users")
+          .doc(submitterId)
+          .collection("notifications")
+          .doc(`video_approved_${videoId}`)
+          .set({
+            created_at: FieldValue.serverTimestamp(),
+            read: false,
+            type: "video_approved",
+            message: `Your video for '${eventName}' has been approved`,
+            data: {
+              video_id: videoId,
+              event_id: video.event_id,
+              event_name: eventName,
+            },
+          });
     }),
 );
 
@@ -381,6 +412,26 @@ const rejectVideo = onCall(
       if (!eventDoc.exists || eventDoc.data().user_id !== req.auth.uid) {
         throw new PermissionDenied();
       }
+
+      // Notify the attendee that their video was declined
+      const submitterId = video.user.id;
+      const eventName = eventDoc.data().name;
+      await db
+          .collection("users")
+          .doc(submitterId)
+          .collection("notifications")
+          .doc(`video_declined_${videoId}`)
+          .set({
+            created_at: FieldValue.serverTimestamp(),
+            read: false,
+            type: "video_declined",
+            message: `Your video for '${eventName}' has been declined`,
+            data: {
+              video_id: videoId,
+              event_id: video.event_id,
+              event_name: eventName,
+            },
+          });
 
       // Fully delete the video (Mux + Storage + Firestore)
       if (video.asset_id) {

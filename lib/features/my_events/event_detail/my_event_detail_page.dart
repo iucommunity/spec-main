@@ -1,5 +1,7 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:image_picker/image_picker.dart';
@@ -20,6 +22,7 @@ import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/event_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
+import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/event_budget_widget.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/event_guest_widget.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/ticket_sales_widget.dart';
@@ -27,6 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/venue_dropdown.dart';
 import 'package:spectraven/features/video_feed/attached_videos.dart';
 import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
+import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 import 'package:spectraven/core/services/video_service.dart';
 
 class MyEventDetailPage extends StatefulWidget {
@@ -40,6 +44,7 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
   late Stream<DocumentSnapshot> stream;
   EventModel? _currentEvent;
   bool isEditable = false;
+  int _videoRefreshKey = 0;
 
   @override
   void initState() {
@@ -111,8 +116,10 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
   }
 
   Widget _buildEventContent(EventModel event) {
-    final bool isEditable = event.userId == AuthService.me!.uid &&
+    final bool isOwner = event.userId == AuthService.me!.uid &&
         event.status == 'editable';
+    final bool canEditAll = isOwner &&
+        event.start.difference(DateTime.now()).inDays >= 2;
 
     return Column(children: [
       Expanded(
@@ -129,7 +136,7 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                 child: Stack(
                   children: [
                     SlideWidget(imageUrls: event.imageUrls),
-                    if (isEditable)
+                    if (canEditAll)
                       Positioned(
                         right: 8,
                         top: 8,
@@ -149,78 +156,77 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                 ),
               ),
 
-            // ── Title ──
-            RichText(
-                text: TextSpan(children: [
-              TextSpan(
-                text: event.name,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              if (isEditable)
-                WidgetSpan(
-                    child: _buildEditButton(
-                        onTap: () => onEditTitle(event))),
-            ])),
-
-            // ── Attendees ──
-            EventAttendeesWidget(
-              eventId: widget.eventId,
-              attendeeCount: event.attendeeCount,
-              recentAttendees: event.recentAttendees,
-              showViewAll: true,
-              avatarRadius: 16,
-            ),
-
-            // ── Date/time & venue ──
-            Column(
-              spacing: 8,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(IconlyLight.calendar,
-                        size: 20, color: AppColors.textSecondary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: RichText(
-                          text: TextSpan(children: [
-                        TextSpan(
-                          text: formatDateTimeRange(
-                              event.start, event.end),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        if (isEditable)
-                          WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: _buildEditButton(
-                                  onTap: () => onEditDateTime(event))),
-                      ])),
-                    ),
-                  ],
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(IconlyLight.location,
-                        size: 20, color: AppColors.textSecondary),
-                    const SizedBox(width: 8),
-                    Expanded(child: _buildVenue(event, isEditable)),
-                  ],
-                ),
-              ],
-            ),
-
-            // ── Description ──
-            Column(
-                spacing: 8,
+            // ── Box 1: Title + Date/Time + Venue ──
+            GlassCardLite(
+              padding: const EdgeInsets.all(16),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 14,
+                children: [
+                  // Title
+                  RichText(
+                      text: TextSpan(children: [
+                    TextSpan(
+                      text: event.name,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    if (canEditAll)
+                      WidgetSpan(
+                          child: _buildEditButton(
+                              onTap: () => onEditTitle(event))),
+                  ])),
+                  // Date/time row
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(IconlyLight.calendar,
+                          size: 20, color: AppColors.textSecondary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: RichText(
+                            text: TextSpan(children: [
+                          TextSpan(
+                            text: formatDateTimeRange(
+                                event.start, event.end),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          if (canEditAll)
+                            WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: _buildEditButton(
+                                    onTap: () => onEditDateTime(event))),
+                        ])),
+                      ),
+                    ],
+                  ),
+                  // Venue row
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(IconlyLight.location,
+                          size: 20, color: AppColors.textSecondary),
+                      const SizedBox(width: 8),
+                      Expanded(child: _buildVenue(event,
+                          canEditAll || (isOwner && (event.venueId == null || event.venueId!.isEmpty)))),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Box 2: About Event + Attendees ──
+            GlassCardLite(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 14,
                 children: [
                   const Text(
                     'About Event',
@@ -240,30 +246,48 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                         height: 1.5,
                       ),
                     ),
-                    if (isEditable)
+                    if (canEditAll)
                       WidgetSpan(
                           child: _buildEditButton(
                               onTap: () => onEditDescription(event))),
                   ])),
-                ]),
+                  const Divider(color: AppColors.glassBorder),
+                  EventAttendeesWidget(
+                    eventId: widget.eventId,
+                    attendeeCount: event.attendeeCount,
+                    recentAttendees: event.recentAttendees,
+                    showViewAll: true,
+                    avatarRadius: 16,
+                  ),
+                ],
+              ),
+            ),
 
-            // ── Event Videos ──
-            _buildEventVideoSection(event),
+            // ── Booked Services (Catering & Decoration) ──
+            if (canEditAll)
+              _buildBookedServicesSection(event),
 
-            // ── Sections ──
+            // ── Tasks ──
             if (event.status == 'editable')
               EventTasksWidget(
                 event: event,
-                isEditable: isEditable,
+                isEditable: isOwner,
               ),
+
+            // ── Budget ──
             EventBudgetWidget(
               event: event,
-              isEditable: isEditable,
+              isEditable: isOwner,
             ),
+
+            // ── Ticket Sales / Guests ──
             if (event.payType != 'Free')
               event.visibility == "private"
                   ? EventGuestWidget(event: event)
                   : TicketSalesWidget(event: event),
+
+            // ── Event Videos (after ticket sales) ──
+            _buildEventVideoSection(event),
           ],
         ),
       )),
@@ -275,56 +299,62 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        const Text(
-          'Event Videos',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
+        // Header with Record Ad Video button
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Event Videos',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            if (isEditable)
+              GestureDetector(
+                onTap: () => context.push('/record_video', extra: {
+                  'eventId': event.id,
+                  'eventName': event.name,
+                }),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    gradient: AppGradients.primary,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      Icon(Icons.videocam_outlined,
+                          size: 14, color: Colors.white),
+                      Text(
+                        'Record Ad Video',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
         // Video count + pending approval
         _buildVideoCountAndPending(event),
-        // Record Event Video button (organizer only)
-        if (isEditable)
-          GestureDetector(
-            onTap: () => context.push('/record_video', extra: {
-              'eventId': event.id,
-              'eventName': event.name,
-            }),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                gradient: AppGradients.primary,
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                boxShadow: AppEffects.glowShadow,
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 8,
-                children: [
-                  Icon(Icons.videocam_rounded, size: 20, color: Colors.white),
-                  Text(
-                    'Record Event Video',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
       ],
     );
   }
 
   Widget _buildVideoCountAndPending(EventModel event) {
     final me = AuthService.me!.uid;
-    return FutureBuilder<QuerySnapshot>(
-      future: FirebaseFirestore.instance
+    return StreamBuilder<QuerySnapshot>(
+      key: ValueKey('videos_$_videoRefreshKey'),
+      stream: FirebaseFirestore.instance
           .collection('videos')
           .where('event_id', isEqualTo: event.id)
           .where(Filter.or(
@@ -332,20 +362,24 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
             Filter('user.id', isEqualTo: me),
             Filter('allowed_users', arrayContains: me),
           ))
-          .get(),
+          .snapshots(),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
         final allVideos = docs
             .map((doc) =>
                 VideoModel.fromJson(doc.data() as Map<String, dynamic>, doc.id))
             .toList();
-        final count = allVideos.length;
+
+        // Split: ad videos (organizer's) vs attendee feeds
+        final adVideos = allVideos
+            .where((v) => v.user.id == me && v.publishStatus == 'approved')
+            .toList();
+        final feedVideos = allVideos
+            .where((v) => v.user.id != me && v.publishStatus == 'approved')
+            .toList();
+        final feedCount = feedVideos.length;
         final pendingVideos = allVideos
             .where((v) => v.publishStatus == 'pending_approval')
-            .toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        final publishedVideos = allVideos
-            .where((v) => v.publishStatus == 'approved')
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
@@ -353,11 +387,26 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
           children: [
-            // Video count indicator
+            // Ad videos (organizer's own) — horizontal scroll
+            if (adVideos.isNotEmpty)
+              SizedBox(
+                height: 240,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: adVideos.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (_, i) => _buildAdVideoCard(adVideos[i]),
+                ),
+              ),
+
+            // Feed count indicator — taps to AttachedVideos (attendee videos)
             GestureDetector(
-              onTap: count > 0
+              onTap: feedCount > 0
                   ? () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => AttachedVideos(eventId: event.id),
+                        builder: (_) => AttachedVideos(
+                          eventId: event.id,
+                          organizerId: event.userId,
+                        ),
                       ))
                   : null,
               child: Container(
@@ -372,35 +421,36 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                 child: Row(
                   children: [
                     Icon(
-                      count > 0
-                          ? Icons.videocam_rounded
-                          : Icons.videocam_off_outlined,
+                      feedCount > 0
+                          ? Icons.video_library_rounded
+                          : Icons.video_library_outlined,
                       size: 20,
-                      color: count > 0
-                          ? AppColors.success
+                      color: feedCount > 0
+                          ? AppColors.primary
                           : AppColors.textSecondary,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        count > 0
-                            ? '$count video${count == 1 ? '' : 's'} uploaded'
-                            : 'No videos yet',
+                        feedCount > 0
+                            ? '$feedCount Video Feed${feedCount == 1 ? '' : 's'}'
+                            : 'No video feeds yet',
                         style: TextStyle(
                           fontSize: 15,
-                          color: count > 0
+                          color: feedCount > 0
                               ? AppColors.textPrimary
                               : AppColors.textSecondary,
                         ),
                       ),
                     ),
-                    if (count > 0)
+                    if (feedCount > 0)
                       const Icon(IconlyLight.arrow_right_2,
                           size: 16, color: AppColors.textMuted),
                   ],
                 ),
               ),
             ),
+
             // Pending approval section
             if (isEditable && pendingVideos.isNotEmpty) ...[
               Text(
@@ -413,21 +463,16 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
               ),
               ...pendingVideos.map((video) => _buildPendingVideoRow(video)),
             ],
-            // Published videos with delete option
-            if (isEditable && publishedVideos.isNotEmpty) ...[
-              Text(
-                'Published Videos (${publishedVideos.length})',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              ...publishedVideos.map((video) => _buildPublishedVideoRow(video)),
-            ],
           ],
         );
       },
+    );
+  }
+
+  Widget _buildAdVideoCard(VideoModel video) {
+    return _AdVideoCardExpandable(
+      video: video,
+      displayMode: VideoDisplayMode.heartCommentOnly,
     );
   }
 
@@ -447,15 +492,23 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 4,
               children: [
-                Text(
-                  '${video.user.firstName} ${video.user.lastName}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  spacing: 8,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${video.user.firstName} ${video.user.lastName}',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    _buildStatusBadge('Awaiting Approval', AppColors.warning),
+                  ],
                 ),
                 Text(
                   video.description,
@@ -486,7 +539,7 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
           const SizedBox(width: 4),
           // Reject/delete button
           GestureDetector(
-            onTap: () => _deleteVideo(video.id),
+            onTap: () => _rejectVideo(video.id),
             child: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
@@ -502,60 +555,21 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     );
   }
 
-  Widget _buildPublishedVideoRow(VideoModel video) {
-    final isOrganizerVideo = video.user.id == AuthService.me!.uid;
+
+  Widget _buildStatusBadge(String label, Color color) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.glassFill,
-        border: Border.all(color: AppColors.glassBorder),
-        borderRadius: BorderRadius.circular(AppRadii.md),
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 4,
-              children: [
-                Text(
-                  isOrganizerVideo
-                      ? 'Ad Video'
-                      : '${video.user.firstName} ${video.user.lastName}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  video.description,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: () => _deleteVideo(video.id),
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(IconlyLight.delete,
-                  size: 18, color: AppColors.error),
-            ),
-          ),
-        ],
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
       ),
     );
   }
@@ -564,6 +578,7 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     AppHelper.setShowLoading(true);
     try {
       await VideoService.approveVideo(videoId);
+      if (mounted) setState(() => _videoRefreshKey++);
     } catch (e) {
       if (mounted) {
         AppHelper.showAlert(
@@ -574,25 +589,141 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     }
   }
 
-  Future<void> _deleteVideo(String videoId) async {
+  Future<void> _rejectVideo(String videoId) async {
     final result = await AppHelper.showAlert(
       context: context,
-      title: 'Delete Video',
-      content: 'Are you sure you want to delete this video?',
+      title: 'Decline Video',
+      content: 'Are you sure you want to decline and delete this video?',
       showCancelButton: true,
     );
     if (result == 'Cancel' || result == null) return;
     AppHelper.setShowLoading(true);
     try {
-      await VideoService.deleteVideo(videoId);
+      await VideoService.rejectVideo(videoId);
+      if (mounted) setState(() => _videoRefreshKey++);
     } catch (e) {
       if (mounted) {
         AppHelper.showAlert(
-            context: context, content: 'Failed to delete video');
+            context: context, content: 'Failed to decline video');
       }
     } finally {
       AppHelper.setShowLoading(false);
     }
+  }
+
+
+  Widget _buildBookedServicesSection(EventModel event) {
+    return GlassCardLite(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          const Text(
+            'Services',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          // Catering
+          _buildServiceRow(
+            icon: Icons.restaurant_rounded,
+            label: 'Catering',
+            isBooked: event.cateringId != null,
+            onBrowse: () => context.push('/marketplace/caterings'),
+            onView: event.cateringId != null
+                ? () => context.push('/marketplace/caterings/${event.cateringId}')
+                : null,
+          ),
+          // Decoration
+          _buildServiceRow(
+            icon: Icons.palette_rounded,
+            label: 'Decoration',
+            isBooked: event.decorationId != null,
+            onBrowse: () => context.push('/marketplace/decorations'),
+            onView: event.decorationId != null
+                ? () => context.push('/marketplace/decorations/${event.decorationId}')
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildServiceRow({
+    required IconData icon,
+    required String label,
+    required bool isBooked,
+    required VoidCallback onBrowse,
+    VoidCallback? onView,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.glassFill,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        border: Border.all(color: AppColors.glassBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: AppColors.textSecondary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          if (isBooked) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+              ),
+              child: const Text(
+                'Booked',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.success,
+                ),
+              ),
+            ),
+            if (onView != null) ...[
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: onView,
+                child: const Text(
+                  'View',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ] else
+            GestureDetector(
+              onTap: onBrowse,
+              child: const Text(
+                'Browse',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _buildEditButton({required VoidCallback onTap}) {
@@ -611,23 +742,45 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(children: [
-          Text(
-            event.venueTitle ?? "Venue Not Set",
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppColors.textSecondary,
+        Row(
+          children: [
+            Expanded(
+              child: Wrap(children: [
+                Text(
+                  event.venueTitle ?? "Venue Not Set",
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                if (isEditable && event.venueId == null)
+                  _buildEditButton(onTap: () => _showVenueSelection()),
+              ]),
             ),
-          ),
-          if (isEditable && event.venueId == null)
-            _buildEditButton(onTap: () => _showVenueSelection()),
-        ]),
+            if (event.venueId != null && event.isCustomVenue != true)
+              GestureDetector(
+                onTap: () => context.push(
+                    '/marketplace/venues/${event.venueId}'),
+                child: const Text(
+                  'View Venue',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+          ],
+        ),
         if (event.fullAddress != null)
-          Text(
-            event.fullAddress!,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppColors.textMuted,
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              event.fullAddress!,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textMuted,
+              ),
             ),
           ),
         if (isEditable && event.venueId != null)
@@ -951,5 +1104,205 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     } finally {
       AppHelper.setShowLoading(false);
     }
+  }
+}
+
+class _AdVideoCardExpandable extends StatefulWidget {
+  final VideoModel video;
+  final VideoDisplayMode displayMode;
+  const _AdVideoCardExpandable({
+    required this.video,
+    required this.displayMode,
+  });
+
+  @override
+  State<_AdVideoCardExpandable> createState() =>
+      _AdVideoCardExpandableState();
+}
+
+class _AdVideoCardExpandableState extends State<_AdVideoCardExpandable> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final video = widget.video;
+    final thumbUrl = video.thumbUrl;
+    final hasThumb = thumbUrl != null && thumbUrl.isNotEmpty;
+    final isReady = video.playbackId != null && video.playbackId!.isNotEmpty;
+    final desc = video.description;
+    final words = desc.split(RegExp(r'\s+'));
+    final isLong = words.length > 30;
+    final displayText =
+        isLong && !_expanded ? '${words.take(30).join(' ')}...' : desc;
+
+    return GestureDetector(
+      onTap: isReady
+          ? () {
+              showCupertinoModalPopup(
+                context: context,
+                useRootNavigator: true,
+                builder: (_) => VideoItemPage(
+                  video: video,
+                  play: true,
+                  displayMode: widget.displayMode,
+                ),
+              );
+            }
+          : null,
+      child: Container(
+        width: 250,
+        decoration: BoxDecoration(
+          color: AppColors.glassFill,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          border: Border.all(color: AppColors.glassBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Thumbnail with Ad badge
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppRadii.md),
+              ),
+              child: Stack(
+                children: [
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: hasThumb
+                        ? CachedNetworkImage(
+                            imageUrl: thumbUrl,
+                            fit: BoxFit.cover,
+                            memCacheHeight: 400,
+                            errorWidget: (_, __, ___) => Container(
+                              color: AppColors.surface,
+                              child: const Icon(Icons.videocam,
+                                  size: 40, color: AppColors.textMuted),
+                            ),
+                          )
+                        : Container(
+                            color: AppColors.surface,
+                            child: const Icon(Icons.videocam,
+                                size: 40, color: AppColors.textMuted),
+                          ),
+                  ),
+                  // Play overlay or Processing indicator
+                  Positioned.fill(
+                    child: Center(
+                      child: isReady
+                          ? Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.5),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.play_arrow_rounded,
+                                  size: 28, color: Colors.white),
+                            )
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                borderRadius: BorderRadius.circular(AppRadii.sm),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Processing...',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                  ),
+                  // Ad badge
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(AppRadii.xs),
+                      ),
+                      child: const Text(
+                        'Ad',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Info section
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Text(
+                    displayText,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
+                      height: 1.3,
+                    ),
+                  ),
+                  if (isLong)
+                    GestureDetector(
+                      onTap: () => setState(() => _expanded = !_expanded),
+                      child: Text(
+                        _expanded ? 'less' : 'more',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      const Icon(IconlyLight.heart,
+                          size: 16, color: AppColors.textMuted),
+                      const SizedBox(width: 4),
+                      Text(
+                        video.totalLikes.toString(),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

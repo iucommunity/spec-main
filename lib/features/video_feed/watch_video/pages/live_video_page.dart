@@ -36,12 +36,9 @@ class _LiveVideoPageState extends State<LiveVideoPage> {
           .orderBy('created_at', descending: true);
       if (lastDoc != null) {
         query = query.startAfterDocument(lastDoc!);
-        print(lastDoc?.id);
       }
       query = query.limit(5);
-      print(query.parameters);
       final result = await query.get();
-      print('-------');
       if (result.docs.isNotEmpty) {
         lastDoc = result.docs.last;
         if (mounted) {
@@ -52,7 +49,7 @@ class _LiveVideoPageState extends State<LiveVideoPage> {
         }
       }
     } catch (e) {
-      print('---------------Failed to load videos $e');
+      debugPrint('Failed to load videos: $e');
     } finally {
       isLoading = false;
       if (!isInitialized && mounted) {
@@ -78,7 +75,7 @@ class _LiveVideoPageState extends State<LiveVideoPage> {
             .get();
         videos.add(VideoModel.fromJson(doc.data()!, doc.id));
       } catch (e) {
-        print('-----------$e');
+        debugPrint('Failed to load initial video: $e');
       }
     }
     await loadVideos();

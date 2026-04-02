@@ -26,10 +26,13 @@ class ChatContactsState extends State<ChatContacts> {
   @override
   void initState() {
     super.initState();
-    query = FirebaseFirestore.instance
-        .collection('chatrooms')
-        .where('users', arrayContains: AuthService.me!.uid)
-        .orderBy('last_message.created_at', descending: true);
+    final uid = AuthService.me?.uid;
+    if (uid != null) {
+      query = FirebaseFirestore.instance
+          .collection('chatrooms')
+          .where('users', arrayContains: uid)
+          .orderBy('last_message.created_at', descending: true);
+    }
   }
 
   @override
@@ -40,7 +43,16 @@ class ChatContactsState extends State<ChatContacts> {
 
   @override
   Widget build(BuildContext context) {
-    final myId = AuthService.me!.uid;
+    final myId = AuthService.me?.uid;
+
+    if (myId == null) {
+      return AppScaffold(
+        appBar: AppBar(
+          title: const Text('Messages'),
+        ),
+        body: const Center(child: Text('User not authenticated')),
+      );
+    }
 
     return AppScaffold(
       appBar: AppBar(

@@ -17,6 +17,17 @@ class RightMenuPage extends StatefulWidget {
 }
 
 class _RightMenuPageState extends State<RightMenuPage> {
+  late final Stream<DocumentSnapshot> _userStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _userStream = FirebaseFirestore.instance
+        .collection('users')
+        .doc(AuthService.me!.uid)
+        .snapshots();
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
@@ -31,10 +42,7 @@ class _RightMenuPageState extends State<RightMenuPage> {
                 children: [
                   // User Header – uses StreamBuilder for live data
                   StreamBuilder<DocumentSnapshot>(
-                    stream: FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(AuthService.me!.uid)
-                        .snapshots(),
+                    stream: _userStream,
                     builder: (context, snapshot) {
                       final data = snapshot.data?.data()
                           as Map<String, dynamic>?;
@@ -107,6 +115,21 @@ class _RightMenuPageState extends State<RightMenuPage> {
                                     ],
                                   ),
                                 ),
+                                if (isVendor) ...[
+                                  const SizedBox(width: 10),
+                                  GestureDetector(
+                                    onTap: () => context.push('/marketplace/vendor/dashboard'),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                                      ),
+                                      child: const Icon(Icons.storefront_rounded,
+                                          size: 20, color: AppColors.primary),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -160,19 +183,9 @@ class _RightMenuPageState extends State<RightMenuPage> {
                         title: "EVENTS",
                         items: [
                           _buildMenuItem(
-                            IconlyLight.ticket,
-                            'Tickets',
-                            '/tickets',
-                          ),
-                          _buildMenuItem(
                             IconlyLight.send,
                             'Invitations',
                             '/invitations',
-                          ),
-                          _buildMenuItem(
-                            Icons.shopping_cart_outlined,
-                            'Bookings',
-                            '/bookings',
                           ),
                           _buildMenuItem(
                             IconlyLight.user_1,

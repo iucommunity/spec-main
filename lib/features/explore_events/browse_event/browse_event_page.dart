@@ -15,6 +15,7 @@ import 'package:spectraven/core/models/user_model.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
+import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:spectraven/features/explore_events/browse_event/widgets/purchase_dialog.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/features/explore_events/browse_event/widgets/event_video_feed.dart';
@@ -60,6 +61,9 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
 
               final eventData = snapshot.data!.data() as Map<String, dynamic>;
               final event = EventModel.fromMap(eventData, widget.eventId);
+              final isAttendee = event.recentAttendees.any(
+                (a) => a.id == AuthService.me!.uid,
+              );
               return Column(
                 children: [
                   Expanded(
@@ -72,175 +76,212 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                           // Image slide
                           if (event.imageUrls.isNotEmpty)
                             SlideWidget(imageUrls: event.imageUrls),
-                          // Title
-                          Text(
-                            event.name,
-                            style: const TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          // Attendees
-                          EventAttendeesWidget(
-                            eventId: widget.eventId,
-                            attendeeCount: event.attendeeCount,
-                            recentAttendees: event.recentAttendees,
-                            showViewAll: true,
-                            avatarRadius: 16,
-                          ),
-                          // Date/time and venue block
-                          Column(
-                            spacing: 8,
-                            children: [
-                              // Date/time row
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Icon(
-                                    IconlyLight.calendar,
-                                    size: 20,
-                                    color: AppColors.textSecondary,
+
+                          // ── Box 1: Title + Date/Time + Venue + Organizer ──
+                          GlassCardLite(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 14,
+                              children: [
+                                // Title
+                                Text(
+                                  event.name,
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      formatDateTimeRange(
-                                          event.start, event.end),
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        color: AppColors.textSecondary,
+                                ),
+                                // Date/time row
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      IconlyLight.calendar,
+                                      size: 20,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        formatDateTimeRange(
+                                            event.start, event.end),
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          color: AppColors.textSecondary,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              // Venue row
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Icon(
-                                    IconlyLight.location,
-                                    size: 20,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          event.venueTitle ?? "Venue Not Set",
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ),
-                                        if (event.fullAddress != null)
-                                          Text(
-                                            event.fullAddress!,
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              color: AppColors.textSecondary,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          // Organizer info
-                          FutureBuilder<DocumentSnapshot>(
-                            future: FirebaseFirestore.instance
-                                .collection('users')
-                                .doc(event.userId)
-                                .get(),
-                            builder: (context, userSnapshot) {
-                              if (!userSnapshot.hasData) {
-                                return const SizedBox.shrink();
-                              }
-                              final userData = userSnapshot.data!.data()
-                                  as Map<String, dynamic>;
-                              final user = UserModel.fromJson(
-                                userData,
-                                userSnapshot.data!.id,
-                              );
-                              return GestureDetector(
-                                onTap: () {
-                                  context
-                                      .push('/browse_profile/${event.userId}');
-                                },
-                                behavior: HitTestBehavior.translucent,
-                                child: Row(
-                                  spacing: 16,
+                                  ],
+                                ),
+                                // Venue row
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    AvatarWidget(
-                                        avatarUrl: user.avatarUrl,
-                                        name: user.firstName,
-                                        radius: 24),
+                                    const Icon(
+                                      IconlyLight.location,
+                                      size: 20,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                    const SizedBox(width: 8),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
-                                        spacing: 4,
                                         children: [
-                                          Text(
-                                            '${user.firstName} ${user.lastName}',
-                                            style: const TextStyle(
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColors.textPrimary,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                                          // Venue title + View Venue button
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  event.venueTitle ??
+                                                      "Venue Not Set",
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (event.venueId != null &&
+                                                  event.isCustomVenue != true)
+                                                GestureDetector(
+                                                  onTap: () => context.push(
+                                                      '/marketplace/venues/${event.venueId}'),
+                                                  child: const Text(
+                                                    'View Venue',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color: AppColors.primary,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
                                           ),
-                                          Text(
-                                            'Organizer',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: AppColors.textSecondary,
+                                          // Full address
+                                          if (event.fullAddress != null)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                  top: 2),
+                                              child: Text(
+                                                event.fullAddress!,
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  color: AppColors.textMuted,
+                                                ),
+                                              ),
                                             ),
-                                          ),
                                         ],
                                       ),
                                     ),
                                   ],
                                 ),
-                              );
-                            },
-                          ),
-                          // Description
-                          Column(
-                            spacing: 8,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "About Event",
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
+                                // Organizer info
+                                FutureBuilder<DocumentSnapshot>(
+                                  future: FirebaseFirestore.instance
+                                      .collection('users')
+                                      .doc(event.userId)
+                                      .get(),
+                                  builder: (context, userSnapshot) {
+                                    if (!userSnapshot.hasData) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    final userData = userSnapshot.data!.data()
+                                        as Map<String, dynamic>;
+                                    final user = UserModel.fromJson(
+                                      userData,
+                                      userSnapshot.data!.id,
+                                    );
+                                    return GestureDetector(
+                                      onTap: () => context.push(
+                                          '/browse_profile/${event.userId}'),
+                                      behavior: HitTestBehavior.translucent,
+                                      child: Row(
+                                        spacing: 12,
+                                        children: [
+                                          AvatarWidget(
+                                              avatarUrl: user.avatarUrl,
+                                              name: user.firstName,
+                                              radius: 20),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  '${user.firstName} ${user.lastName}',
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                                const Text(
+                                                  'Organizer',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
                                 ),
-                              ),
-                              Text(
-                                event.description,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                          // Event Videos
+
+                          // ── Box 2: About Event + Attendees ──
+                          GlassCardLite(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 14,
+                              children: [
+                                const Text(
+                                  "About Event",
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  event.description,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const Divider(color: AppColors.glassBorder),
+                                EventAttendeesWidget(
+                                  eventId: widget.eventId,
+                                  attendeeCount: event.attendeeCount,
+                                  recentAttendees: event.recentAttendees,
+                                  showViewAll: true,
+                                  avatarRadius: 16,
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          // ── Event Videos ──
                           EventVideoFeed(
                             eventId: event.id,
                             organizerId: event.userId,
-                            isAttendee: event.recentAttendees.any(
-                              (a) => a.id == AuthService.me!.uid,
-                            ),
+                            isAttendee: isAttendee,
                           ),
                         ],
                       ),

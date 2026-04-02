@@ -17,6 +17,7 @@ import 'package:firebase_ui_firestore/firebase_ui_firestore.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/my_events/widgets/myevents_event_item.dart';
+import 'package:spectraven/common/widgets/dismissible_guide.dart';
 import 'package:spectraven/features/my_events/widgets/no_events_widget.dart';
 import 'package:spectraven/features/my_events/widgets/segmented_tab.dart';
 
@@ -40,7 +41,7 @@ class _MyEventsPageState extends State<MyEventsPage> {
       .collection('events')
       .where('user_id', isEqualTo: AuthService.me?.uid ?? '')
       .where('status', isEqualTo: 'editable')
-      .orderBy('start');
+      .orderBy('start', descending: true);
   Future<void> _onSearchEvents(int pageKey) async {
     try {
       final response = await AlgoliaHelper.searchClient.searchIndex(
@@ -59,7 +60,7 @@ class _MyEventsPageState extends State<MyEventsPage> {
         items = (await FirebaseFirestore.instance
                 .collection('events')
                 .where(FieldPath.documentId, whereIn: page.items)
-                .orderBy('start')
+                .orderBy('start', descending: true)
                 .get())
             .docs
             .map((doc) => EventModel.fromMap(doc.data(), doc.id))
@@ -80,7 +81,7 @@ class _MyEventsPageState extends State<MyEventsPage> {
         });
       }
     } catch (e) {
-      print(e);
+      debugPrint('Events page error: $e');
       if (mounted) {
         setState(
             () => _eventPagingState = _eventPagingState.copyWith(error: e));
@@ -133,18 +134,38 @@ class _MyEventsPageState extends State<MyEventsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const Text(
+            'My Events',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 16),
           SegmentedTab(
             tabs: const ["UPCOMING", "PAST EVENTS"],
             currentIndex: curTab,
             onTabSelected: (index) {
               setState(() {
                 curTab = index;
-                events = FirebaseFirestore.instance
-                    .collection('events')
-                    .where('user_id', isEqualTo: AuthService.me?.uid ?? '')
-                    .where('status',
-                        isEqualTo: curTab == 0 ? 'editable' : 'finished')
-                    .orderBy('start');
+                events = curTab == 0
+                    ? FirebaseFirestore.instance
+                        .collection('events')
+                        .where('user_id',
+                            isEqualTo: AuthService.me?.uid ?? '')
+                        .where('status', isEqualTo: 'editable')
+                        .orderBy('start', descending: true)
+                    : FirebaseFirestore.instance
+                        .collection('events')
+                        .where('user_id',
+                            isEqualTo: AuthService.me?.uid ?? '')
+                        .where('status', whereIn: [
+                            'finished',
+                            'cancelled',
+                            'payout_pending'
+                          ])
+                        .orderBy('start', descending: true);
               });
             },
           ),
@@ -157,8 +178,27 @@ class _MyEventsPageState extends State<MyEventsPage> {
                     loadingBuilder: (context) => const LoadingOverlay(),
                     errorBuilder: (context, obj, trace) =>
                         const NoDataWidget(text: "Error"),
-                    emptyBuilder: (context) =>
-                        const Center(child: NoEventsWidget()),
+                    emptyBuilder: (context) => Column(
+                      children: [
+                        DismissibleGuide(
+                          storageKey: curTab == 0
+                              ? 'guide_upcoming_events'
+                              : 'guide_past_events',
+                          icon: curTab == 0
+                              ? Icons.event_available_rounded
+                              : Icons.history_rounded,
+                          title: curTab == 0
+                              ? 'Your Upcoming Events'
+                              : 'Your Past Events',
+                          description: curTab == 0
+                              ? 'Events you create or organize will appear here. Tap the + button to create your first event and start inviting guests.'
+                              : 'Once your events have ended, they\'ll move here. You can review past event details, attendee lists, and performance.',
+                        ),
+                        const Expanded(
+                          child: Center(child: NoEventsWidget()),
+                        ),
+                      ],
+                    ),
                     itemBuilder: (context, snapshot) => _anim.wrap(GestureDetector(
                       onTap: () {
                         context.push('/my_events/${snapshot.id}');

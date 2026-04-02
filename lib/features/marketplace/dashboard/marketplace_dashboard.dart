@@ -11,6 +11,20 @@ class MarketplaceDashboard extends StatefulWidget {
 }
 
 class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
+  Stream<DocumentSnapshot>? _userStream;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = AuthService.me?.uid;
+    if (uid != null) {
+      _userStream = FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .snapshots();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -26,7 +40,7 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
                       child: Text(
                         "Marketplace",
                         style: TextStyle(
-                          fontSize: 24,
+                          fontSize: 20,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
                         ),
@@ -34,45 +48,6 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
                     ),
                     _buildVendorButton(),
                   ],
-                ),
-                const SizedBox(height: 20),
-                GestureDetector(
-                  onTap: () => context.push('/bookings'),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    decoration: BoxDecoration(
-                      color: AppColors.glassFillLight,
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      border: Border.all(color: AppColors.glassBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            gradient: AppGradients.primary,
-                            borderRadius: BorderRadius.circular(AppRadii.sm),
-                          ),
-                          child: const Icon(Icons.receipt_long_rounded,
-                              color: Colors.white, size: 18),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            'My Bookings',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right_rounded,
-                            color: AppColors.textMuted, size: 22),
-                      ],
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 20),
                 _buildMarketPlaceItem(
@@ -103,14 +78,10 @@ class _MarketplaceDashboardState extends State<MarketplaceDashboard> {
   }
 
   Widget _buildVendorButton() {
-    final uid = AuthService.me?.uid;
-    if (uid == null) return const SizedBox.shrink();
+    if (_userStream == null) return const SizedBox.shrink();
 
     return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .snapshots(),
+      stream: _userStream,
       builder: (context, snapshot) {
         final isVendor = snapshot.hasData &&
             snapshot.data!.exists &&

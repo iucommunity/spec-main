@@ -2,12 +2,18 @@ import 'package:cloud_functions/cloud_functions.dart';
 
 class BlockchainService {
   static generatePermitParams(
-      String contractAddress, double amount, String walletAddress) async {
+      String contractAddress,
+      String eventId,
+      int ticketId,
+      int quantity,
+      String walletAddress) async {
     return FirebaseFunctions.instance
         .httpsCallable('generatePermitParams')
         .call({
       'contractAddress': contractAddress,
-      'amount': amount,
+      'eventId': eventId,
+      'ticketId': ticketId,
+      'quantity': quantity,
       'walletAddress': walletAddress
     });
   }

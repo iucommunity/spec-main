@@ -300,17 +300,27 @@ class _RecordVideoState extends State<RecordVideo>
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white, width: 3),
             ),
-            padding: const EdgeInsets.all(4),
+            alignment: Alignment.center,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
+              width: cameraController != null &&
+                      cameraController.value.isInitialized &&
+                      cameraController.value.isRecordingVideo
+                  ? 28
+                  : 56,
+              height: cameraController != null &&
+                      cameraController.value.isInitialized &&
+                      cameraController.value.isRecordingVideo
+                  ? 28
+                  : 56,
               decoration: BoxDecoration(
                 color: AppColors.error,
                 borderRadius: BorderRadius.circular(
                   cameraController != null &&
                           cameraController.value.isInitialized &&
                           cameraController.value.isRecordingVideo
-                      ? 8
-                      : 32,
+                      ? 6
+                      : 28,
                 ),
               ),
             ),

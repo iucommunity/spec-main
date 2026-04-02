@@ -10,10 +10,12 @@ import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/helpers/reown_helper.dart';
 
+import 'package:go_router/go_router.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/blockchain_service.dart';
+import 'package:spectraven/core/services/connectivity_service.dart';
 import 'package:spectraven/core/services/event_service.dart';
 import 'package:spectraven/features/tickets/process_tip.dart';
 import 'package:flutter/material.dart';
@@ -34,6 +36,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
   Map<String, dynamic> ticketData = Map<String, dynamic>();
   late Timer timer;
   String qrData = "";
+  String? _ticketDescription;
   getTicketQR() async {
     final result = await FirebaseFunctions.instance
         .httpsCallable('getTicketQR')
@@ -44,19 +47,58 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
     });
   }
 
+  Future<void> _fetchTicketDescription() async {
+    final eventId = ticketData['event']?['id'] as String?;
+    final ticketIdStr = ticketData['ticket_id'] as String?;
+    if (eventId == null || ticketIdStr == null) return;
+    final ticketIndex = int.tryParse(ticketIdStr);
+    if (ticketIndex == null) return;
+    final eventDoc = await FirebaseFirestore.instance
+        .collection('events')
+        .doc(eventId)
+        .get();
+    if (!eventDoc.exists || !mounted) return;
+    final tickets = eventDoc.data()?['tickets'] as List<dynamic>?;
+    if (tickets == null || ticketIndex >= tickets.length) return;
+    final desc = (tickets[ticketIndex] as Map<String, dynamic>)['description'] as String?;
+    if (desc != null && desc.isNotEmpty) {
+      setState(() => _ticketDescription = desc);
+    }
+  }
+
+  bool _isUsedOrPast = false;
+
   @override
   void initState() {
+    final uid = AuthService.me?.uid;
+    if (uid == null) {
+      throw Exception('User not authenticated');
+    }
     ticketDoc = FirebaseFirestore.instance
         .collection('users')
-        .doc(AuthService.me!.uid)
+        .doc(uid)
         .collection('tickets')
         .doc(widget.ticketId)
-        .get();
+        .get()
+        .then((doc) {
+      if (doc.exists) {
+        final data = doc.data() as Map<String, dynamic>;
+        final used = data['used'] == true;
+        final eventEnd = data['event']?['end'] as Timestamp?;
+        final isPast = eventEnd != null && eventEnd.toDate().isBefore(DateTime.now());
+        if (used || isPast) {
+          setState(() => _isUsedOrPast = true);
+          timer.cancel();
+          return doc;
+        }
+      }
+      getTicketQR();
+      return doc;
+    });
     super.initState();
     timer = Timer.periodic(const Duration(seconds: 30), (t) {
-      getTicketQR();
+      if (!_isUsedOrPast) getTicketQR();
     });
-    getTicketQR();
     if (widget.showTip) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         AppHelper.showPopup(context, TipModal());
@@ -83,7 +125,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
           elevation: 0,
           iconTheme: const IconThemeData(color: AppColors.textPrimary),
           actions: [
-            if (ticketData.isNotEmpty && ticketData['used'] == false)
+            if (ticketData.isNotEmpty && !_isUsedOrPast)
               IconButton(
                 onPressed: onRefund,
                 icon: const Icon(IconlyLight.arrow_left_circle,
@@ -106,9 +148,16 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                   }
                   ticketData =
                       snapshot.data!.data() as Map<String, dynamic>;
+                  if (_ticketDescription == null) {
+                    _fetchTicketDescription();
+                  }
                   final eventData = ticketData['event'] as Map<String, dynamic>? ?? {};
+                  final eventId = eventData['id'] as String?;
                   return Center(
-                    child: Stack(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                    Stack(
                       clipBehavior: Clip.none,
                       children: [
                         Container(
@@ -121,24 +170,70 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              // QR Section
+                              // QR Section or Used indicator
                               Padding(
                                 padding:
-                                    const EdgeInsets.fromLTRB(32, 32, 32, 20),
-                                child: qrData.isEmpty
-                                    ? const SizedBox(
-                                        height: 200,
-                                        child: LoadingOverlay())
-                                    : Container(
-                                        padding: const EdgeInsets.all(12),
+                                    const EdgeInsets.fromLTRB(32, 20, 32, 16),
+                                child: _isUsedOrPast
+                                    ? Container(
+                                        padding: const EdgeInsets.all(24),
                                         decoration: BoxDecoration(
                                           color: Colors.white,
                                           borderRadius: BorderRadius.circular(
                                               AppRadii.sm),
                                         ),
-                                        child:
-                                            QrImageView(data: qrData),
-                                      ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              ticketData['used'] == true
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons.event_busy_rounded,
+                                              size: 80,
+                                              color: ticketData['used'] == true
+                                                  ? AppColors.primary
+                                                  : AppColors.error,
+                                            ),
+                                            const SizedBox(height: 12),
+                                            Text(
+                                              ticketData['used'] == true
+                                                  ? 'Ticket Used'
+                                                  : 'Event Ended',
+                                              style: TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w700,
+                                                color: ticketData['used'] == true
+                                                    ? AppColors.primary
+                                                    : AppColors.error,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              ticketData['used'] == true
+                                                  ? 'This ticket has already been scanned'
+                                                  : 'This event has ended',
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                color: Colors.grey,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    : qrData.isEmpty
+                                        ? const SizedBox(
+                                            height: 200,
+                                            child: LoadingOverlay())
+                                        : Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(
+                                                  AppRadii.sm),
+                                            ),
+                                            child:
+                                                QrImageView(data: qrData),
+                                          ),
                               ),
                               // Dotted line with cutouts
                               const DottedLine(
@@ -201,6 +296,11 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                                     const SizedBox(height: 16),
                                     _buildInfoColumn('Number of people',
                                         ticketData['quantity'].toString()),
+                                    if (_ticketDescription != null) ...[
+                                      const SizedBox(height: 16),
+                                      _buildInfoColumn(
+                                          'Description', _ticketDescription!),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -209,7 +309,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                         ),
                         // Cutout circles
                         Positioned(
-                          top: 230,
+                          top: 218,
                           left: -12,
                           child: Container(
                             width: 24,
@@ -221,7 +321,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                           ),
                         ),
                         Positioned(
-                          top: 230,
+                          top: 218,
                           right: -12,
                           child: Container(
                             width: 24,
@@ -232,6 +332,39 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                             ),
                           ),
                         ),
+                      ],
+                    ),
+                    if (eventId != null) ...[
+                      const SizedBox(height: 20),
+                      GestureDetector(
+                        onTap: () => context.push('/explore_events/$eventId'),
+                        child: Container(
+                          width: 340,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          decoration: BoxDecoration(
+                            gradient: AppGradients.primary,
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                            boxShadow: AppEffects.glowShadow,
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(IconlyLight.show, color: Colors.white, size: 20),
+                              SizedBox(width: 10),
+                              Text(
+                                'View Event',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                       ],
                     ),
                   );
@@ -264,6 +397,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
   }
 
   onRefund() async {
+    if (!ConnectivityService.checkAndAlert(context)) return;
     AppHelper.showAlert(
         context: context,
         content: 'Are you sure you want a refund?',
@@ -310,9 +444,13 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                 wallet_address,
                 splitted1);
 
+            final uid = AuthService.me?.uid;
+            if (uid == null) {
+              throw Exception('User not authenticated');
+            }
             FirebaseFirestore.instance
                 .collection('users')
-                .doc(AuthService.me!.uid)
+                .doc(uid)
                 .collection('tickets')
                 .doc(widget.ticketId)
                 .snapshots()

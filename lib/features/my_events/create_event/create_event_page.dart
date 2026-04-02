@@ -249,6 +249,17 @@ class _CreateEventPageState extends State<CreateEventPage>
                                   ),
                                 ),
                                 const SizedBox(height: 10),
+                                const Padding(
+                                  padding: EdgeInsets.only(bottom: 10),
+                                  child: Text(
+                                    'Connecting a crypto wallet is recommended — attendees pay no network fees, payouts are instant after the event, and NFT ticket processing is smoother.',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textMuted,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
 
                                 // USD row
                                 Container(
@@ -385,6 +396,54 @@ class _CreateEventPageState extends State<CreateEventPage>
                                   ),
                                 ),
                               ],
+                            ),
+
+                            // ── Minimum attendance percentage ──
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: AppColors.glassFill,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadii.md),
+                                border: Border.all(
+                                    color: AppColors.glassBorder),
+                              ),
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Minimum Attendance %',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Set the minimum percentage of ticket holders who must attend (QR verified) '
+                                    'for the event to be considered successful. If attendance falls below this '
+                                    'percentage after the event ends, it will be automatically cancelled '
+                                    'and all ticket holders will be refunded.',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textSecondary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  MyInput(
+                                    label: 'Percentage (0-100)',
+                                    controller: minAttendanceController,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(
+                                          RegExp(r'(^\d*)'))
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
 
                             // Price, Quantity & Add

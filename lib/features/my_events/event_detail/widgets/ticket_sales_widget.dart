@@ -70,7 +70,7 @@ class TicketSalesWidgetState extends State<TicketSalesWidget> {
             });
           }
         }, onError: (a, b) {
-          print(a);
+          debugPrint('Ticket sales error: $a');
         });
       }
       final results = await Future.wait(futures);

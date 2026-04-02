@@ -43,6 +43,8 @@ class ListingCard extends StatelessWidget {
                       imageUrl: images.first,
                       width: 80,
                       height: 80,
+                      memCacheHeight: 160,
+                      memCacheWidth: 160,
                       fit: BoxFit.cover,
                       placeholder: (_, __) =>
                           Container(width: 80, height: 80, color: AppColors.surface),

@@ -1,10 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/services/auth_service.dart';
-import 'package:spectraven/core/services/video_service.dart';
 import 'package:spectraven/design/tokens.dart';
+import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
+import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
@@ -118,14 +120,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
       return;
     }
 
-    // Booking request — vendor taps to see booking details
+    // Booking request — vendor taps to see pending booking requests
     if (type == 'booking_request') {
-      final notifData = data['data'] as Map<String, dynamic>?;
-      final bookingId = notifData?['booking_id'] as String?;
-      if (bookingId != null) {
-        context.push('/marketplace/vendor/booking/$bookingId');
-        return;
-      }
+      context.push('/marketplace/vendor/booking-requests?tab=0');
+      return;
     }
 
     // Booking response — organizer taps to see booking response
@@ -148,18 +146,23 @@ class _NotificationsPageState extends State<NotificationsPage> {
       }
     }
 
-    // Video submission — organizer can accept or decline
+    // Video submission — show the video, mark as reviewed
     if (type == 'video_submission') {
       final reviewed = data['reviewed'] == true;
       if (reviewed) return;
       final notifData = data['data'] as Map<String, dynamic>? ?? {};
-      _showVideoSubmissionDialog(notifData, docRef);
+      _showSubmittedVideo(notifData, docRef);
       return;
     }
 
-    // Cancelled event — navigate to accepted invitations
+    // Cancelled event — no navigation needed
     if (type == 'event_cancelled') {
-      context.push('/invitations?tab=1');
+      return;
+    }
+
+    // Event fund — navigate to transaction history
+    if (type == 'event_fund') {
+      context.push('/transactions');
       return;
     }
 
@@ -260,15 +263,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      message,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: isUnread ? FontWeight.w500 : FontWeight.w400,
-                        color: AppColors.textPrimary,
-                        height: 1.4,
-                      ),
-                    ),
+                    _buildStyledMessage(message, isUnread),
                     const SizedBox(height: 4),
                     Row(
                       children: [
@@ -314,6 +309,59 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
+  Widget _buildStyledMessage(String message, bool isUnread) {
+    final regex = RegExp(r"'([^']+)'");
+    final matches = regex.allMatches(message);
+
+    if (matches.isEmpty) {
+      return Text(
+        message,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: isUnread ? FontWeight.w500 : FontWeight.w400,
+          color: AppColors.textPrimary,
+          height: 1.4,
+        ),
+      );
+    }
+
+    final spans = <InlineSpan>[];
+    int lastEnd = 0;
+
+    for (final match in matches) {
+      // Text before the match
+      if (match.start > lastEnd) {
+        spans.add(TextSpan(text: message.substring(lastEnd, match.start)));
+      }
+      // The matched name in blue bold
+      spans.add(TextSpan(
+        text: match.group(1)!,
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          color: AppColors.primary,
+        ),
+      ));
+      lastEnd = match.end;
+    }
+
+    // Remaining text after last match
+    if (lastEnd < message.length) {
+      spans.add(TextSpan(text: message.substring(lastEnd)));
+    }
+
+    return Text.rich(
+      TextSpan(
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: isUnread ? FontWeight.w500 : FontWeight.w400,
+          color: AppColors.textPrimary,
+          height: 1.6,
+        ),
+        children: spans,
+      ),
+    );
+  }
+
   IconData _iconForMessage(String message) {
     final lower = message.toLowerCase();
 
@@ -351,122 +399,61 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'event_review' => Icons.star_outline_rounded,
       'service_review' => Icons.rate_review_outlined,
       'video_submission' => Icons.videocam_rounded,
+      'video_approved' => Icons.check_circle_rounded,
+      'video_declined' => Icons.cancel_rounded,
       _ => null,
     };
   }
 
-  void _showVideoSubmissionDialog(
-      Map<String, dynamic> data, DocumentReference docRef) {
+  Future<void> _showSubmittedVideo(
+      Map<String, dynamic> data, DocumentReference docRef) async {
     final videoId = data['video_id'] as String?;
-    final submitterName =
-        '${data['submitter_first_name'] ?? ''} ${data['submitter_last_name'] ?? ''}'
-            .trim();
-    final eventName = data['event_name'] as String? ?? 'your event';
+    if (videoId == null) return;
 
-    AppHelper.showPopup(
-      context,
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.videocam_rounded, size: 40, color: AppColors.primary),
-          const SizedBox(height: 16),
-          const Text(
-            'Video Submission',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '$submitterName submitted a video for "$eventName"',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppColors.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 24),
-          Row(
-            spacing: 12,
-            children: [
-              // Decline
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    Navigator.of(context).pop('decline');
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      border: Border.all(
-                          color: AppColors.error.withValues(alpha: 0.3)),
-                    ),
-                    child: const Text(
-                      'Decline',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.error,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Accept
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    Navigator.of(context).pop('accept');
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      gradient: AppGradients.primary,
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                    ),
-                    child: const Text(
-                      'Accept',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      onPop: (result) async {
-        if (result == null || videoId == null) return;
-        AppHelper.setShowLoading(true);
-        try {
-          if (result == 'accept') {
-            await VideoService.approveVideo(videoId);
-          } else if (result == 'decline') {
-            await VideoService.rejectVideo(videoId);
-          }
-          await docRef.update({'reviewed': true});
-        } catch (e) {
-          if (mounted) {
-            AppHelper.showAlert(
-              context: context,
-              content: 'Failed to ${result == 'accept' ? 'approve' : 'decline'} video',
-            );
-          }
-        } finally {
-          AppHelper.setShowLoading(false);
+    try {
+      final videoDoc = await FirebaseFirestore.instance
+          .collection('videos')
+          .doc(videoId)
+          .get();
+      if (!videoDoc.exists) {
+        if (mounted) {
+          AppHelper.showAlert(
+              context: context, content: 'Video no longer exists');
         }
-      },
-    );
+        await docRef.update({'reviewed': true});
+        return;
+      }
+
+      final video = VideoModel.fromJson(
+          videoDoc.data() as Map<String, dynamic>, videoDoc.id);
+
+      if (video.playbackId == null || video.playbackId!.isEmpty) {
+        if (mounted) {
+          AppHelper.showAlert(
+              context: context,
+              content: 'Video is still processing. Please check back later.');
+        }
+        return;
+      }
+
+      if (mounted) {
+        await showCupertinoModalPopup(
+          context: context,
+          useRootNavigator: true,
+          builder: (_) => VideoItemPage(
+                video: video,
+                play: true,
+                displayMode: VideoDisplayMode.avatarOnly,
+              ),
+        );
+      }
+
+      await docRef.update({'reviewed': true});
+    } catch (e) {
+      if (mounted) {
+        AppHelper.showAlert(
+            context: context, content: 'Failed to load video');
+      }
+    }
   }
 }

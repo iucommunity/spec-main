@@ -64,7 +64,7 @@ const sendContactRequest = onCall(
 
           // Create notification with deterministic ID
           transaction.set(notifRef, {
-            message: `${fromUserData?.first_name || "Someone"} sent you a contact request.`,
+            message: `'${fromUserData?.first_name || "Someone"}' sent you a contact request.`,
             read: false,
             created_at: now,
           });
@@ -193,7 +193,7 @@ const processContactRequest = onCall(
         // Deterministic ID prevents duplicate notifications
         const acceptNotifId = `contact_accepted_${to_id}_${from_id}`;
         transaction.set(db.collection("users").doc(from_id).collection("notifications").doc(acceptNotifId), {
-          message: `${to_first_name} ${to_last_name} accepted your contact request.`,
+          message: `'${to_first_name} ${to_last_name}' accepted your contact request.`,
           read: false,
           created_at: admin.firestore.FieldValue.serverTimestamp(),
         });

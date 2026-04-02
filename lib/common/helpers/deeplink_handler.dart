@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:reown_appkit/modal/i_appkit_modal_impl.dart';
@@ -11,17 +13,22 @@ class DeepLinkHandler {
   );
   static final waiting = ValueNotifier<bool>(false);
   static late IReownAppKitModal _appKitModal;
+  static StreamSubscription<dynamic>? _eventSubscription;
 
   static void initListener() {
     if (kIsWeb) return;
     try {
-      _eventChannel.receiveBroadcastStream().listen(
+      _eventSubscription = _eventChannel.receiveBroadcastStream().listen(
             _onLink,
             onError: _onError,
           );
     } catch (e) {
       debugPrint('[SampleDapp] checkInitialLink $e');
     }
+  }
+
+  static void dispose() {
+    _eventSubscription?.cancel();
   }
 
   static void init(IReownAppKitModal appKitModal) {

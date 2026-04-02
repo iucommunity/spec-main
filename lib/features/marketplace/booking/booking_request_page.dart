@@ -1,9 +1,11 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
+import 'package:spectraven/core/services/connectivity_service.dart';
 import 'package:spectraven/core/services/vendor_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
@@ -39,16 +41,43 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   bool _isLoading = false;
   bool _loadingEvents = true;
   bool _bookingSent = false;
+  String? _listingImageUrl;
 
   List<Map<String, dynamic>> _userEvents = [];
   Set<String> _bookedEventIds = {};
+  Map<String, String> _bookedEventStatuses = {};
   String? _selectedEventId;
   Timestamp? _selectedEventDate;
+  Timestamp? _selectedEventEndDate;
+
+  static const _typeToCollection = {
+    'venue': 'venues',
+    'catering': 'caterings',
+    'decoration': 'decorations',
+  };
 
   @override
   void initState() {
     super.initState();
     _loadUserEvents();
+    _loadListingImage();
+  }
+
+  Future<void> _loadListingImage() async {
+    final collection = _typeToCollection[widget.listingType];
+    if (collection == null) return;
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection(collection)
+          .doc(widget.listingId)
+          .get();
+      if (doc.exists && mounted) {
+        final images = List<String>.from(doc.data()?['image_urls'] ?? []);
+        if (images.isNotEmpty) {
+          setState(() => _listingImageUrl = images.first);
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _checkExistingBookingForEvent(String eventId) async {
@@ -79,7 +108,9 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
       final snapshot = await FirebaseFirestore.instance
           .collection('events')
           .where('user_id', isEqualTo: uid)
-          .orderBy('start', descending: false)
+          .where('status', isEqualTo: 'editable')
+          .where('end', isGreaterThan: Timestamp.now())
+          .orderBy('end')
           .limit(20)
           .get();
 
@@ -87,10 +118,13 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
         setState(() {
           _userEvents = snapshot.docs.map((doc) {
             final data = doc.data();
+            final imageUrls = List<String>.from(data['image_urls'] ?? []);
             return {
               'id': doc.id,
               'title': data['name'] ?? 'Untitled Event',
               'date': data['start'] as Timestamp?,
+              'end': data['end'] as Timestamp?,
+              'image': imageUrls.isNotEmpty ? imageUrls.first : null,
             };
           }).toList();
           _loadingEvents = false;
@@ -116,9 +150,14 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
           .get();
       if (mounted) {
         setState(() {
-          _bookedEventIds = snapshot.docs
-              .map((d) => (d.data())['event_id'] as String)
-              .toSet();
+          _bookedEventIds = {};
+          _bookedEventStatuses = {};
+          for (final d in snapshot.docs) {
+            final data = d.data();
+            final eventId = data['event_id'] as String;
+            _bookedEventIds.add(eventId);
+            _bookedEventStatuses[eventId] = data['status'] as String;
+          }
           if (_selectedEventId != null &&
               _bookedEventIds.contains(_selectedEventId)) {
             _bookingSent = true;
@@ -135,6 +174,42 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
     _notesController.dispose();
     _personsController.dispose();
     super.dispose();
+  }
+
+  Widget _buildServiceImage() {
+    if (_listingImageUrl != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        child: CachedNetworkImage(
+          imageUrl: _listingImageUrl!,
+          width: 44,
+          height: 44,
+          memCacheHeight: 88,
+          memCacheWidth: 88,
+          fit: BoxFit.cover,
+          errorWidget: (_, __, ___) => Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              gradient: AppGradients.primary,
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+            ),
+            child: const Icon(Icons.storefront_rounded,
+                color: Colors.white, size: 22),
+          ),
+        ),
+      );
+    }
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        gradient: AppGradients.primary,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+      ),
+      child: const Icon(Icons.storefront_rounded,
+          color: Colors.white, size: 22),
+    );
   }
 
   double get _totalPrice {
@@ -174,19 +249,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                           padding: const EdgeInsets.all(16),
                           child: Row(
                             children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  gradient: AppGradients.primary,
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadii.sm),
-                                ),
-                                child: const Icon(
-                                    Icons.storefront_rounded,
-                                    color: Colors.white,
-                                    size: 22),
-                              ),
+                              _buildServiceImage(),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
@@ -411,6 +474,29 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
           ..._userEvents.map((event) {
             final isSelected = event['id'] == _selectedEventId;
             final alreadyBooked = _bookedEventIds.contains(event['id']);
+            final bookingStatus = _bookedEventStatuses[event['id']];
+            final imageUrl = event['image'] as String?;
+
+            // Badge label and color based on booking status
+            String? badgeLabel;
+            Color badgeColor = AppColors.primary;
+            if (alreadyBooked && bookingStatus != null) {
+              switch (bookingStatus) {
+                case 'completed':
+                  badgeLabel = 'Booked';
+                  badgeColor = AppColors.primary;
+                  break;
+                case 'confirmed':
+                  badgeLabel = 'Confirmed';
+                  badgeColor = AppColors.success;
+                  break;
+                case 'pending':
+                  badgeLabel = 'Pending';
+                  badgeColor = AppColors.warning;
+                  break;
+              }
+            }
+
             return GestureDetector(
               onTap: alreadyBooked
                   ? null
@@ -418,6 +504,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                       setState(() {
                         _selectedEventId = event['id'];
                         _selectedEventDate = event['date'] as Timestamp?;
+                        _selectedEventEndDate = event['end'] as Timestamp?;
                         _bookingSent = false;
                       });
                       _checkExistingBookingForEvent(event['id']);
@@ -425,8 +512,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                     },
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.all(10),
                 margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(
                   color: isSelected
@@ -443,11 +529,41 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                 ),
                 child: Row(
                   children: [
+                    // Event image
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadii.xs),
+                      child: imageUrl != null
+                          ? CachedNetworkImage(
+                              imageUrl: imageUrl,
+                              width: 44,
+                              height: 44,
+                              memCacheHeight: 88,
+                              memCacheWidth: 88,
+                              fit: BoxFit.cover,
+                              placeholder: (_, __) => Container(
+                                width: 44, height: 44,
+                                color: AppColors.surface,
+                              ),
+                              errorWidget: (_, __, ___) => Container(
+                                width: 44, height: 44,
+                                color: AppColors.surface,
+                                child: const Icon(Icons.event, size: 20,
+                                    color: AppColors.textMuted),
+                              ),
+                            )
+                          : Container(
+                              width: 44, height: 44,
+                              color: AppColors.surface,
+                              child: const Icon(Icons.event, size: 20,
+                                  color: AppColors.textMuted),
+                            ),
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         event['title'],
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight:
                               isSelected ? FontWeight.w600 : FontWeight.w400,
                           color: alreadyBooked
@@ -456,22 +572,24 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                                   ? AppColors.primary
                                   : AppColors.textPrimary,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (alreadyBooked)
+                    if (badgeLabel != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.15),
+                          color: badgeColor.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(AppRadii.pill),
                         ),
-                        child: const Text(
-                          'Booked',
+                        child: Text(
+                          badgeLabel,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
+                            color: badgeColor,
                           ),
                         ),
                       ),
@@ -512,6 +630,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   }
 
   Future<void> _onSubmit() async {
+    if (!ConnectivityService.checkAndAlert(context)) return;
     if (_selectedEventId == null) {
       AppHelper.showAlert(
         context: context,
@@ -543,6 +662,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
             ? _notesController.text
             : null,
         eventDateSeconds: _selectedEventDate?.seconds,
+        eventEndDateSeconds: _selectedEventEndDate?.seconds,
         persons: widget.priceType == 'perPerson'
             ? int.tryParse(_personsController.text)
             : null,

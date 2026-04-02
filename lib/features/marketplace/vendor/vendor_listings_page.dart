@@ -11,13 +11,30 @@ import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/marketplace/vendor/widget/listing_card.dart';
 
-class VendorListingsPage extends StatelessWidget {
+class VendorListingsPage extends StatefulWidget {
   const VendorListingsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final uid = AuthService.me?.uid ?? '';
+  State<VendorListingsPage> createState() => _VendorListingsPageState();
+}
 
+class _VendorListingsPageState extends State<VendorListingsPage> {
+  late final Stream<QuerySnapshot> _servicesStream;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = AuthService.me?.uid ?? '';
+    _servicesStream = FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('services')
+        .orderBy('created_at', descending: true)
+        .snapshots();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return AppScaffold(
       appBar: GlassAppBar(
         title: 'My Services',
@@ -40,12 +57,7 @@ class VendorListingsPage extends StatelessWidget {
         ),
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
-            .collection('services')
-            .orderBy('created_at', descending: true)
-            .snapshots(),
+        stream: _servicesStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
@@ -152,7 +164,7 @@ class VendorListingsPage extends StatelessWidget {
   }
 }
 
-class _ListingFetcher extends StatelessWidget {
+class _ListingFetcher extends StatefulWidget {
   final String listingId;
   final String listingType;
   final VoidCallback? onDelete;
@@ -164,19 +176,31 @@ class _ListingFetcher extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final collection = switch (listingType) {
+  State<_ListingFetcher> createState() => _ListingFetcherState();
+}
+
+class _ListingFetcherState extends State<_ListingFetcher> {
+  late final Future<DocumentSnapshot> _listingFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    final collection = switch (widget.listingType) {
       'venue' => 'venues',
       'catering' => 'caterings',
       'decoration' => 'decorations',
       _ => 'venues',
     };
+    _listingFuture = FirebaseFirestore.instance
+        .collection(collection)
+        .doc(widget.listingId)
+        .get();
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance
-          .collection(collection)
-          .doc(listingId)
-          .get(),
+      future: _listingFuture,
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return GlassCardLite(
@@ -199,20 +223,20 @@ class _ListingFetcher extends StatelessWidget {
         }
 
         final data = snapshot.data!.data() as Map<String, dynamic>;
-        data['listing_type'] = listingType;
+        data['listing_type'] = widget.listingType;
 
         return ListingCard(
           listing: data,
-          listingId: listingId,
+          listingId: widget.listingId,
           onTap: () => context.push(
             '/marketplace/vendor/listings/edit',
             extra: {
-              'listing_id': listingId,
-              'listing_type': listingType,
+              'listing_id': widget.listingId,
+              'listing_type': widget.listingType,
               'listing_data': data,
             },
           ),
-          onDelete: onDelete,
+          onDelete: widget.onDelete,
         );
       },
     );

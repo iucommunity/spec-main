@@ -19,6 +19,7 @@ class EventModel {
   List<Collaborator> collaborators;
   String status;
   int? maxTicketsPerUser;
+  int? minAttendancePercent;
   String? venueId;
   String? venueTitle;
   String? cateringId;
@@ -51,6 +52,7 @@ class EventModel {
       this.collaborators = const [],
       this.payType,
       this.maxTicketsPerUser,
+      this.minAttendancePercent,
       this.venueId,
       this.venueTitle,
       this.cateringId,
@@ -87,6 +89,7 @@ class EventModel {
       'longitude': longitude,
       'contract_address': contractAddress,
       'max_tickets_per_user': maxTicketsPerUser,
+      'min_attendance_percent': minAttendancePercent,
     };
   }
 
@@ -116,6 +119,7 @@ class EventModel {
         start: map['start']?.toDate() ?? DateTime.now(),
         end: map['end']?.toDate() ?? DateTime.now(),
         maxTicketsPerUser: map['max_tickets_per_user'],
+        minAttendancePercent: map['min_attendance_percent'],
         budget: (map['budget'] ?? 0).toDouble(),
         imageUrls: List<String>.from(map['image_urls'] ?? []),
         venueId: map['venue_id'],

@@ -332,6 +332,7 @@ class _YeboAiMainState extends State<YeboAiMain> {
                                                         BorderRadius.circular(
                                                             24),
                                                     child: CachedNetworkImage(
+                                                        memCacheHeight: 400,
                                                         imageUrl: chat
                                                             .imageUrls![index],
                                                         placeholder: (context,
@@ -424,7 +425,6 @@ class _YeboAiMainState extends State<YeboAiMain> {
   }
 
   onTapLink(text, href, title) async {
-    print(href);
     href = href ?? '';
     if (href == 'upload_image') {
       AppHelper.setShowLoading(true);
@@ -441,11 +441,11 @@ class _YeboAiMainState extends State<YeboAiMain> {
                 .update({'image_urls': urls});
             _sendMessage('Upload completed', imageUrls: urls);
           } catch (e) {
-            print(e);
+            debugPrint('Image upload error: $e');
           }
         }
       } catch (e) {
-        print(e);
+        debugPrint('Image picker error: $e');
       } finally {
         AppHelper.setShowLoading(false);
       }
@@ -540,7 +540,7 @@ class _YeboAiMainState extends State<YeboAiMain> {
         });
       }
     } catch (e) {
-      print(e);
+      debugPrint('Send message error: $e');
     } finally {
       if (mounted) {
         setState(() {

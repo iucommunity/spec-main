@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
+import 'package:spectraven/core/services/location_service.dart';
 import 'package:spectraven/core/services/vendor_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
@@ -41,8 +42,16 @@ class _CreateListingPageState extends State<CreateListingPage> {
   final _tiktokController = TextEditingController();
   final _priceController = TextEditingController();
   final _capacityController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _cityController = TextEditingController();
+  final _stateController = TextEditingController();
+  final _zipcodeController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
 
+  final LocationService _locationService = LocationService();
   String _priceType = 'perEvent';
+  String _category = 'catering';
   List<XFile> _newImages = [];
   List<String> _existingImageUrls = [];
   bool _isLoading = false;
@@ -52,6 +61,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
     super.initState();
     if (widget.isEditing) {
       _prefillData();
+    } else {
+      // Prefill phone/email from user profile for new listings
+      final user = AuthService.meDetail;
+      _phoneController.text = user?.phoneNumber ?? '';
+      _emailController.text = user?.email ?? '';
     }
   }
 
@@ -71,6 +85,13 @@ class _CreateListingPageState extends State<CreateListingPage> {
       _capacityController.text = data['capacity'].toString();
     }
     _existingImageUrls = List<String>.from(data['image_urls'] ?? []);
+    _addressController.text = data['address'] ?? '';
+    _cityController.text = data['city'] ?? '';
+    _stateController.text = data['state'] ?? '';
+    _zipcodeController.text = data['zip_code'] ?? '';
+    _phoneController.text = data['phone_number'] ?? '';
+    _emailController.text = data['email'] ?? '';
+    _category = data['listing_type'] ?? 'catering';
   }
 
   @override
@@ -83,6 +104,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
     _tiktokController.dispose();
     _priceController.dispose();
     _capacityController.dispose();
+    _addressController.dispose();
+    _cityController.dispose();
+    _stateController.dispose();
+    _zipcodeController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
@@ -102,6 +129,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 16,
           children: [
+            // Category selector (only for new listings)
+            if (!widget.isEditing) ...[
+              _buildLabel('Service Category'),
+              _buildCategorySelector(),
+            ],
+
             // Title
             _buildLabel('Service Title'),
             _buildTextField(_titleController, 'Title'),
@@ -115,6 +148,18 @@ class _CreateListingPageState extends State<CreateListingPage> {
               maxLength: 300,
             ),
 
+            // Service Location
+            _buildLabel('Service Location'),
+            _buildTextField(_addressController, 'Address'),
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(child: _buildTextField(_cityController, 'City')),
+                Expanded(child: _buildTextField(_stateController, 'State')),
+              ],
+            ),
+            _buildTextField(_zipcodeController, 'Zipcode'),
+
             // Images
             _buildLabel('Photos (5-10 images)'),
             _buildImageSection(),
@@ -125,6 +170,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
               _availabilityController,
               'e.g., Mon-Fri 9am-5pm, weekends by request',
             ),
+
+            // Contact
+            _buildLabel('Contact'),
+            _buildTextField(_phoneController, 'Phone Number'),
+            _buildTextField(_emailController, 'Email',
+                keyboardType: TextInputType.emailAddress),
 
             // Links
             _buildLabel('Links (optional)'),
@@ -237,6 +288,62 @@ class _CreateListingPageState extends State<CreateListingPage> {
     );
   }
 
+  Widget _buildCategorySelector() {
+    const categories = [
+      ('catering', 'Catering', Icons.restaurant_rounded),
+      ('venue', 'Venue', Icons.location_city_rounded),
+      ('decoration', 'Decoration', Icons.palette_rounded),
+    ];
+
+    return Row(
+      spacing: 12,
+      children: categories.map((cat) {
+        final isSelected = _category == cat.$1;
+        return Expanded(
+          child: GestureDetector(
+            onTap: () => setState(() => _category = cat.$1),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppColors.primary.withValues(alpha: 0.15)
+                    : AppColors.glassFill,
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                border: Border.all(
+                  color: isSelected
+                      ? AppColors.primary
+                      : AppColors.glassBorder,
+                ),
+              ),
+              child: Column(
+                spacing: 6,
+                children: [
+                  Icon(
+                    cat.$3,
+                    size: 24,
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.textMuted,
+                  ),
+                  Text(
+                    cat.$2,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isSelected
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   // ===== Image Section =====
   Widget _buildImageSection() {
     final totalImages = _existingImageUrls.length + _newImages.length;
@@ -276,6 +383,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
             imageUrl: _existingImageUrls[index],
             width: 100,
             height: 100,
+            memCacheHeight: 200,
+            memCacheWidth: 200,
             fit: BoxFit.cover,
           ),
         ),
@@ -385,6 +494,25 @@ class _CreateListingPageState extends State<CreateListingPage> {
       return;
     }
 
+    if (_addressController.text.isEmpty ||
+        _cityController.text.isEmpty ||
+        _stateController.text.isEmpty ||
+        _zipcodeController.text.isEmpty) {
+      AppHelper.showAlert(
+        context: context,
+        content: 'Please fill in the service address',
+      );
+      return;
+    }
+
+    if (_phoneController.text.isEmpty || _emailController.text.isEmpty) {
+      AppHelper.showAlert(
+        context: context,
+        content: 'Please fill in phone number and email',
+      );
+      return;
+    }
+
     final totalImages = _existingImageUrls.length + _newImages.length;
     if (totalImages == 0) {
       AppHelper.showAlert(
@@ -407,7 +535,22 @@ class _CreateListingPageState extends State<CreateListingPage> {
       }
 
       final allImageUrls = [..._existingImageUrls, ...newUploadedUrls];
-      final user = AuthService.meDetail;
+
+      // Geocode the service address
+      final serviceAddress =
+          '${_addressController.text}, ${_cityController.text}, ${_stateController.text} ${_zipcodeController.text}';
+      final coordinates =
+          await _locationService.getCoordinates(serviceAddress);
+      if (coordinates == null) {
+        if (mounted) {
+          AppHelper.showAlert(
+            context: context,
+            content: 'Could not find the service address. Please check and try again.',
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
 
       if (widget.isEditing) {
         await VendorService.updateVendorListing(
@@ -425,6 +568,15 @@ class _CreateListingPageState extends State<CreateListingPage> {
             'website_url': _websiteController.text,
             'instagram_url': _instagramController.text,
             'tiktok_url': _tiktokController.text,
+            'address': _addressController.text,
+            'city': _cityController.text,
+            'state': _stateController.text,
+            'zip_code': _zipcodeController.text,
+            'full_address': coordinates['full_address'],
+            'latitude': coordinates['latitude'],
+            'longitude': coordinates['longitude'],
+            'phone_number': _phoneController.text,
+            'email': _emailController.text,
           },
         );
       } else {
@@ -434,11 +586,15 @@ class _CreateListingPageState extends State<CreateListingPage> {
           imageUrls: allImageUrls,
           priceType: _priceType,
           price: double.parse(_priceController.text),
-          phoneNumber: user?.phoneNumber ?? '',
-          email: user?.email ?? '',
-          fullAddress: user?.fullAddress ?? '',
-          latitude: user?.latitude ?? 0,
-          longitude: user?.longitude ?? 0,
+          phoneNumber: _phoneController.text,
+          email: _emailController.text,
+          address: _addressController.text,
+          city: _cityController.text,
+          state: _stateController.text,
+          zipCode: _zipcodeController.text,
+          fullAddress: coordinates['full_address'] as String,
+          latitude: coordinates['latitude'] as double,
+          longitude: coordinates['longitude'] as double,
           availability: _availabilityController.text,
           capacity: _capacityController.text.isNotEmpty
               ? int.tryParse(_capacityController.text)
@@ -446,6 +602,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           websiteUrl: _websiteController.text,
           instagramUrl: _instagramController.text,
           tiktokUrl: _tiktokController.text,
+          listingType: _category,
         );
       }
 

@@ -48,6 +48,7 @@ class PrivateEventDetailPage extends StatelessWidget {
                       imageUrl: imageUrl,
                       width: double.infinity,
                       height: 250,
+                      memCacheHeight: 500,
                       fit: BoxFit.cover,
                       errorWidget: (context, url, error) =>
                           const SizedBox.shrink(),

@@ -47,10 +47,8 @@ class _VideoViewerState extends State<VideoViewer> with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused) {
       // App is in the background
       if (controller != null) controller!.pause();
-      print('--------paused');
     } else if (state == AppLifecycleState.resumed) {
       if (controller != null) controller!.play();
-      print('--------resume');
     }
   }
 
@@ -60,7 +58,6 @@ class _VideoViewerState extends State<VideoViewer> with WidgetsBindingObserver {
       controller = VideoPlayerController.networkUrl(
           Uri.parse('https://stream.mux.com/${widget.playbackId}.m3u8'))
         ..initialize().then((_) {
-          print('--initialized');
           if (widget.showLive) {
             if (widget.shouldPlay) controller?.play();
           } else {

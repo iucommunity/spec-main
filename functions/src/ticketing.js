@@ -24,15 +24,46 @@ const createPaymentIntent = onCall(
 
     withAuth(async (request) => {
       const {eventId, ticketId, quantity, newDocId} = request.data;
+
+      // Validate quantity
+      const qty = parseInt(quantity, 10);
+      if (isNaN(qty) || qty < 1 || qty > 100) {
+        throw new HttpsError("invalid-argument", "Invalid quantity");
+      }
+
       const eventDoc = await db.collection("events").doc(eventId).get();
       if (!eventDoc.exists) throw new EventNotFound();
-      const walletAddress = await ensureVirtualWallet(
-          request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
-      );
       const eventData = eventDoc.data();
+
+      // Validate ticketId bounds
+      const tid = parseInt(ticketId, 10);
+      if (isNaN(tid) || tid < 0 || !eventData.tickets || tid >= eventData.tickets.length) {
+        throw new HttpsError("invalid-argument", "Invalid ticket type");
+      }
+
+      // Validate newDocId is a reasonable Firestore ID
+      if (!newDocId || typeof newDocId !== "string" || newDocId.length > 128) {
+        throw new HttpsError("invalid-argument", "Invalid document ID");
+      }
+
+      // Check ticket won't exceed remaining supply
+      const ticketType = eventData.tickets[tid];
+      if (qty > ticketType.quantity) {
+        throw new HttpsError("resource-exhausted", "Not enough tickets available");
+      }
+
       if (eventData.visibility == "private" || eventData.pay_type == "USDC") {
         throw new HttpsError("invalid-argument");
       }
+
+      if (eventData.status !== "editable") {
+        throw new HttpsError("failed-precondition", "Event is not active");
+      }
+
+      const walletAddress = await ensureVirtualWallet(
+          request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
+      );
+
       const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
         apiVersion: "2024-06-20",
       });
@@ -49,22 +80,29 @@ const createPaymentIntent = onCall(
           {customer: customer.id},
           {apiVersion: "2024-06-20"},
       );
+      const price = ticketType.price;
+      const subtotal = price * qty;
+      const serviceFee = subtotal * 0.015; // 1.5% platform service fee
+      const stripeFee = (subtotal + serviceFee) * 0.029 + 0.30; // Stripe 2.9% + $0.30
+      const totalAmount = subtotal + serviceFee + stripeFee;
+      const amountCents = Math.round(totalAmount * 100);
+
       const paymentIntent = await stripe.paymentIntents.create({
-        amount:
-        eventData.tickets[ticketId].price *
-        quantity *
-        100,
+        amount: amountCents,
         currency: "usd",
         customer: customer.id,
         setup_future_usage: "off_session",
         metadata: {
           type: "purchase",
           userId: request.auth.uid,
-          price: eventData.tickets[ticketId].price,
+          price: price,
+          subtotal: subtotal.toFixed(2),
+          serviceFee: serviceFee.toFixed(2),
+          stripeFee: stripeFee.toFixed(2),
           contractAddress: eventData.contract_address,
           walletAddress: walletAddress,
-          ticketId,
-          quantity,
+          ticketId: tid,
+          quantity: qty,
           eventId,
           docId: newDocId,
         },
@@ -74,6 +112,10 @@ const createPaymentIntent = onCall(
         paymentIntentId: paymentIntent.id,
         ephemeralKey: ephemeralKey.secret,
         customer: customer.id,
+        subtotal: subtotal,
+        serviceFee: serviceFee,
+        stripeFee: stripeFee,
+        total: totalAmount,
       };
     }),
 );
@@ -118,7 +160,18 @@ const refundTicket = onCall(
             "Blockchain service unavailable. Please try again later.");
       }
       try {
-        // Stripe refund first — if it fails, no on-chain state changes occur
+        // Mark ticket as refund_pending to prevent double-refund
+        await ticketDoc.ref.update({refund_status: "pending"});
+
+        // Blockchain refund first — on-chain state is the source of truth
+        const tx = await contract.refundTicketsFiat(
+            ticketData.wallet_address,
+            ticketData.ticket_id,
+            ticketData.quantity,
+        );
+        await tx.wait();
+
+        // Stripe refund after blockchain succeeds
         const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
           apiVersion: "2024-06-20",
         });
@@ -126,14 +179,6 @@ const refundTicket = onCall(
           charge: ticketData.charge_id,
           amount: ticketData.actual_amount,
         });
-
-        // Blockchain refund after Stripe succeeds
-        const tx = await contract.refundTicketsFiat(
-            ticketData.wallet_address,
-            ticketData.ticket_id,
-            ticketData.quantity,
-        );
-        await tx.wait();
 
         const batch = db.batch();
         batch.set(
@@ -176,7 +221,7 @@ const refundTicket = onCall(
                 created_at: admin.firestore.FieldValue.serverTimestamp(),
                 read: false,
                 type: "refund",
-                message: `${ticketData.quantity} tickets refunded for ${ticketData.event.name}`,
+                message: `${ticketData.quantity} tickets refunded for '${ticketData.event.name}'`,
                 data: {
                   buyer_id: request.auth.uid,
                   buyer_first_name: buyerData.first_name || "",
@@ -205,6 +250,14 @@ const reserveTicket = onCall(
     {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
     withAuth(async (request) => {
       const {eventId, ticketId, quantity} = request.data;
+
+      // Validate inputs
+      const tid = parseInt(ticketId, 10);
+      const qty = parseInt(quantity, 10);
+      if (isNaN(qty) || qty < 1 || qty > 100) {
+        throw new HttpsError("invalid-argument", "Invalid quantity");
+      }
+
       const eventDoc = await admin
           .firestore()
           .collection("events")
@@ -213,6 +266,15 @@ const reserveTicket = onCall(
       if (!eventDoc.exists) throw new EventNotFound();
       const eventData = eventDoc.data();
       if (eventData.visibility === "private") throw new NotPublicEvent();
+      if (eventData.status !== "editable") {
+        throw new HttpsError("failed-precondition", "Event is not active");
+      }
+
+      // Validate ticketId bounds
+      if (isNaN(tid) || tid < 0 || !eventData.tickets || tid >= eventData.tickets.length) {
+        throw new HttpsError("invalid-argument", "Invalid ticket type");
+      }
+
       const walletAddress = await ensureVirtualWallet(
           request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
       );
@@ -233,8 +295,8 @@ const reserveTicket = onCall(
       try {
         const tx = await contract.reserveTicket(
             walletAddress,
-            ticketId,
-            quantity,
+            tid,
+            qty,
         );
         await tx.wait();
       } catch (e) {
@@ -309,14 +371,32 @@ const chargeTip = onCall(
           throw new HttpsError("not-found", "No payment method on file");
         }
         const paymentMethod = paymentMethods.data[0];
-        await stripe.paymentIntents.create({
+        const tipIntent = await stripe.paymentIntents.create({
           amount: Math.round(amount * 100),
           currency: "usd",
           customer: customer.id,
           payment_method: paymentMethod.id,
           off_session: true,
           confirm: true,
+          metadata: {
+            type: "tip",
+            userId: request.auth.uid,
+          },
         });
+
+        // Write audit trail for the tip
+        await db
+            .collection("users")
+            .doc(request.auth.uid)
+            .collection("transactions")
+            .doc(`tip_${tipIntent.id}`)
+            .set({
+              user_id: request.auth.uid,
+              type: "tip",
+              amount: amount,
+              payment_intent_id: tipIntent.id,
+              created_at: admin.firestore.FieldValue.serverTimestamp(),
+            });
         return;
       } catch (e) {
         logger.error(e);
@@ -331,6 +411,9 @@ const chargeTip = onCall(
 );
 const getTicketQR = onCall(
     withAuth(async (req) => {
+      if (!process.env.QR_SECRET) {
+        throw new HttpsError("internal", "QR service not configured");
+      }
       const ticketId = req.data;
       const ticketDoc = await db
           .collection("users")
@@ -349,6 +432,9 @@ const getTicketQR = onCall(
 );
 const verifyTicketQR = onCall(
     withAuth(async (req) => {
+      if (!process.env.QR_SECRET) {
+        throw new HttpsError("internal", "QR service not configured");
+      }
       const {token, eventId} = req.data;
       const jwt = require("jsonwebtoken");
       let ticketId;
@@ -363,22 +449,28 @@ const verifyTicketQR = onCall(
           throw new HttpsError("invalid-argument", "Invalid QR code");
         }
       }
-      const ticketDoc = await db
+      // Use a Firestore transaction to prevent double-scan race condition
+      const ticketRef = db
           .collection("users")
           .doc(userId)
           .collection("tickets")
-          .doc(ticketId)
-          .get();
-      if (!ticketDoc.exists) {
-        throw new HttpsError("not-found", "Ticket does not exist");
-      }
-      const data = ticketDoc.data();
-      if (data.event.id != eventId) {
-        throw new HttpsError("invalid-argument", "Not this event");
-      }
-      if (data.used) throw new HttpsError("permission-denied", "Already used");
-      await ticketDoc.ref.update({
-        used: true,
+          .doc(ticketId);
+      await db.runTransaction(async (transaction) => {
+        const ticketDoc = await transaction.get(ticketRef);
+        if (!ticketDoc.exists) {
+          throw new HttpsError("not-found", "Ticket does not exist");
+        }
+        const data = ticketDoc.data();
+        if (data.event.id != eventId) {
+          throw new HttpsError("invalid-argument", "Not this event");
+        }
+        if (data.used) {
+          throw new HttpsError("permission-denied", "Already used");
+        }
+        transaction.update(ticketRef, {
+          used: true,
+          used_at: admin.firestore.FieldValue.serverTimestamp(),
+        });
       });
     }),
 );

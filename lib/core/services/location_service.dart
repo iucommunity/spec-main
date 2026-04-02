@@ -12,7 +12,6 @@ class LocationService {
     final url =
         'https://maps.googleapis.com/maps/api/geocode/json?address=${Uri.encodeComponent(address)}&key=$apiKey';
     final response = await http.get(Uri.parse(url));
-    print(response.body);
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
       final results = data['results'] as List;

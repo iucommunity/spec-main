@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:intl/intl.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/core/models/catering_model.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,16 @@ class CateringItem extends StatelessWidget {
       catering.imageUrls.isNotEmpty && catering.imageUrls[0].isNotEmpty
           ? catering.imageUrls[0]
           : null;
+
+  String get _priceLabel {
+    final fmt = NumberFormat.simpleCurrency(name: 'USD');
+    if (catering.priceType == 'perPerson' && catering.pricePerPerson != null) {
+      return 'From ${fmt.format(catering.pricePerPerson)} / person';
+    } else if (catering.pricePerEvent != null) {
+      return 'From ${fmt.format(catering.pricePerEvent)} / event';
+    }
+    return '';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,13 +50,65 @@ class CateringItem extends StatelessWidget {
           Positioned(
               left: 16,
               right: 16,
-              bottom: 16,
-              child: Text(catering.title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  )))
+              bottom: 12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(catering.title,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      )),
+                  if (catering.fullAddress.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(catering.fullAddress,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.7),
+                        )),
+                  ],
+                  if (_priceLabel.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(_priceLabel,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white.withValues(alpha: 0.85),
+                        )),
+                  ],
+                ],
+              )),
+          if (catering.averageRating > 0)
+            Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.star_rounded,
+                          color: Color(0xFFFFB800), size: 18),
+                      const SizedBox(width: 4),
+                      Text(catering.averageRating.toStringAsFixed(1),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          )),
+                      const SizedBox(width: 3),
+                      Text('(${catering.reviewAmount})',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.white.withValues(alpha: 0.7),
+                          )),
+                    ]))),
         ]));
   }
 }

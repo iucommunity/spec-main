@@ -20,8 +20,7 @@ class MyProfilePage extends StatefulWidget {
 
 class MyProfilePageState extends State<MyProfilePage> {
   late Stream userSnapshot;
-  late Future<AggregateQuerySnapshot> eventsThisMonth;
-  late Future<AggregateQuerySnapshot> rating;
+  late Future<AggregateQuerySnapshot> totalEvents;
   late Future<AggregateQuerySnapshot> totalAttendees;
   @override
   void initState() {
@@ -30,17 +29,10 @@ class MyProfilePageState extends State<MyProfilePage> {
         .collection('users')
         .doc(AuthService.me!.uid)
         .snapshots();
-    final now = DateTime.now();
-    final firstDayOfMonth = now.copyWith(day: 1, hour: 0, minute: 0, second: 0);
-    final firstDayOfNextMonth = now.month < 12
-        ? DateTime(now.year, now.month + 1, 1)
-        : DateTime(now.year + 1, 1, 1);
-    eventsThisMonth = FirebaseFirestore.instance
+    totalEvents = FirebaseFirestore.instance
         .collection('events')
-        .where(Filter.and(
-            Filter('start', isGreaterThanOrEqualTo: firstDayOfMonth),
-            Filter('end', isLessThan: firstDayOfNextMonth),
-            Filter('user_id', isEqualTo: AuthService.me?.uid)))
+        .where('user_id', isEqualTo: AuthService.me?.uid)
+        .where('status', whereIn: ['editable', 'finished'])
         .count()
         .get();
     totalAttendees = FirebaseFirestore.instance
@@ -48,11 +40,6 @@ class MyProfilePageState extends State<MyProfilePage> {
         .where(Filter.and(Filter('user_id', isEqualTo: AuthService.me?.uid),
             Filter('visibility', isEqualTo: 'private')))
         .aggregate(sum('total_attendees'))
-        .get();
-    rating = FirebaseFirestore.instance
-        .collection('events')
-        .where('user_id', isEqualTo: AuthService.me?.uid)
-        .aggregate(average('rating'))
         .get();
   }
 
@@ -137,7 +124,7 @@ class MyProfilePageState extends State<MyProfilePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildUserInfo(userData),
-                    _buildEventStatistics(),
+                    _buildEventStatistics(userData),
                     Center(
                       child: GestureDetector(
                         onTap: () {
@@ -244,7 +231,8 @@ class MyProfilePageState extends State<MyProfilePage> {
     );
   }
 
-  Widget _buildEventStatistics() {
+  Widget _buildEventStatistics(Map<String, dynamic> userData) {
+    final avgRating = (userData['average_rating'] ?? 0.0).toDouble();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
@@ -281,29 +269,19 @@ class MyProfilePageState extends State<MyProfilePage> {
             ),
             _buildStatItem(
               'Average Rating',
-              FutureBuilder(
-                future: rating,
-                builder: (context, snapshot) {
-                  return Text(
-                    snapshot.hasData
-                        ? snapshot.data!
-                                .getAverage('rating')
-                                ?.toStringAsFixed(1) ??
-                            '0.0'
-                        : '0.0',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.textPrimary,
-                    ),
-                  );
-                },
+              Text(
+                avgRating.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
             _buildStatItem(
-              'Events This Month',
+              'Total Events',
               FutureBuilder(
-                future: eventsThisMonth,
+                future: totalEvents,
                 builder: (context, snapshot) {
                   return Text(
                     snapshot.hasData ? snapshot.data!.count.toString() : '-',

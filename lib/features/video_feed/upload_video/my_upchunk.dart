@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:dio/dio.dart';
 import 'package:internet_connection_checker_plus/internet_connection_checker_plus.dart';
@@ -40,6 +41,7 @@ class MyUpChunk {
   CancelToken? _currentCancelToken;
   late InternetConnection _internetConnection;
   bool _uploadFailed = false;
+  StreamSubscription<InternetStatus>? _connectionStatusSubscription;
 
   MyUpChunk({
     required this.endPoint,
@@ -72,7 +74,7 @@ class MyUpChunk {
       checkInterval: const Duration(seconds: 3), // Adjust check interval
       useDefaultOptions: true, // Include default checks
     );
-    _internetConnection.onStatusChange.listen(_connectionChanged);
+    _connectionStatusSubscription = _internetConnection.onStatusChange.listen(_connectionChanged);
   }
 
   Uri get _endPointUri => Uri.parse(endPoint);
@@ -145,20 +147,20 @@ class MyUpChunk {
   }
 
   Future<void> startUpload() async {
-    print('----------- [INIT] Starting upload...');
+    debugPrint('----------- [INIT] Starting upload...');
 
     _fileSize = await file.length();
-    print('----------- [INIT] File size: $_fileSize bytes');
+    debugPrint('----------- [INIT] File size: $_fileSize bytes');
 
     _totalChunks = (_fileSize / _chunkByteSize).ceil();
-    print('----------- [INIT] Chunk size: $_chunkByteSize bytes');
-    print('----------- [INIT] Total chunks to upload: $_totalChunks');
+    debugPrint('----------- [INIT] Chunk size: $_chunkByteSize bytes');
+    debugPrint('----------- [INIT] Total chunks to upload: $_totalChunks');
 
     await _getMimeType();
-    print('----------- [INIT] Detected MIME type: $_fileMimeType');
+    debugPrint('----------- [INIT] Detected MIME type: $_fileMimeType');
 
     if (_chunkCount > _totalChunks) {
-      print(
+      debugPrint(
           '----------- [ERROR] chunkStart ($_chunkCount) > totalChunks ($_totalChunks)');
       throw Exception(
           'chunkStart ($_chunkCount) exceeds totalChunks ($_totalChunks)');
@@ -168,12 +170,12 @@ class MyUpChunk {
 
     while (_chunkCount < _totalChunks && !_stopped) {
       if (_paused) {
-        print('----------- [PAUSE] Upload is paused. Waiting...');
+        debugPrint('----------- [PAUSE] Upload is paused. Waiting...');
         await Future.delayed(Duration(milliseconds: 500));
         continue;
       }
       if (_offline) {
-        print('----------- [OFFLINE] Device is offline. Waiting...');
+        debugPrint('----------- [OFFLINE] Device is offline. Waiting...');
         await Future.delayed(Duration(milliseconds: 500));
         continue;
       }
@@ -184,20 +186,20 @@ class MyUpChunk {
 
       while (_attemptCount < attempts) {
         if (_paused || _offline || _stopped) {
-          print(
+          debugPrint(
               '----------- [INTERRUPT] Exiting inner attempt loop due to pause, offline, or stop');
           break;
         }
 
         _attemptCount++;
-        print(
+        debugPrint(
             '----------- [ATTEMPT] Trying chunk $_chunkCount (Attempt $_attemptCount/$attempts)');
 
         if (onAttempt != null) onAttempt!(_chunkCount, _chunkLength);
 
         int rangeStart = _chunkCount * _chunkByteSize;
         int rangeEnd = rangeStart + _chunkLength - 1;
-        print('----------- [CHUNK] Range: $rangeStart - $rangeEnd');
+        debugPrint('----------- [CHUNK] Range: $rangeStart - $rangeEnd');
 
         Map<String, dynamic> putHeaders = {
           'content-range': 'bytes $rangeStart-$rangeEnd/$_fileSize',
@@ -213,7 +215,7 @@ class MyUpChunk {
         });
 
         try {
-          print(
+          debugPrint(
               '----------- [UPLOAD] Sending PUT request for chunk $_chunkCount...');
           final response = await dio.putUri(
             _endPointUri,
@@ -229,17 +231,17 @@ class MyUpChunk {
               double progress = (sentBytes * 100.0) / _fileSize;
               if (onProgress != null && progress < 100.0) {
                 onProgress!(progress);
-                print(
+                debugPrint(
                     '----------- [PROGRESS] Uploaded: ${progress.toStringAsFixed(2)}%');
               }
             },
           );
 
-          print('----------- [RESPONSE] Status Code: ${response.statusCode}');
+          debugPrint('----------- [RESPONSE] Status Code: ${response.statusCode}');
 
           if (successfulChunkUploadCodes.contains(response.statusCode)) {
             _chunkCount++;
-            print(
+            debugPrint(
                 '----------- [SUCCESS] Chunk $_chunkCount uploaded successfully');
 
             if (onProgress != null) {
@@ -247,13 +249,13 @@ class MyUpChunk {
                   (_chunkCount * _chunkByteSize * 100.0) / _fileSize;
               if (_chunkCount == _totalChunks) finalProgress = 100.0;
               onProgress!(finalProgress);
-              print(
+              debugPrint(
                   '----------- [PROGRESS] Updated: ${finalProgress.toStringAsFixed(2)}%');
             }
 
             break; // exit retry loop
           } else if (temporaryErrorCodes.contains(response.statusCode)) {
-            print(
+            debugPrint(
                 '----------- [RETRY] Temporary failure (code ${response.statusCode})');
             if (onAttemptFailure != null) {
               onAttemptFailure!(
@@ -264,7 +266,7 @@ class MyUpChunk {
             }
             await Future.delayed(Duration(seconds: delayBeforeAttempt));
           } else {
-            print(
+            debugPrint(
                 '----------- [FAIL] Permanent failure (code ${response.statusCode}). Aborting upload.');
             _uploadFailed = true;
             if (onError != null) {
@@ -277,9 +279,9 @@ class MyUpChunk {
             return;
           }
         } catch (e) {
-          print('----------- [EXCEPTION] ${e.toString()}');
+          debugPrint('----------- [EXCEPTION] ${e.toString()}');
           if (_attemptCount >= attempts) {
-            print('----------- [FAIL] Max attempts reached. Upload failed.');
+            debugPrint('----------- [FAIL] Max attempts reached. Upload failed.');
             _uploadFailed = true;
             if (onError != null) {
               onError!(
@@ -290,7 +292,7 @@ class MyUpChunk {
             }
             return;
           } else {
-            print('----------- [RETRY] Retrying after exception...');
+            debugPrint('----------- [RETRY] Retrying after exception...');
             if (onAttemptFailure != null) {
               onAttemptFailure!(
                 'Exception during upload. Retrying...',
@@ -305,10 +307,10 @@ class MyUpChunk {
     }
 
     if (_chunkCount == _totalChunks && !_uploadFailed && !_stopped) {
-      print('----------- [DONE] All chunks uploaded.');
+      debugPrint('----------- [DONE] All chunks uploaded.');
       if (onSuccess != null) onSuccess!();
     } else {
-      print('----------- [INCOMPLETE] Upload stopped or failed.');
+      debugPrint('----------- [INCOMPLETE] Upload stopped or failed.');
     }
   }
 
@@ -317,7 +319,13 @@ class MyUpChunk {
     final start = _chunkCount * length;
     _chunk = file.openRead(start, start + length);
     _chunkLength = (start + length <= _fileSize) ? length : _fileSize - start;
-    print(
+    debugPrint(
         '----------- Prepared chunk $_chunkCount from byte $start to ${start + _chunkLength}');
+  }
+
+  /// Cleanup resources when upload is complete or cancelled
+  void dispose() {
+    _connectionStatusSubscription?.cancel();
+    _currentCancelToken?.cancel();
   }
 }
