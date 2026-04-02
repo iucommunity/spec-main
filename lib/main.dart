@@ -26,7 +26,8 @@ void main() async {
   // Global error handling for Flutter framework errors
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
-    debugPrint('Flutter error: ${details.exceptionAsString()}');
+
+    debugPrint('Flutter error!: ${details.exceptionAsString()}');
   };
 
   // Global error handling for async errors
