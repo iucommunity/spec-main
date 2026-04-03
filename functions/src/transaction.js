@@ -14,6 +14,7 @@ const {logger} = require("firebase-functions");
 const relayTransaction = onCall(
     {
       secrets: [PLATFORM_WALLET_PRIVATE_KEY, STRIPE_SECRET_KEY],
+      enforceAppCheck: true,
     },
     withAuth(async (request) => {
       const {
@@ -89,6 +90,7 @@ const relayTransaction = onCall(
     }),
 );
 const generatePermitParams = onCall(
+    {enforceAppCheck: true},
     withAuth(async (req) => {
       const {contractAddress, eventId, ticketId, quantity, walletAddress} = req.data;
 
@@ -163,6 +165,7 @@ const generatePermitParams = onCall(
       };
     }));
 const generateTransactionParams = onCall(
+    {enforceAppCheck: true},
     withAuth(async (req) => {
       const {contractAddress, walletAddress, functionName, params} = req.data;
       const ABI = JSON.parse(
@@ -229,7 +232,7 @@ const generateTransactionParams = onCall(
     }));
 
 const cancelEventDirect = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY], enforceAppCheck: true},
     withAuth(async (request) => {
       const {contractAddress, eventId} = request.data;
 
@@ -309,7 +312,7 @@ const cancelEventDirect = onCall(
 );
 
 const updateTimeDirect = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY], enforceAppCheck: true},
     withAuth(async (request) => {
       const {contractAddress, eventId, start, end} = request.data;
 

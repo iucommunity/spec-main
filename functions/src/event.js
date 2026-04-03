@@ -14,7 +14,7 @@ const {Timestamp} = require("firebase-admin/firestore");
 const {logger} = require("firebase-functions");
 
 const createEvent = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY], enforceAppCheck: true},
     withAuth(async (request) => {
       return handleCreateEvent({
         userId: request.auth.uid,
@@ -26,6 +26,7 @@ const createEvent = onCall(
 );
 
 const updateVenueOfEvent = onCall(
+    {enforceAppCheck: true},
     withAuth(async (request) => {
       const {eventId, venueId, isCustom} = request.data;
 
@@ -58,6 +59,7 @@ const updateVenueOfEvent = onCall(
     }),
 );
 const inviteGuest = onCall(
+    {enforceAppCheck: true},
     withAuth(async (request) => {
       const {eventId, contacts} = request.data;
 
@@ -163,7 +165,7 @@ const inviteGuest = onCall(
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
 const updateDateTime = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY], enforceAppCheck: true},
     withAuth(async (request) => {
       if (!request.auth) throw new UserNotAuthenticated();
       const {eventId, start, end} = request.data;
@@ -193,6 +195,7 @@ const updateDateTime = onCall(
 );
 
 const cancelPrivateEvent = onCall(
+    {enforceAppCheck: true},
     withAuth(async (request) => {
       const {eventId} = request.data;
       const eventDoc = await db.collection("events").doc(eventId).get();
@@ -207,6 +210,7 @@ const cancelPrivateEvent = onCall(
     }),
 );
 const getEventAttendees = onCall(
+    {enforceAppCheck: true},
     withAuth(async (request) => {
       const {eventId} = request.data;
       if (!eventId) throw new HttpsError("invalid-argument", "eventId required");

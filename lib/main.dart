@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,7 @@ import 'package:spectraven/core/utils/localization/localization_manager.dart';
 import 'package:spectraven/firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/connectivity_service.dart';
@@ -42,6 +44,25 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  // Initialize Firebase App Check
+  // Use Debug Provider for testing (emulator + debug builds)
+  // Use PlayIntegrity (Android) / AppAttest (iOS) for production
+  debugPrint('🔍 Initializing App Check...');
+  try {
+    await FirebaseAppCheck.instance.activate(
+      androidProvider: kDebugMode
+          ? AndroidProvider.debug
+          : AndroidProvider.playIntegrity,
+      appleProvider: kDebugMode
+          ? AppleProvider.debug
+          : AppleProvider.appAttest,
+    );
+    debugPrint('✅ App Check initialized successfully (${kDebugMode ? 'DEBUG' : 'PRODUCTION'} mode)');
+  } catch (e) {
+    debugPrint('❌ App Check initialization failed: $e');
+    // Log but don't crash - allow app to continue
+  }
 
   // Parallelize independent initialization
   final results = await Future.wait([
