@@ -1,11 +1,11 @@
 const {onCall} = require("firebase-functions/https");
-const {withAuthAndAppCheck} = require("./common/middleware");
+const {withAuth} = require("./common/middleware");
 const z = require("zod");
 const {InvalidArgumentError} = require("./common/errors");
 const {admin} = require("./common/firebase");
 
 const createProfile = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const schema = z
           .object({
             first_name: z.string().nonempty(),
@@ -39,7 +39,7 @@ const createProfile = onCall(
 );
 
 const updateProfile = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const schema = z
           .object({
             first_name: z.string().nonempty(),

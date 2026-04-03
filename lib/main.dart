@@ -1,8 +1,7 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_size/flutter_keyboard_size.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
@@ -13,7 +12,6 @@ import 'package:spectraven/core/utils/localization/localization_manager.dart';
 import 'package:spectraven/firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/connectivity_service.dart';
@@ -44,26 +42,6 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-
-  // Initialize Firebase App Check
-  // Use DebugProvider for emulator/debug builds
-  // Use PlayIntegrity/AppAttest for production
-  debugPrint('🔍 Building App Check - Debug Mode: $kDebugMode');
-
-  try {
-    await FirebaseAppCheck.instance.activate(
-      androidProvider: kDebugMode
-          ? AndroidProvider.debug
-          : AndroidProvider.playIntegrity,
-      appleProvider: kDebugMode
-          ? AppleProvider.debug
-          : AppleProvider.appAttest,
-    );
-    debugPrint('✅ App Check activated successfully with ${kDebugMode ? 'DEBUG' : 'PRODUCTION'} provider');
-  } catch (e) {
-    debugPrint('❌ App Check activation error: $e');
-    rethrow;
-  }
 
   // Parallelize independent initialization
   final results = await Future.wait([

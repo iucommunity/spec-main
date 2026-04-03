@@ -1,9 +1,9 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuthAndAppCheck} = require("./common/middleware");
+const {withAuth} = require("./common/middleware");
 const {admin} = require("./common/firebase");
 
 const sendContactRequest = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {contact_id} = request.data;
 
       if (!contact_id) {
@@ -77,7 +77,7 @@ const sendContactRequest = onCall(
 );
 
 const processContactRequest = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {id, accept} = request.data;
 
       if (!id || typeof accept !== "boolean") {

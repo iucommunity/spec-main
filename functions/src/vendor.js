@@ -1,5 +1,5 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuthAndAppCheck} = require("./common/middleware");
+const {withAuth} = require("./common/middleware");
 const {admin, db, STRIPE_SECRET_KEY} = require("./common/firebase");
 const {PermissionDenied, InvalidArgumentError} = require("./common/errors");
 const {FieldValue} = require("firebase-admin/firestore");
@@ -20,7 +20,7 @@ const categoryToCollection = {
 // Create vendor profile (Step 1 of registration)
 // =============================================
 const createVendorProfile = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const schema = z.object({
         business_name: z.string().min(1),
         phone: z.string().min(1),
@@ -61,7 +61,7 @@ const createVendorProfile = onCall(
 // Create a vendor listing (Step 5 — Go Live)
 // =============================================
 const createVendorListing = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const schema = z.object({
         title: z.string().min(1),
         description: z.string().min(1).max(300),
@@ -189,7 +189,7 @@ const createVendorListing = onCall(
 // Update a vendor listing
 // =============================================
 const updateVendorListing = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {listing_id, ...updateData} = request.data;
       if (!listing_id) {
         throw new HttpsError("invalid-argument", "listing_id required");
@@ -237,7 +237,7 @@ const updateVendorListing = onCall(
 // Delete a vendor listing
 // =============================================
 const deleteVendorListing = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {listing_id} = request.data;
       if (!listing_id) {
         throw new HttpsError("invalid-argument", "listing_id required");
@@ -295,7 +295,7 @@ const deleteVendorListing = onCall(
 // Create a booking (customer side)
 // =============================================
 const createBooking = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const schema = z.object({
         vendor_id: z.string().min(1),
         event_id: z.string().min(1),
@@ -356,7 +356,7 @@ const createBooking = onCall(
 // =============================================
 const respondToBooking = onCall(
     {secrets: [STRIPE_SECRET_KEY]},
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {booking_id, accept, message} = request.data;
       if (!booking_id || typeof accept !== "boolean") {
         throw new HttpsError("invalid-argument", "booking_id and accept required");
@@ -425,7 +425,7 @@ const respondToBooking = onCall(
 // =============================================
 const getBookingPaymentSheet = onCall(
     {secrets: [STRIPE_SECRET_KEY]},
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {booking_id} = request.data;
       if (!booking_id) {
         throw new HttpsError("invalid-argument", "booking_id required");
@@ -496,7 +496,7 @@ const getBookingPaymentSheet = onCall(
 // =============================================
 const completeBookingPayment = onCall(
     {secrets: [STRIPE_SECRET_KEY]},
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {booking_id} = request.data;
       if (!booking_id) {
         throw new HttpsError("invalid-argument", "booking_id required");
@@ -574,7 +574,7 @@ const completeBookingPayment = onCall(
 // Submit a review for a listing or event
 // =============================================
 const submitReview = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const schema = z.object({
         type: z.enum(["event_review", "service_review"]),
         event_id: z.string().min(1).optional(),

@@ -1,12 +1,12 @@
 const z = require("zod");
 const {InvalidArgumentError} = require("./common/errors");
 const {admin} = require("./common/firebase");
-const {withAuthAndAppCheck} = require("./common/middleware");
+const {withAuth} = require("./common/middleware");
 const {onCall} = require("firebase-functions/https");
 const {logger} = require("firebase-functions");
 
 const addCustomVenue = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const schema = z
           .object({
             title: z.string().nonempty(),

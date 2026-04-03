@@ -1,5 +1,5 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuthAndAppCheck} = require("./common/middleware");
+const {withAuth} = require("./common/middleware");
 const {
   db,
   STRIPE_SECRET_KEY,
@@ -22,7 +22,7 @@ const {logger} = require("firebase-functions");
 const createPaymentIntent = onCall(
     {secrets: [STRIPE_SECRET_KEY, WALLET_ENCRYPTION_KEY]},
 
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {eventId, ticketId, quantity, newDocId} = request.data;
 
       // Validate quantity
@@ -124,7 +124,7 @@ const refundTicket = onCall(
     {
       secrets: [STRIPE_SECRET_KEY, PLATFORM_WALLET_PRIVATE_KEY],
     },
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {ticketId} = request.data;
       const ticketDoc = await db
           .collection("users")
@@ -248,7 +248,7 @@ const refundTicket = onCall(
 
 const reserveTicket = onCall(
     {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {eventId, ticketId, quantity} = request.data;
 
       // Validate inputs
@@ -307,7 +307,7 @@ const reserveTicket = onCall(
 );
 const releaseReservedTicket = onCall(
     {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {eventId} = request.data;
       const eventDoc = await admin
           .firestore()
@@ -346,7 +346,7 @@ const chargeTip = onCall(
     {
       secrets: [STRIPE_SECRET_KEY],
     },
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {amount} = request.data;
       if (!amount || typeof amount !== "number" || amount <= 0 || amount > 1000) {
         throw new HttpsError("invalid-argument", "Invalid tip amount");
@@ -410,7 +410,7 @@ const chargeTip = onCall(
     }),
 );
 const getTicketQR = onCall(
-    withAuthAndAppCheck(async (req) => {
+    withAuth(async (req) => {
       if (!process.env.QR_SECRET) {
         throw new HttpsError("internal", "QR service not configured");
       }
@@ -431,7 +431,7 @@ const getTicketQR = onCall(
     }),
 );
 const verifyTicketQR = onCall(
-    withAuthAndAppCheck(async (req) => {
+    withAuth(async (req) => {
       if (!process.env.QR_SECRET) {
         throw new HttpsError("internal", "QR service not configured");
       }

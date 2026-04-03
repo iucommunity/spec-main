@@ -1,5 +1,5 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuthAndAppCheck} = require("./common/middleware");
+const {withAuth} = require("./common/middleware");
 const z = require("zod");
 const {
   InvalidArgumentError,
@@ -12,7 +12,7 @@ const {FieldValue} = require("firebase-admin/firestore");
 const {getStorage} = require("firebase-admin/storage");
 
 const createVideo = onCall(
-    withAuthAndAppCheck(async (req) => {
+    withAuth(async (req) => {
       const {
         eventId,
         description,
@@ -188,7 +188,7 @@ const createVideo = onCall(
 );
 
 const stopLiveStreaming = onCall(
-    withAuthAndAppCheck(async (req) => {
+    withAuth(async (req) => {
       const {videoId} = req.data;
       const muxClient = new Mux({
         tokenId: process.env.MUX_TOKEN_ID,
@@ -203,7 +203,7 @@ const stopLiveStreaming = onCall(
 );
 
 const addComment = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const schema = z.object({
         comment: z.string().nonempty(),
       });
@@ -249,7 +249,7 @@ const addComment = onCall(
 );
 
 const likeVideo = onCall(
-    withAuthAndAppCheck(async (request) => {
+    withAuth(async (request) => {
       const {videoId} = request.data;
       const [videoDoc, likeDoc] = await db.getAll(
           db.collection("videos").doc(videoId),
@@ -282,7 +282,7 @@ const likeVideo = onCall(
     }),
 );
 const deleteVideo = onCall(
-    withAuthAndAppCheck(async (req) => {
+    withAuth(async (req) => {
       const {videoId} = req.data;
       if (!videoId) throw new InvalidArgumentError();
 
@@ -356,7 +356,7 @@ const deleteVideo = onCall(
 );
 
 const approveVideo = onCall(
-    withAuthAndAppCheck(async (req) => {
+    withAuth(async (req) => {
       const {videoId} = req.data;
       if (!videoId) throw new InvalidArgumentError();
 
@@ -397,7 +397,7 @@ const approveVideo = onCall(
 );
 
 const rejectVideo = onCall(
-    withAuthAndAppCheck(async (req) => {
+    withAuth(async (req) => {
       const {videoId} = req.data;
       if (!videoId) throw new InvalidArgumentError();
 
