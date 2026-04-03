@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_size/flutter_keyboard_size.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
@@ -46,18 +46,24 @@ void main() async {
   );
 
   // Initialize Firebase App Check
-  // Use DebugProvider for testing/emulator, PlayIntegrity for real devices
-  final useDebugProvider = kDebugMode || !kIsWeb; // Force debug on emulator/debug builds
-  debugPrint('🔍 App Check: Using ${useDebugProvider ? 'DEBUG' : 'PRODUCTION'} provider');
+  // Use DebugProvider for emulator/debug builds
+  // Use PlayIntegrity/AppAttest for production
+  debugPrint('🔍 Building App Check - Debug Mode: $kDebugMode');
 
-  await FirebaseAppCheck.instance.activate(
-    androidProvider: useDebugProvider
-        ? AndroidProvider.debug
-        : AndroidProvider.playIntegrity,
-    appleProvider: useDebugProvider
-        ? AppleProvider.debug
-        : AppleProvider.appAttest,
-  );
+  try {
+    await FirebaseAppCheck.instance.activate(
+      androidProvider: kDebugMode
+          ? AndroidProvider.debug
+          : AndroidProvider.playIntegrity,
+      appleProvider: kDebugMode
+          ? AppleProvider.debug
+          : AppleProvider.appAttest,
+    );
+    debugPrint('✅ App Check activated successfully with ${kDebugMode ? 'DEBUG' : 'PRODUCTION'} provider');
+  } catch (e) {
+    debugPrint('❌ App Check activation error: $e');
+    rethrow;
+  }
 
   // Parallelize independent initialization
   final results = await Future.wait([
