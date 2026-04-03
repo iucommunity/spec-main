@@ -1,5 +1,5 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuth} = require("./common/middleware");
+const {withAuth, withAuthAndAppCheck, withAppCheck} = require("./common/middleware");
 const {
   PLATFORM_WALLET_PRIVATE_KEY,
   STRIPE_SECRET_KEY,
@@ -15,7 +15,7 @@ const relayTransaction = onCall(
     {
       secrets: [PLATFORM_WALLET_PRIVATE_KEY, STRIPE_SECRET_KEY],
     },
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       const {
         contractAddress,
         walletAddress,
@@ -89,7 +89,7 @@ const relayTransaction = onCall(
     }),
 );
 const generatePermitParams = onCall(
-    withAuth(async (req) => {
+    withAuthAndAppCheck(async (req) => {
       const {contractAddress, eventId, ticketId, quantity, walletAddress} = req.data;
 
       // Compute amount server-side from event data
@@ -163,7 +163,7 @@ const generatePermitParams = onCall(
       };
     }));
 const generateTransactionParams = onCall(
-    withAuth(async (req) => {
+    withAuthAndAppCheck(async (req) => {
       const {contractAddress, walletAddress, functionName, params} = req.data;
       const ABI = JSON.parse(
           fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
@@ -230,7 +230,7 @@ const generateTransactionParams = onCall(
 
 const cancelEventDirect = onCall(
     {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       const {contractAddress, eventId} = request.data;
 
       const eventDoc = await db.collection("events").doc(eventId).get();
@@ -310,7 +310,7 @@ const cancelEventDirect = onCall(
 
 const updateTimeDirect = onCall(
     {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       const {contractAddress, eventId, start, end} = request.data;
 
       const eventDoc = await db.collection("events").doc(eventId).get();

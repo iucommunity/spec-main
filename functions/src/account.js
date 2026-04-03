@@ -3,24 +3,25 @@ const {db, admin, STRIPE_SECRET_KEY} = require("./common/firebase");
 const {sendEmail} = require("./common/utils");
 const {UserNotFound} = require("./common/errors");
 const {Stripe} = require("stripe");
-const {withAuth} = require("./common/middleware");
+const {withAuth, withAppCheck, withAuthAndAppCheck} = require("./common/middleware");
 
-const sendVerificationEmail = onCall(async (req) => {
-  console.log(req.data);
-  const users = await db
-      .collection("users")
-      .where("email", "==", req.data.email)
-      .get();
-  console.log(users);
-  if (users.empty) throw new UserNotFound();
-  const vcode = Math.floor(Math.random() * 9999)
-      .toString()
-      .padStart(4, "0");
-  await users.docs[0].ref.update({verification_code: vcode});
-  await sendEmail(
-      req.data.email,
-      "Your SpectraVen Verification Code",
-      `<div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #0A0E21; color: #F0F2FF; border-radius: 16px;">
+const sendVerificationEmail = onCall(
+    withAppCheck(async (req) => {
+      console.log(req.data);
+      const users = await db
+          .collection("users")
+          .where("email", "==", req.data.email)
+          .get();
+      console.log(users);
+      if (users.empty) throw new UserNotFound();
+      const vcode = Math.floor(Math.random() * 9999)
+          .toString()
+          .padStart(4, "0");
+      await users.docs[0].ref.update({verification_code: vcode});
+      await sendEmail(
+          req.data.email,
+          "Your SpectraVen Verification Code",
+          `<div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #0A0E21; color: #F0F2FF; border-radius: 16px;">
         <h1 style="color: #4A7DFF; font-size: 24px; margin-bottom: 8px;">Welcome to SpectraVen!</h1>
         <p style="font-size: 16px; line-height: 1.6; color: #F0F2FF;">We're excited to have you on board. To complete your sign-up, please enter the verification code below in the app:</p>
         <div style="text-align: center; margin: 24px 0;">
@@ -30,40 +31,45 @@ const sendVerificationEmail = onCall(async (req) => {
         <hr style="border: none; border-top: 1px solid #1A2340; margin: 24px 0;" />
         <p style="font-size: 14px; color: #8B98C4;">Thank you for joining us,<br/><strong style="color: #4A7DFF;">The SpectraVen Team</strong></p>
       </div>`,
-  );
-});
-const verifyCode = onCall(async (request) => {
-  const {vcode, email} = request.data;
-  const user = await admin.auth().getUserByEmail(email);
-  const userDoc = await db.collection("users").doc(user.uid).get();
-  if (!userDoc.exists) throw new UserNotFound();
-  const userData = userDoc.data();
-  if (!userData.verification_code || userData.verification_code !== vcode) {
-    return false;
-  }
-  await admin.auth().updateUser(user.uid, {emailVerified: true});
-  return true;
-});
-const updatePassword = onCall(async (request) => {
-  const {password, vcode, email} = request.data;
-  const users = await admin
-      .firestore()
-      .collection("users")
-      .where("email", "==", email)
-      .get();
-  if (users.empty) throw new UserNotFound();
-  const userData = users.docs[0].data();
-  if (!userData.verification_code || userData.verification_code !== vcode) {
-    throw new HttpsError("invalid-argument", "Wrong verification code");
-  }
-  await admin.auth().updateUser(users.docs[0].id, {password: password});
-});
+      );
+    }),
+);
+const verifyCode = onCall(
+    withAppCheck(async (request) => {
+      const {vcode, email} = request.data;
+      const user = await admin.auth().getUserByEmail(email);
+      const userDoc = await db.collection("users").doc(user.uid).get();
+      if (!userDoc.exists) throw new UserNotFound();
+      const userData = userDoc.data();
+      if (!userData.verification_code || userData.verification_code !== vcode) {
+        return false;
+      }
+      await admin.auth().updateUser(user.uid, {emailVerified: true});
+      return true;
+    }),
+);
+const updatePassword = onCall(
+    withAppCheck(async (request) => {
+      const {password, vcode, email} = request.data;
+      const users = await admin
+          .firestore()
+          .collection("users")
+          .where("email", "==", email)
+          .get();
+      if (users.empty) throw new UserNotFound();
+      const userData = users.docs[0].data();
+      if (!userData.verification_code || userData.verification_code !== vcode) {
+        throw new HttpsError("invalid-argument", "Wrong verification code");
+      }
+      await admin.auth().updateUser(users.docs[0].id, {password: password});
+    }),
+);
 
 const getLoginLink = onCall(
     {
       secrets: [STRIPE_SECRET_KEY],
     },
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       const userDoc = await admin
           .firestore()
           .collection("users")
@@ -83,7 +89,7 @@ const getOnboardingLink = onCall(
     {
       secrets: [STRIPE_SECRET_KEY],
     },
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       const userDoc = await admin
           .firestore()
           .collection("users")

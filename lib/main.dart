@@ -12,6 +12,7 @@ import 'package:spectraven/core/utils/localization/localization_manager.dart';
 import 'package:spectraven/firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/connectivity_service.dart';
@@ -41,6 +42,17 @@ void main() async {
   // Firebase must init first (other services depend on it)
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // Initialize Firebase App Check
+  // Use DebugProvider for emulator/debug, PlayIntegrity for real devices
+  await FirebaseAppCheck.instance.activate(
+    androidProvider: kDebugMode
+        ? AndroidProvider.debug
+        : AndroidProvider.playIntegrity,
+    appleProvider: kDebugMode
+        ? AppleProvider.debug
+        : AppleProvider.appAttest,
   );
 
   // Parallelize independent initialization

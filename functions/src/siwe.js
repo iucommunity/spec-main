@@ -1,11 +1,11 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuth} = require("./common/middleware");
+const {withAuth, withAuthAndAppCheck, withAppCheck} = require("./common/middleware");
 const {db} = require("./common/firebase");
 const {UserNotFound} = require("./common/errors");
 const {generateNonce, SiweMessage} = require("siwe");
 
 const getNonce = onCall(
-    withAuth(async (req) => {
+    withAuthAndAppCheck(async (req) => {
       const userDoc = await db.collection("users").doc(req.auth.uid).get();
       if (!userDoc.exists) throw new UserNotFound();
       let nonce = userDoc.data().nonce;
@@ -17,7 +17,7 @@ const getNonce = onCall(
     }),
 );
 const getSession = onCall(
-    withAuth(async (req) => {
+    withAuthAndAppCheck(async (req) => {
       const userDoc = await db.collection("users").doc(req.auth.uid).get();
       if (!userDoc.exists) throw new UserNotFound();
       return {
@@ -27,7 +27,7 @@ const getSession = onCall(
     }),
 );
 const verify = onCall(
-    withAuth(async (req) => {
+    withAuthAndAppCheck(async (req) => {
       const userDoc = await db.collection("users").doc(req.auth.uid).get();
       if (!userDoc.exists) throw new UserNotFound();
       const userData = userDoc.data();

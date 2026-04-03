@@ -14,6 +14,50 @@ function withAuth(handler) {
   };
 }
 
+/**
+ * Middleware to verify App Check tokens
+ * Enforces that all requests have valid App Check tokens
+ */
+function withAppCheck(handler) {
+  return async (req) => {
+    const appCheckToken = req.header("X-Firebase-AppCheck");
+
+    if (!appCheckToken) {
+      throw new HttpsError(
+          "failed-precondition",
+          "App Check token is missing"
+      );
+    }
+
+    try {
+      // Verify the App Check token
+      const {admin} = require("./firebase");
+      const decodedToken = await admin.appCheck().verifyIdToken(appCheckToken);
+
+      // Token is valid, attach it to req for reference if needed
+      req.appCheckToken = decodedToken;
+
+      return handler(req);
+    } catch (error) {
+      console.error("App Check verification failed:", error.message);
+      throw new HttpsError(
+          "failed-precondition",
+          "Invalid App Check token"
+      );
+    }
+  };
+}
+
+/**
+ * Middleware to combine both Auth and App Check
+ * Use this for functions that require both authentication and app check
+ */
+function withAuthAndAppCheck(handler) {
+  return withAppCheck(withAuth(handler));
+}
+
 module.exports = {
   withAuth,
+  withAppCheck,
+  withAuthAndAppCheck,
 };

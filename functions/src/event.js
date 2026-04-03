@@ -1,5 +1,5 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuth} = require("./common/middleware");
+const {withAuth, withAuthAndAppCheck} = require("./common/middleware");
 const {PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY, db, admin} = require("./common/firebase");
 const {handleCreateEvent} = require("./services/event");
 const {
@@ -15,7 +15,7 @@ const {logger} = require("firebase-functions");
 
 const createEvent = onCall(
     {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY]},
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       return handleCreateEvent({
         userId: request.auth.uid,
         eventData: request.data,
@@ -26,7 +26,7 @@ const createEvent = onCall(
 );
 
 const updateVenueOfEvent = onCall(
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       const {eventId, venueId, isCustom} = request.data;
 
       const [eventDoc, venueDoc] = await db.getAll(
@@ -58,7 +58,7 @@ const updateVenueOfEvent = onCall(
     }),
 );
 const inviteGuest = onCall(
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       const {eventId, contacts} = request.data;
 
       if (!Array.isArray(contacts) || contacts.length === 0) {
@@ -164,7 +164,7 @@ const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
 const updateDateTime = onCall(
     {secrets: [PLATFORM_WALLET_PRIVATE_KEY]},
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       if (!request.auth) throw new UserNotAuthenticated();
       const {eventId, start, end} = request.data;
       const eventDoc = await db.collection("events").doc(eventId).get();
@@ -193,7 +193,7 @@ const updateDateTime = onCall(
 );
 
 const cancelPrivateEvent = onCall(
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       const {eventId} = request.data;
       const eventDoc = await db.collection("events").doc(eventId).get();
       if (!eventDoc.exists) {
@@ -207,7 +207,7 @@ const cancelPrivateEvent = onCall(
     }),
 );
 const getEventAttendees = onCall(
-    withAuth(async (request) => {
+    withAuthAndAppCheck(async (request) => {
       const {eventId} = request.data;
       if (!eventId) throw new HttpsError("invalid-argument", "eventId required");
 
