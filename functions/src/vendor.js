@@ -1,5 +1,5 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuth, withAuthAndAppCheck, withAppCheck} = require("./common/middleware");
+const {withAuthAndAppCheck} = require("./common/middleware");
 const {admin, db, STRIPE_SECRET_KEY} = require("./common/firebase");
 const {PermissionDenied, InvalidArgumentError} = require("./common/errors");
 const {FieldValue} = require("firebase-admin/firestore");

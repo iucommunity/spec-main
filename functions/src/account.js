@@ -3,7 +3,7 @@ const {db, admin, STRIPE_SECRET_KEY} = require("./common/firebase");
 const {sendEmail} = require("./common/utils");
 const {UserNotFound} = require("./common/errors");
 const {Stripe} = require("stripe");
-const {withAuth, withAppCheck, withAuthAndAppCheck} = require("./common/middleware");
+const {withAppCheck, withAuthAndAppCheck} = require("./common/middleware");
 
 const sendVerificationEmail = onCall(
     withAppCheck(async (req) => {

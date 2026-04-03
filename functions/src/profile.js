@@ -1,5 +1,5 @@
 const {onCall} = require("firebase-functions/https");
-const {withAuth, withAuthAndAppCheck, withAppCheck} = require("./common/middleware");
+const {withAuthAndAppCheck} = require("./common/middleware");
 const z = require("zod");
 const {InvalidArgumentError} = require("./common/errors");
 const {admin} = require("./common/firebase");

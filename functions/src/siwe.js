@@ -1,5 +1,5 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuth, withAuthAndAppCheck, withAppCheck} = require("./common/middleware");
+const {withAuthAndAppCheck} = require("./common/middleware");
 const {db} = require("./common/firebase");
 const {UserNotFound} = require("./common/errors");
 const {generateNonce, SiweMessage} = require("siwe");

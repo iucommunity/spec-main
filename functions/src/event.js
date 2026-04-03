@@ -1,5 +1,5 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuth, withAuthAndAppCheck} = require("./common/middleware");
+const {withAuthAndAppCheck} = require("./common/middleware");
 const {PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY, db, admin} = require("./common/firebase");
 const {handleCreateEvent} = require("./services/event");
 const {

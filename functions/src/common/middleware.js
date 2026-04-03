@@ -1,6 +1,12 @@
 const {HttpsError} = require("firebase-functions/https");
 const {UserNotAuthenticated} = require("./errors");
 
+/**
+ * Middleware to verify user authentication
+ * Enforces that requests have valid auth tokens and verified emails
+ * @param {Function} handler - The request handler function
+ * @return {Function} Wrapped handler that verifies authentication
+ */
 function withAuth(handler) {
   return async (req) => {
     if (!req.auth) {
@@ -17,6 +23,8 @@ function withAuth(handler) {
 /**
  * Middleware to verify App Check tokens
  * Enforces that all requests have valid App Check tokens
+ * @param {Function} handler - The request handler function
+ * @return {Function} Wrapped handler that verifies App Check tokens
  */
 function withAppCheck(handler) {
   return async (req) => {
@@ -51,6 +59,8 @@ function withAppCheck(handler) {
 /**
  * Middleware to combine both Auth and App Check
  * Use this for functions that require both authentication and app check
+ * @param {Function} handler - The request handler function
+ * @return {Function} Wrapped handler that verifies both Auth and App Check
  */
 function withAuthAndAppCheck(handler) {
   return withAppCheck(withAuth(handler));

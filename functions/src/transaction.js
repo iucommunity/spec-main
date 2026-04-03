@@ -1,5 +1,5 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
-const {withAuth, withAuthAndAppCheck, withAppCheck} = require("./common/middleware");
+const {withAuthAndAppCheck} = require("./common/middleware");
 const {
   PLATFORM_WALLET_PRIVATE_KEY,
   STRIPE_SECRET_KEY,

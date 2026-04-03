@@ -1,7 +1,7 @@
 const z = require("zod");
 const {InvalidArgumentError} = require("./common/errors");
 const {admin} = require("./common/firebase");
-const {withAuth, withAuthAndAppCheck, withAppCheck} = require("./common/middleware");
+const {withAuthAndAppCheck} = require("./common/middleware");
 const {onCall} = require("firebase-functions/https");
 const {logger} = require("firebase-functions");
 
