@@ -1,7 +1,8 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show kDebugMode, debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_size/flutter_keyboard_size.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
@@ -45,12 +46,15 @@ void main() async {
   );
 
   // Initialize Firebase App Check
-  // Use DebugProvider for emulator/debug, PlayIntegrity for real devices
+  // Use DebugProvider for testing/emulator, PlayIntegrity for real devices
+  final useDebugProvider = kDebugMode || !kIsWeb; // Force debug on emulator/debug builds
+  debugPrint('🔍 App Check: Using ${useDebugProvider ? 'DEBUG' : 'PRODUCTION'} provider');
+
   await FirebaseAppCheck.instance.activate(
-    androidProvider: kDebugMode
+    androidProvider: useDebugProvider
         ? AndroidProvider.debug
         : AndroidProvider.playIntegrity,
-    appleProvider: kDebugMode
+    appleProvider: useDebugProvider
         ? AppleProvider.debug
         : AppleProvider.appAttest,
   );

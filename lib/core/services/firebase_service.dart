@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -138,11 +139,14 @@ class FirebaseService {
 
   static Future<String> getStripeLoginLink() async {
     try {
+      debugPrint('📞 Calling cloud function: getLoginLink');
       HttpsCallableResult result = await FirebaseFunctions.instance
           .httpsCallable('getLoginLink')
           .call({'user_id': _getUserId()});
+      debugPrint('✅ getLoginLink success');
       return result.data;
     } catch (e) {
+      debugPrint('❌ getLoginLink error: $e');
       return '';
     }
   }

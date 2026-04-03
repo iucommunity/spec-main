@@ -4,7 +4,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, debugPrint;
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -144,16 +144,30 @@ class AuthService {
   }
 
   static Future<void> sendVerificationEmail(String email) async {
-    await FirebaseFunctions.instance
-        .httpsCallable('sendVerificationEmail')
-        .call({'email': email});
+    debugPrint('📞 Calling cloud function: sendVerificationEmail (email: $email)');
+    try {
+      await FirebaseFunctions.instance
+          .httpsCallable('sendVerificationEmail')
+          .call({'email': email});
+      debugPrint('✅ sendVerificationEmail success');
+    } catch (e) {
+      debugPrint('❌ sendVerificationEmail error: $e');
+      rethrow;
+    }
   }
 
   static Future<bool> verifyCode(String code, String email) async {
-    HttpsCallableResult result = await FirebaseFunctions.instance
-        .httpsCallable('verifyCode')
-        .call({'vcode': code, 'email': email});
-    return result.data;
+    debugPrint('📞 Calling cloud function: verifyCode (email: $email, code: $code)');
+    try {
+      HttpsCallableResult result = await FirebaseFunctions.instance
+          .httpsCallable('verifyCode')
+          .call({'vcode': code, 'email': email});
+      debugPrint('✅ verifyCode success');
+      return result.data;
+    } catch (e) {
+      debugPrint('❌ verifyCode error: $e');
+      rethrow;
+    }
   }
 
   /// Checks if the current user has completed their profile.
@@ -180,12 +194,19 @@ class AuthService {
 
   static Future<void> updatePassword(
       String password, String email, String vcode) async {
-    await FirebaseFunctions.instance
-        .httpsCallable('updatePassword')
-        .call(<String, dynamic>{
-      'email': email,
-      'password': password,
-      'vcode': vcode
-    });
+    debugPrint('📞 Calling cloud function: updatePassword (email: $email)');
+    try {
+      await FirebaseFunctions.instance
+          .httpsCallable('updatePassword')
+          .call(<String, dynamic>{
+        'email': email,
+        'password': password,
+        'vcode': vcode
+      });
+      debugPrint('✅ updatePassword success');
+    } catch (e) {
+      debugPrint('❌ updatePassword error: $e');
+      rethrow;
+    }
   }
 }
