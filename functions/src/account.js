@@ -6,7 +6,6 @@ const {Stripe} = require("stripe");
 const {withAuth} = require("./common/middleware");
 
 const sendVerificationEmail = onCall({enforceAppCheck: true}, async (req) => {
-  console.log(req.data);
   const users = await db
       .collection("users")
       .where("email", "==", req.data.email)

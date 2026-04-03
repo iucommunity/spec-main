@@ -59,6 +59,26 @@ void main() async {
           : AppleProvider.appAttest,
     );
     debugPrint('✅ App Check initialized successfully (${kDebugMode ? 'DEBUG' : 'PRODUCTION'} mode)');
+
+    // Enable token auto-refresh to keep tokens valid
+    await FirebaseAppCheck.instance.setTokenAutoRefreshEnabled(true);
+    debugPrint('✅ App Check token auto-refresh enabled');
+
+    // Get current token to verify it's working
+    try {
+      final token = await FirebaseAppCheck.instance.getToken();
+      if (token != null) {
+        debugPrint('🔑 App Check token obtained (length: ${token.length})');
+        debugPrint('🔑 Token preview: ${token.substring(0, 50)}...');
+      } else {
+        debugPrint('⚠️ App Check token is null');
+      }
+    } catch (e) {
+      debugPrint('⚠️ Could not get App Check token: $e');
+    }
+
+    // Give App Check a moment to be ready before making cloud function calls
+    await Future.delayed(const Duration(milliseconds: 500));
   } catch (e) {
     debugPrint('❌ App Check initialization failed: $e');
     // Log but don't crash - allow app to continue

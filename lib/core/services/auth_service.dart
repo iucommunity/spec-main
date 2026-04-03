@@ -3,8 +3,9 @@ import 'dart:math';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, debugPrint;
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -144,16 +145,58 @@ class AuthService {
   }
 
   static Future<void> sendVerificationEmail(String email) async {
-    await FirebaseFunctions.instance
-        .httpsCallable('sendVerificationEmail')
-        .call({'email': email});
+    debugPrint('📞 Calling sendVerificationEmail for: $email');
+
+    // Get and log App Check token
+    try {
+      final token = await FirebaseAppCheck.instance.getToken();
+      if (token != null) {
+        debugPrint('🔑 App Check token ready (length: ${token.length})');
+        debugPrint('🔑 Token: ${token.substring(0, 50)}...');
+      } else {
+        debugPrint('⚠️ App Check token is null');
+      }
+    } catch (e) {
+      debugPrint('⚠️ Error getting App Check token: $e');
+    }
+
+    try {
+      await FirebaseFunctions.instance
+          .httpsCallable('sendVerificationEmail')
+          .call({'email': email});
+      debugPrint('✅ sendVerificationEmail success');
+    } catch (e) {
+      debugPrint('❌ sendVerificationEmail error: $e');
+      rethrow;
+    }
   }
 
   static Future<bool> verifyCode(String code, String email) async {
-    HttpsCallableResult result = await FirebaseFunctions.instance
-        .httpsCallable('verifyCode')
-        .call({'vcode': code, 'email': email});
-    return result.data;
+    debugPrint('📞 Calling verifyCode for: $email');
+
+    // Get and log App Check token
+    try {
+      final token = await FirebaseAppCheck.instance.getToken();
+      if (token != null) {
+        debugPrint('🔑 App Check token ready (length: ${token.length})');
+        debugPrint('🔑 Token: ${token.substring(0, 50)}...');
+      } else {
+        debugPrint('⚠️ App Check token is null');
+      }
+    } catch (e) {
+      debugPrint('⚠️ Error getting App Check token: $e');
+    }
+
+    try {
+      HttpsCallableResult result = await FirebaseFunctions.instance
+          .httpsCallable('verifyCode')
+          .call({'vcode': code, 'email': email});
+      debugPrint('✅ verifyCode success');
+      return result.data;
+    } catch (e) {
+      debugPrint('❌ verifyCode error: $e');
+      rethrow;
+    }
   }
 
   /// Checks if the current user has completed their profile.
