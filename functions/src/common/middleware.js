@@ -10,6 +10,9 @@ const {UserNotAuthenticated} = require("./errors");
  * This middleware only checks:
  * 1. User is authenticated
  * 2. User's email is verified
+ *
+ * @param {Function} handler - The request handler function to wrap
+ * @return {Function} Wrapped handler that verifies authentication and email
  */
 function withAuth(handler) {
   return async (req) => {
