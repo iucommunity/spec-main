@@ -39,6 +39,8 @@
 	<false/>
 	<key>GIDClientID</key>
 	<string>1039792030799-atv1q12o3cq100asbjnlaplukqlg1jkg.apps.googleusercontent.com</string>
+	<key>FirebaseAppCheckDebugToken</key>
+	<string>DEBUG</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCalendarsUsageDescription</key>
