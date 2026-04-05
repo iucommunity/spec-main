@@ -7,7 +7,6 @@ import 'package:spectraven/features/auth/login/widget/sso_buttons.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/core/services/push_notification_service.dart';
 import 'package:spectraven/features/auth/login/widget/push_to_register_button.dart';
 import 'package:spectraven/features/auth/login/widget/title_widget.dart';
 import 'package:iconly/iconly.dart';

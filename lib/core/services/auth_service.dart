@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -13,6 +14,7 @@ import 'package:spectraven/core/models/user_model.dart';
 
 class AuthService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
+
   static final GoogleSignIn _googleSignIn = GoogleSignIn(
     clientId: defaultTargetPlatform == TargetPlatform.iOS
         ? '1039792030799-atv1q12o3cq100asbjnlaplukqlg1jkg.apps.googleusercontent.com'
@@ -161,9 +163,8 @@ class AuthService {
     }
 
     try {
-      await FirebaseFunctions.instance
-          .httpsCallable('sendVerificationEmail')
-          .call({'email': email});
+      final callable = FirebaseFunctions.instance.httpsCallable('sendVerificationEmail');
+      await callable.call({'email': email});
       debugPrint('✅ sendVerificationEmail success');
     } catch (e) {
       debugPrint('❌ sendVerificationEmail error: $e');
@@ -188,9 +189,8 @@ class AuthService {
     }
 
     try {
-      HttpsCallableResult result = await FirebaseFunctions.instance
-          .httpsCallable('verifyCode')
-          .call({'vcode': code, 'email': email});
+      final callable = FirebaseFunctions.instance.httpsCallable('verifyCode');
+      HttpsCallableResult result = await callable.call({'vcode': code, 'email': email});
       debugPrint('✅ verifyCode success');
       return result.data;
     } catch (e) {

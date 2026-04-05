@@ -33,7 +33,6 @@ mixin LoginViewMixin on State<LoginView> {
       } else {
         if (mounted) {
           final route = await AuthService.getPostLoginRoute();
-          PushNotificationService.instance.saveToken();
           if (mounted) context.go(route);
         }
       }

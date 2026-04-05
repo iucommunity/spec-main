@@ -12,7 +12,6 @@ import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/core/models/user_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/location_service.dart';
-import 'package:spectraven/core/services/push_notification_service.dart';
 import 'package:spectraven/core/services/user_service.dart';
 import 'package:country_state_city/country_state_city.dart'
     as country_state_city;

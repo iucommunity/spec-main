@@ -70,7 +70,6 @@ mixin VerifyViewMixin on State<VerifyView> {
         // see the updated emailVerified claim.
         await AuthService.me?.reload();
         await AuthService.me?.getIdToken(true);
-        PushNotificationService.instance.saveToken();
         final route = await AuthService.getPostLoginRoute();
         if (mounted) context.go(route);
       } else {

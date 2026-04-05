@@ -17,7 +17,6 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/connectivity_service.dart';
-import 'package:spectraven/core/services/push_notification_service.dart';
 import 'package:spectraven/core/utils/router/router_manager.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:go_router/go_router.dart';
@@ -90,17 +89,15 @@ void main() async {
     EasyLocalization.ensureInitialized(),
     ConnectivityService.instance.init(),
     SharedPreferences.getInstance(),
-    PushNotificationService.instance.init(),
   ]);
 
   // Extract results with named variables to avoid magic indices
   final sharedPreferences = results[3] as SharedPreferences;
 
-  // Check profile completion for logged-in users & save FCM token
+  // Check profile completion for logged-in users
   String? initialRoute;
   if (FirebaseAuth.instance.currentUser != null) {
     initialRoute = await AuthService.getPostLoginRoute();
-    PushNotificationService.instance.saveToken();
   }
 
   Stripe.publishableKey = dotenv.env['STRIPE_PUBLISHABLE_KEY']!;

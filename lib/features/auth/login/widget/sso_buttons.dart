@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:spectraven/common/components/new/sso_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
-import 'package:spectraven/core/services/push_notification_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 
@@ -121,7 +120,6 @@ class SSOButtons extends StatelessWidget {
       AppHelper.setShowLoading(false);
       if (user != null) {
         final route = await AuthService.getPostLoginRoute();
-        PushNotificationService.instance.saveToken();
         if (context.mounted) context.go(route);
       }
     } on PlatformException catch (e) {
@@ -167,7 +165,6 @@ class SSOButtons extends StatelessWidget {
       AppHelper.setShowLoading(false);
       if (user != null) {
         final route = await AuthService.getPostLoginRoute();
-        PushNotificationService.instance.saveToken();
         if (context.mounted) context.go(route);
       }
     } catch (e) {
@@ -187,7 +184,6 @@ class SSOButtons extends StatelessWidget {
       AppHelper.setShowLoading(false);
       if (user != null) {
         final route = await AuthService.getPostLoginRoute();
-        PushNotificationService.instance.saveToken();
         if (context.mounted) context.go(route);
       }
     } catch (e) {

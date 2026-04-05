@@ -140,7 +140,6 @@ mixin DetailMixin on State<ProfileCompletePage> {
             UserModel.fromJson(snapshot.data()!, snapshot.id);
       }
       if (!mounted) return;
-      PushNotificationService.instance.saveToken();
       context.go('/my_events');
     } on Exception catch (e) {
       debugPrint('createProfile error: $e');
