@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "1039792030799-tu5ng7h75qeectg47tqme6mmjtofpvpc.apps.googleusercontent.com",
+          "client_id": "1039792030799-5ei9pkjjg7pfv80p8vcdl25phbiudkld.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.spectraven.spectraven",
-            "certificate_hash": "73bdeadb20327f15b1c4be51bd91e55846951ef3"
+            "certificate_hash": "f65e2b435697fae6405942ff75a112358c1aab93"
           }
         },
         {

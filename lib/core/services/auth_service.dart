@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:crypto/crypto.dart';
@@ -149,77 +148,27 @@ class AuthService {
   static Future<void> sendVerificationEmail(String email) async {
     debugPrint('📞 Calling sendVerificationEmail for: $email');
 
-    final callable = FirebaseFunctions.instance.httpsCallable('sendVerificationEmail');
-
-    if (Platform.isIOS) {
-      // iOS workaround: Add small delay to let Swift Concurrency context initialize
-      await Future.delayed(const Duration(milliseconds: 50));
-      try {
-        await callable.call({'email': email}).timeout(
-          const Duration(seconds: 30),
-        );
-        debugPrint('✅ sendVerificationEmail success');
-      } catch (e) {
-        debugPrint('⚠️ sendVerificationEmail first attempt failed, retrying: $e');
-        // Retry once if fails on iOS
-        await Future.delayed(const Duration(milliseconds: 100));
-        try {
-          await callable.call({'email': email});
-          debugPrint('✅ sendVerificationEmail success on retry');
-        } catch (retryError) {
-          debugPrint('❌ sendVerificationEmail failed on retry: $retryError');
-          rethrow;
-        }
-      }
-    } else {
-      // Android - works normally
-      try {
-        await callable.call({'email': email});
-        debugPrint('✅ sendVerificationEmail success');
-      } catch (e) {
-        debugPrint('❌ sendVerificationEmail error: $e');
-        rethrow;
-      }
+    try {
+      final callable = FirebaseFunctions.instance.httpsCallable('sendVerificationEmail');
+      await callable.call({'email': email});
+      debugPrint('✅ sendVerificationEmail success');
+    } catch (e) {
+      debugPrint('❌ sendVerificationEmail error: $e');
+      rethrow;
     }
   }
 
   static Future<bool> verifyCode(String code, String email) async {
     debugPrint('📞 Calling verifyCode for: $email');
 
-    final callable = FirebaseFunctions.instance.httpsCallable('verifyCode');
-
-    if (Platform.isIOS) {
-      // iOS workaround: Add small delay to let Swift Concurrency context initialize
-      await Future.delayed(const Duration(milliseconds: 50));
-      try {
-        final result = await callable.call({'vcode': code, 'email': email}).timeout(
-          const Duration(seconds: 30),
-        );
-        debugPrint('✅ verifyCode success');
-        return result.data;
-      } catch (e) {
-        debugPrint('⚠️ verifyCode first attempt failed, retrying: $e');
-        // Retry once if fails on iOS
-        await Future.delayed(const Duration(milliseconds: 100));
-        try {
-          final result = await callable.call({'vcode': code, 'email': email});
-          debugPrint('✅ verifyCode success on retry');
-          return result.data;
-        } catch (retryError) {
-          debugPrint('❌ verifyCode failed on retry: $retryError');
-          rethrow;
-        }
-      }
-    } else {
-      // Android - works normally
-      try {
-        final result = await callable.call({'vcode': code, 'email': email});
-        debugPrint('✅ verifyCode success');
-        return result.data;
-      } catch (e) {
-        debugPrint('❌ verifyCode error: $e');
-        rethrow;
-      }
+    try {
+      final callable = FirebaseFunctions.instance.httpsCallable('verifyCode');
+      HttpsCallableResult result = await callable.call({'vcode': code, 'email': email});
+      debugPrint('✅ verifyCode success');
+      return result.data;
+    } catch (e) {
+      debugPrint('❌ verifyCode error: $e');
+      rethrow;
     }
   }
 
