@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, debugPrint;
 import 'package:flutter/services.dart';
@@ -149,53 +149,77 @@ class AuthService {
   static Future<void> sendVerificationEmail(String email) async {
     debugPrint('📞 Calling sendVerificationEmail for: $email');
 
-    // Get and log App Check token
-    try {
-      final token = await FirebaseAppCheck.instance.getToken();
-      if (token != null) {
-        debugPrint('🔑 App Check token ready (length: ${token.length})');
-        debugPrint('🔑 Token: ${token.substring(0, 50)}...');
-      } else {
-        debugPrint('⚠️ App Check token is null');
-      }
-    } catch (e) {
-      debugPrint('⚠️ Error getting App Check token: $e');
-    }
+    final callable = FirebaseFunctions.instance.httpsCallable('sendVerificationEmail');
 
-    try {
-      final callable = FirebaseFunctions.instance.httpsCallable('sendVerificationEmail');
-      await callable.call({'email': email});
-      debugPrint('✅ sendVerificationEmail success');
-    } catch (e) {
-      debugPrint('❌ sendVerificationEmail error: $e');
-      rethrow;
+    if (Platform.isIOS) {
+      // iOS workaround: Add small delay to let Swift Concurrency context initialize
+      await Future.delayed(const Duration(milliseconds: 50));
+      try {
+        await callable.call({'email': email}).timeout(
+          const Duration(seconds: 30),
+        );
+        debugPrint('✅ sendVerificationEmail success');
+      } catch (e) {
+        debugPrint('⚠️ sendVerificationEmail first attempt failed, retrying: $e');
+        // Retry once if fails on iOS
+        await Future.delayed(const Duration(milliseconds: 100));
+        try {
+          await callable.call({'email': email});
+          debugPrint('✅ sendVerificationEmail success on retry');
+        } catch (retryError) {
+          debugPrint('❌ sendVerificationEmail failed on retry: $retryError');
+          rethrow;
+        }
+      }
+    } else {
+      // Android - works normally
+      try {
+        await callable.call({'email': email});
+        debugPrint('✅ sendVerificationEmail success');
+      } catch (e) {
+        debugPrint('❌ sendVerificationEmail error: $e');
+        rethrow;
+      }
     }
   }
 
   static Future<bool> verifyCode(String code, String email) async {
     debugPrint('📞 Calling verifyCode for: $email');
 
-    // Get and log App Check token
-    try {
-      final token = await FirebaseAppCheck.instance.getToken();
-      if (token != null) {
-        debugPrint('🔑 App Check token ready (length: ${token.length})');
-        debugPrint('🔑 Token: ${token.substring(0, 50)}...');
-      } else {
-        debugPrint('⚠️ App Check token is null');
-      }
-    } catch (e) {
-      debugPrint('⚠️ Error getting App Check token: $e');
-    }
+    final callable = FirebaseFunctions.instance.httpsCallable('verifyCode');
 
-    try {
-      final callable = FirebaseFunctions.instance.httpsCallable('verifyCode');
-      HttpsCallableResult result = await callable.call({'vcode': code, 'email': email});
-      debugPrint('✅ verifyCode success');
-      return result.data;
-    } catch (e) {
-      debugPrint('❌ verifyCode error: $e');
-      rethrow;
+    if (Platform.isIOS) {
+      // iOS workaround: Add small delay to let Swift Concurrency context initialize
+      await Future.delayed(const Duration(milliseconds: 50));
+      try {
+        final result = await callable.call({'vcode': code, 'email': email}).timeout(
+          const Duration(seconds: 30),
+        );
+        debugPrint('✅ verifyCode success');
+        return result.data;
+      } catch (e) {
+        debugPrint('⚠️ verifyCode first attempt failed, retrying: $e');
+        // Retry once if fails on iOS
+        await Future.delayed(const Duration(milliseconds: 100));
+        try {
+          final result = await callable.call({'vcode': code, 'email': email});
+          debugPrint('✅ verifyCode success on retry');
+          return result.data;
+        } catch (retryError) {
+          debugPrint('❌ verifyCode failed on retry: $retryError');
+          rethrow;
+        }
+      }
+    } else {
+      // Android - works normally
+      try {
+        final result = await callable.call({'vcode': code, 'email': email});
+        debugPrint('✅ verifyCode success');
+        return result.data;
+      } catch (e) {
+        debugPrint('❌ verifyCode error: $e');
+        rethrow;
+      }
     }
   }
 
