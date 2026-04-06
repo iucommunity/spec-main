@@ -3,7 +3,7 @@ const {withAuth} = require("./common/middleware");
 const {admin} = require("./common/firebase");
 
 const sendContactRequest = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {contact_id} = request.data;
 
@@ -78,7 +78,7 @@ const sendContactRequest = onCall(
 );
 
 const processContactRequest = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {id, accept} = request.data;
 

@@ -95,7 +95,6 @@ end
 #     end
 #   end
 # end
-
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
@@ -107,7 +106,7 @@ post_install do |installer|
       # Ensure correct architecture
       config.build_settings['ONLY_ACTIVE_ARCH'] = 'YES'
 
-      # Set minimum iOS version (your platform version)
+      # Set minimum iOS version
       config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
 
       # Firebase App Check - Enable debug token for development
@@ -116,6 +115,25 @@ post_install do |installer|
           '$(inherited)',
           'FIREBASE_APP_CHECK_DEBUG_ENABLED=1',
         ]
+      end
+    end
+
+    # ===================================================================
+    # WORKAROUND for Swift 6.1/6.3 compiler bug (SIGABRT in HTTPSCallable.call())
+    # This bug affects FirebaseFunctions + FirebaseAuth (and sometimes FirebaseStorage)
+    # Since you are using firebase_auth ^6.0.0, we must include it here.
+    # Extended to include Stripe for payment processing to prevent ticket purchase crashes
+    # ===================================================================
+    if target.name.include?("Stripe") ||
+       target.name.include?("stripe") ||
+       target.name == "flutter_stripe" ||
+       ['FirebaseFunctions', 'FirebaseAuth', 'FirebaseFirestore', 'FirebaseStorage', 'FirebaseDatabase',
+        'FlutterStripe', 'Reown', 'WalletConnect', 'web3dart', 'ethers'].include?(target.name)
+      target.build_configurations.each do |config|
+        if config.name == 'Release' || config.name == 'Profile'
+          config.build_settings['SWIFT_OPTIMIZATION_LEVEL'] = '-Onone'
+          puts "✅ Applied -Onone workaround for #{target.name} (Swift compiler bug)"
+        end
       end
     end
   end

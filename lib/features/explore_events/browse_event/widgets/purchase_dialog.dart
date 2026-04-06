@@ -109,8 +109,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
                         color: AppColors.textSecondary,
                       )),
                   Column(
-                    children:
-                        widget.event.tickets.asMap().entries.map((entry) {
+                    children: widget.event.tickets.asMap().entries.map((entry) {
                       final isSelected = selectedIndex == entry.key;
                       return GestureDetector(
                         onTap: () {
@@ -127,8 +126,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
                             color: isSelected
                                 ? AppColors.primary.withValues(alpha: 0.08)
                                 : AppColors.glassFill,
-                            borderRadius:
-                                BorderRadius.circular(AppRadii.md),
+                            borderRadius: BorderRadius.circular(AppRadii.md),
                             border: Border.all(
                               color: isSelected
                                   ? AppColors.primary
@@ -167,13 +165,12 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     ShaderMask(
-                                      shaderCallback: (bounds) =>
-                                          AppGradients.primary
-                                              .createShader(bounds),
+                                      shaderCallback: (bounds) => AppGradients
+                                          .primary
+                                          .createShader(bounds),
                                       child: Text(
                                         AppHelper.priceToStringByType(
                                           entry.value.price!,
@@ -312,7 +309,8 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
         children: [
           _priceRow('Subtotal', fmt.format(subtotal)),
           const SizedBox(height: 8),
-          _priceRow('Service fee (${(serviceFeeRate * 100).toStringAsFixed(1)}%)',
+          _priceRow(
+              'Service fee (${(serviceFeeRate * 100).toStringAsFixed(1)}%)',
               fmt.format(serviceFee)),
           if (isFiat) ...[
             const SizedBox(height: 8),
@@ -389,7 +387,9 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
       AppHelper.setShowLoading(false);
       final session = ReownHelper().appKitModal.session;
       if (session == null) {
-        if (mounted) AppHelper.showAlert(context: context, content: 'Wallet not connected');
+        if (mounted)
+          AppHelper.showAlert(
+              context: context, content: 'Wallet not connected');
         return;
       }
       final signature = await ReownHelper().appKitModal.request(
@@ -472,7 +472,8 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
         );
       }
     } catch (e) {
-      if (mounted) AppHelper.showAlert(context: context, content: 'Failed to purchase');
+      if (mounted)
+        AppHelper.showAlert(context: context, content: 'Failed to purchase');
     } finally {
       AppHelper.setShowLoading(false);
     }
@@ -525,6 +526,7 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
           style: ThemeMode.light,
         ),
       );
+      await Future.delayed(const Duration(milliseconds: 500));
       await FirebaseFunctions.instance.httpsCallable('reserveTicket').call({
         'eventId': widget.event.id,
         'ticketId': selectedIndex,

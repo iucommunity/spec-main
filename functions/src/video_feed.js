@@ -12,7 +12,7 @@ const {FieldValue} = require("firebase-admin/firestore");
 const {getStorage} = require("firebase-admin/storage");
 
 const createVideo = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const {
         eventId,
@@ -189,7 +189,7 @@ const createVideo = onCall(
 );
 
 const stopLiveStreaming = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const {videoId} = req.data;
       const muxClient = new Mux({
@@ -205,7 +205,7 @@ const stopLiveStreaming = onCall(
 );
 
 const addComment = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const schema = z.object({
         comment: z.string().nonempty(),
@@ -252,7 +252,7 @@ const addComment = onCall(
 );
 
 const likeVideo = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {videoId} = request.data;
       const [videoDoc, likeDoc] = await db.getAll(
@@ -286,7 +286,7 @@ const likeVideo = onCall(
     }),
 );
 const deleteVideo = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const {videoId} = req.data;
       if (!videoId) throw new InvalidArgumentError();
@@ -361,7 +361,7 @@ const deleteVideo = onCall(
 );
 
 const approveVideo = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const {videoId} = req.data;
       if (!videoId) throw new InvalidArgumentError();
@@ -403,7 +403,7 @@ const approveVideo = onCall(
 );
 
 const rejectVideo = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const {videoId} = req.data;
       if (!videoId) throw new InvalidArgumentError();

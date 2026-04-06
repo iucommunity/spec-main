@@ -5,7 +5,7 @@ const {InvalidArgumentError} = require("./common/errors");
 const {admin} = require("./common/firebase");
 
 const createProfile = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const schema = z
           .object({
@@ -40,7 +40,7 @@ const createProfile = onCall(
 );
 
 const updateProfile = onCall(
-    {enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const schema = z
           .object({

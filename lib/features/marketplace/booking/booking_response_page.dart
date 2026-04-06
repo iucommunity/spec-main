@@ -315,7 +315,9 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
         bookingId: widget.bookingId,
       );
 
-      if (paymentData['clientSecret'] == null || paymentData['customer'] == null || paymentData['ephemeralKey'] == null) {
+      if (paymentData['clientSecret'] == null ||
+          paymentData['customer'] == null ||
+          paymentData['ephemeralKey'] == null) {
         throw Exception('Invalid payment data from server');
       }
 
@@ -338,7 +340,7 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
           style: ThemeMode.light,
         ),
       );
-
+      await Future.delayed(const Duration(milliseconds: 500));
       // Present payment sheet
       try {
         await Stripe.instance.presentPaymentSheet();
@@ -427,8 +429,8 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label,
-            style: const TextStyle(
-                fontSize: 13, color: AppColors.textSecondary)),
+            style:
+                const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
         Text(value,
             style: const TextStyle(
                 fontSize: 13,
