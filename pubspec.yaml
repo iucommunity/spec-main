@@ -93,7 +93,7 @@ dependencies:
   web3dart: ^3.0.1
   flutter_upchunk: ^2.0.2
   percent_indicator: ^4.2.4
-  firebase_ui_firestore: ^2.0.0
+  firebase_ui_firestore: ^5.0.0
   flutter_list_view: ^1.1.29
   qr_code_scanner_plus: ^2.0.10+1
   rtmp_broadcaster: ^2.3.4
