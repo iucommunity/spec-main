@@ -20,7 +20,7 @@ const fs = require("fs");
 const {ethers} = require("ethers");
 const {logger} = require("firebase-functions");
 const createPaymentIntent = onCall(
-    {secrets: [STRIPE_SECRET_KEY, WALLET_ENCRYPTION_KEY], /* enforceAppCheck: true */},
+    {secrets: [STRIPE_SECRET_KEY, WALLET_ENCRYPTION_KEY], enforceAppCheck: true},
 
     withAuth(async (request) => {
       const {eventId, ticketId, quantity, newDocId} = request.data;
@@ -123,7 +123,7 @@ const createPaymentIntent = onCall(
 const refundTicket = onCall(
     {
       secrets: [STRIPE_SECRET_KEY, PLATFORM_WALLET_PRIVATE_KEY],
-      // enforceAppCheck: true,
+      enforceAppCheck: true,
     },
     withAuth(async (request) => {
       const {ticketId} = request.data;
@@ -248,7 +248,7 @@ const refundTicket = onCall(
 );
 
 const reserveTicket = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY], /* enforceAppCheck: true */},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY], enforceAppCheck: true},
     withAuth(async (request) => {
       const {eventId, ticketId, quantity} = request.data;
 
@@ -307,7 +307,7 @@ const reserveTicket = onCall(
     }),
 );
 const releaseReservedTicket = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY], /* enforceAppCheck: true */},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY], enforceAppCheck: true},
     withAuth(async (request) => {
       const {eventId} = request.data;
       const eventDoc = await admin
@@ -346,7 +346,7 @@ const releaseReservedTicket = onCall(
 const chargeTip = onCall(
     {
       secrets: [STRIPE_SECRET_KEY],
-      // enforceAppCheck: true,
+      enforceAppCheck: true,
     },
     withAuth(async (request) => {
       const {amount} = request.data;
@@ -412,7 +412,7 @@ const chargeTip = onCall(
     }),
 );
 const getTicketQR = onCall(
-    {/* enforceAppCheck: true */},
+    {enforceAppCheck: true},
     withAuth(async (req) => {
       if (!process.env.QR_SECRET) {
         throw new HttpsError("internal", "QR service not configured");
@@ -434,7 +434,7 @@ const getTicketQR = onCall(
     }),
 );
 const verifyTicketQR = onCall(
-    {/* enforceAppCheck: true */},
+    {enforceAppCheck: true},
     withAuth(async (req) => {
       if (!process.env.QR_SECRET) {
         throw new HttpsError("internal", "QR service not configured");
