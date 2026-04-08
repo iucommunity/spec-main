@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/core/models/user_model.dart';
+import 'package:spectraven/core/services/notification_service.dart';
 
 class AuthService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -32,6 +33,7 @@ class AuthService {
   }
 
   static Future<void> signOut() async {
+    await NotificationService().removeFCMToken();
     _googleSignIn.signOut();
     await _auth.signOut();
   }

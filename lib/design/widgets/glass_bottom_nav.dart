@@ -40,24 +40,6 @@ class GlassBottomNavBar extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                // Top-edge highlight for glass depth
-                Positioned(
-                  top: 0,
-                  left: 24,
-                  right: 24,
-                  child: Container(
-                    height: 0.5,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.white.withValues(alpha: 0.0),
-                          Colors.white.withValues(alpha: 0.08),
-                          Colors.white.withValues(alpha: 0.0),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
                 // Icons
                 Row(
                   children: List.generate(items.length, (i) {

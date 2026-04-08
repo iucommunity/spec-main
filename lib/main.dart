@@ -17,7 +17,8 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/connectivity_service.dart';
-import 'package:spectraven/core/utils/router/router_manager.dart';
+import 'package:spectraven/core/utils/router/router_manager.dart' as router_manager;
+import 'package:spectraven/core/services/notification_service.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reown_appkit/reown_appkit.dart';
@@ -159,10 +160,15 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late GoRouter routerConfig;
   User? lastUser;
+
   @override
   void initState() {
     super.initState();
-    routerConfig = RouterManager.getRouter(widget.isNew, initialRoute: widget.initialRoute);
+    routerConfig = router_manager.RouterManager.getRouter(widget.isNew, initialRoute: widget.initialRoute);
+    // Initialize notifications with the router's navigator key
+    Future.delayed(const Duration(milliseconds: 100), () {
+      NotificationService().initialize(navKey: router_manager.RouterManager.rootNavigatorKey);
+    });
   }
 
   @override

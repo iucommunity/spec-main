@@ -15,6 +15,7 @@ const onUserSignup = functions.auth.user().onCreate(async (user) => {
   await admin.firestore().collection("users").doc(user.uid).set({
     email: user.email,
     avatar_url: "",
+    fcm_tokens: [],
     created_at: admin.firestore.FieldValue.serverTimestamp(),
   });
   await admin.firestore().collection("realtime_data").doc(user.uid).set({"notification_count": 0, "unread_count": 0});
@@ -325,6 +326,7 @@ const onEventUpdate = onDocumentUpdated(
 
                   const notificationBatch = db.batch();
                   const determinisiticId = `new_public_event_${eventId}`;
+                  const fcmTokens = [];
 
                   usersQuery.forEach((userDoc) => {
                     // Don't notify the event organizer
@@ -345,11 +347,54 @@ const onEventUpdate = onDocumentUpdated(
                           venue_title: after.venue_title || "",
                         },
                       });
+
+                      // Collect FCM tokens for push notifications
+                      const userData = userDoc.data();
+                      if (userData.fcm_tokens && Array.isArray(userData.fcm_tokens)) {
+                        fcmTokens.push(...userData.fcm_tokens);
+                      }
                     }
                   });
 
                   if (usersQuery.size > 0) {
                     await notificationBatch.commit();
+
+                    // Send FCM push notifications
+                    if (fcmTokens.length > 0) {
+                      try {
+                        const message = {
+                          notification: {
+                            title: "New Event in Your Area",
+                            body: `A new event '${after.name}' is happening in your area!`,
+                          },
+                          data: {
+                            type: "new_public_event",
+                            event_id: eventId,
+                            event_name: after.name,
+                            venue_title: after.venue_title || "",
+                          },
+                        };
+
+                        // Send to all tokens (FCM handles duplicates and invalid tokens)
+                        const response = await admin.messaging().sendMulticast({
+                          ...message,
+                          tokens: fcmTokens,
+                        });
+
+                        logger.info(`FCM notification sent successfully. ${response.successCount} sent, ${response.failureCount} failed.`);
+
+                        // Log any individual failures
+                        if (response.failureCount > 0) {
+                          response.responses.forEach((resp, idx) => {
+                            if (!resp.success) {
+                              logger.warn(`Failed to send FCM to token ${fcmTokens[idx]}: ${resp.error}`);
+                            }
+                          });
+                        }
+                      } catch (err) {
+                        logger.error("Failed to send FCM push notifications:", err);
+                      }
+                    }
                   }
                 }
               }

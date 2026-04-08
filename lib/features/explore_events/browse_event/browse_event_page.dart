@@ -84,19 +84,30 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                                     right: 12,
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 6),
+                                          horizontal: 16, vertical: 10),
                                       decoration: BoxDecoration(
                                         color: AppColors.glassFill,
                                         borderRadius: AppRadii.pillBorder,
                                         border: Border.all(
                                             color: AppColors.glassBorderSubtle),
                                       ),
-                                      child: const Text(
-                                        'FREE',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.textPrimary,
+                                      child: ShaderMask(
+                                        shaderCallback: (bounds) =>
+                                            LinearGradient(
+                                          colors: [
+                                            const Color(0xFF4A7DFF),
+                                            const Color(0xFF9D5DFF),
+                                          ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ).createShader(bounds),
+                                        child: const Text(
+                                          'FREE',
+                                          style: TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                          ),
                                         ),
                                       ),
                                     ),
