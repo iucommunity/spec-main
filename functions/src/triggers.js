@@ -308,41 +308,49 @@ const onEventUpdate = onDocumentUpdated(
           // Notify users in same state when public event gets a venue
           if (before.venue_id != after.venue_id && after.venue_id) {
             try {
-              const userState = after.state || "";
-              if (userState) {
-                const usersQuery = await db
-                    .collection("users")
-                    .where("state", "==", userState)
-                    .limit(500)
-                    .get();
+              // Get venue data to fetch state
+              const venueCollection = after.is_custom_venue ? "custom_venues" : "venues";
+              const venueDoc = await db.collection(venueCollection).doc(after.venue_id).get();
 
-                const notificationBatch = db.batch();
-                const determinisiticId = `new_public_event_${eventId}`;
+              if (venueDoc.exists) {
+                const venueData = venueDoc.data();
+                const userState = venueData.state || "";
 
-                usersQuery.forEach((userDoc) => {
-                  // Don't notify the event organizer
-                  if (userDoc.id !== after.user_id) {
-                    const notifRef = db
-                        .collection("users")
-                        .doc(userDoc.id)
-                        .collection("notifications")
-                        .doc(determinisiticId);
-                    notificationBatch.set(notifRef, {
-                      created_at: FieldValue.serverTimestamp(),
-                      read: false,
-                      type: "new_public_event",
-                      message: `A new event '${after.name}' is happening in your area!`,
-                      data: {
-                        event_id: eventId,
-                        event_name: after.name,
-                        venue_title: after.venue_title || "",
-                      },
-                    });
+                if (userState) {
+                  const usersQuery = await db
+                      .collection("users")
+                      .where("state", "==", userState)
+                      .limit(500)
+                      .get();
+
+                  const notificationBatch = db.batch();
+                  const determinisiticId = `new_public_event_${eventId}`;
+
+                  usersQuery.forEach((userDoc) => {
+                    // Don't notify the event organizer
+                    if (userDoc.id !== after.user_id) {
+                      const notifRef = db
+                          .collection("users")
+                          .doc(userDoc.id)
+                          .collection("notifications")
+                          .doc(determinisiticId);
+                      notificationBatch.set(notifRef, {
+                        created_at: FieldValue.serverTimestamp(),
+                        read: false,
+                        type: "new_public_event",
+                        message: `A new event '${after.name}' is happening in your area!`,
+                        data: {
+                          event_id: eventId,
+                          event_name: after.name,
+                          venue_title: after.venue_title || "",
+                        },
+                      });
+                    }
+                  });
+
+                  if (usersQuery.size > 0) {
+                    await notificationBatch.commit();
                   }
-                });
-
-                if (usersQuery.size > 0) {
-                  await notificationBatch.commit();
                 }
               }
             } catch (err) {
