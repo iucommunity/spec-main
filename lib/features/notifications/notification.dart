@@ -176,6 +176,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
       }
     }
 
+    // New public event in your area — navigate to event details
+    if (type == 'new_public_event') {
+      final eventData = data['data'] as Map<String, dynamic>?;
+      final eventId = eventData?['event_id'] as String?;
+      if (eventId != null) {
+        context.push('/explore_events/$eventId');
+        return;
+      }
+    }
+
     // Legacy message-based routing
     final message = data['message'] as String? ?? '';
     final route = _routeForMessage(message);
@@ -401,6 +411,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'video_submission' => Icons.videocam_rounded,
       'video_approved' => Icons.check_circle_rounded,
       'video_declined' => Icons.cancel_rounded,
+      'new_public_event' => Icons.event_outlined,
       _ => null,
     };
   }
