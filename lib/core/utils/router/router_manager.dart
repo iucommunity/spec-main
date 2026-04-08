@@ -58,6 +58,7 @@ import 'package:spectraven/features/auth/register/view/register_view.dart';
 import 'package:spectraven/features/profile/edit_profile_page.dart';
 import 'package:spectraven/features/profile/my_profile_page.dart';
 import 'package:spectraven/features/profile/browse_profile_page.dart';
+import 'package:spectraven/features/explore_events/browse_event/widgets/online_event_live_view.dart';
 
 final class RouterManager {
   RouterManager._();
@@ -420,6 +421,13 @@ final class RouterManager {
                     ChatScreen(roomId: state.pathParameters['id']!),
               ),
             ]),
+        GoRoute(
+          parentNavigatorKey: rootNavigatorKey,
+          path: '/online_event_live/:eventId',
+          builder: (context, state) => OnlineEventLiveView(
+            eventId: state.pathParameters['eventId']!,
+          ),
+        ),
         // -----------------------Profile----------------------
         GoRoute(
           parentNavigatorKey: rootNavigatorKey,

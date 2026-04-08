@@ -19,6 +19,7 @@ import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:spectraven/features/explore_events/browse_event/widgets/purchase_dialog.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/features/explore_events/browse_event/widgets/event_video_feed.dart';
+import 'package:spectraven/features/video_feed/live_video/live_video_record.dart';
 
 class BrowseEventPage extends StatefulWidget {
   final String eventId;
@@ -29,15 +30,9 @@ class BrowseEventPage extends StatefulWidget {
 }
 
 class _BrowseEventPageState extends State<BrowseEventPage> {
-  late Future<DocumentSnapshot> _eventFuture;
-
   @override
   void initState() {
     super.initState();
-    _eventFuture = FirebaseFirestore.instance
-        .collection('events')
-        .doc(widget.eventId)
-        .get();
   }
 
   @override
@@ -46,8 +41,11 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
         appBar: const GlassAppBar(title: "Event Details"),
         body: SafeArea(
           top: false,
-          child: FutureBuilder<DocumentSnapshot>(
-            future: _eventFuture,
+          child: StreamBuilder<DocumentSnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection('events')
+                .doc(widget.eventId)
+                .snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const LoadingOverlay();
@@ -61,6 +59,8 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
 
               final eventData = snapshot.data!.data() as Map<String, dynamic>;
               final event = EventModel.fromMap(eventData, widget.eventId);
+              final isOnline = event.isOnline;
+              final isOrganizer = event.userId == AuthService.me!.uid;
               final isAttendee = event.recentAttendees.any(
                 (a) => a.id == AuthService.me!.uid,
               );
@@ -153,70 +153,90 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                                     ),
                                   ],
                                 ),
-                                // Venue row
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(
-                                      IconlyLight.location,
-                                      size: 20,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          // Venue title + View Venue button
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  event.venueTitle ??
-                                                      "Venue Not Set",
-                                                  style: const TextStyle(
-                                                    fontSize: 14,
-                                                    color:
-                                                        AppColors.textSecondary,
-                                                  ),
-                                                ),
-                                              ),
-                                              if (event.venueId != null &&
-                                                  event.isCustomVenue != true)
-                                                GestureDetector(
-                                                  onTap: () => context.push(
-                                                      '/marketplace/venues/${event.venueId}'),
-                                                  child: const Text(
-                                                    'View Venue',
-                                                    style: TextStyle(
-                                                      fontSize: 13,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                      color: AppColors.primary,
+                                // Venue row (offline only) or Online indicator
+                                if (!isOnline)
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Icon(
+                                        IconlyLight.location,
+                                        size: 20,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            // Venue title + View Venue button
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    event.venueTitle ??
+                                                        "Venue Not Set",
+                                                    style: const TextStyle(
+                                                      fontSize: 14,
+                                                      color:
+                                                          AppColors.textSecondary,
                                                     ),
                                                   ),
                                                 ),
-                                            ],
-                                          ),
-                                          // Full address
-                                          if (event.fullAddress != null)
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                  top: 2),
-                                              child: Text(
-                                                event.fullAddress!,
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                  color: AppColors.textMuted,
+                                                if (event.venueId != null &&
+                                                    event.isCustomVenue != true)
+                                                  GestureDetector(
+                                                    onTap: () => context.push(
+                                                        '/marketplace/venues/${event.venueId}'),
+                                                    child: const Text(
+                                                      'View Venue',
+                                                      style: TextStyle(
+                                                        fontSize: 13,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                        color: AppColors.primary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            // Full address
+                                            if (event.fullAddress != null)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                    top: 2),
+                                                child: Text(
+                                                  event.fullAddress!,
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    color: AppColors.textMuted,
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
+                                    ],
+                                  )
+                                else
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Icon(
+                                        Icons.videocam_outlined,
+                                        size: 20,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Text(
+                                        'Online Event',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 // Organizer info
                                 FutureBuilder<DocumentSnapshot>(
                                   future: FirebaseFirestore.instance
@@ -325,9 +345,12 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                       ),
                     ),
                   ),
-                  // Purchase Tickets button
-                  if (event.status == 'editable' && event.payType != 'Free')
-                    _buildBottomAction(event),
+                  // Bottom action: Purchase Tickets (offline) or Start Event / Attend Event (online)
+                  if (event.status == 'editable')
+                    if (isOnline)
+                      _buildOnlineEventAction(event, isOrganizer, isAttendee)
+                    else if (event.payType != 'Free')
+                      _buildOfflineEventAction(event),
                 ],
               );
             },
@@ -336,7 +359,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
     );
   }
 
-  Widget _buildBottomAction(EventModel event) {
+  Widget _buildOfflineEventAction(EventModel event) {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -354,8 +377,165 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
     );
   }
 
+  Widget _buildOnlineEventAction(
+      EventModel event, bool isOrganizer, bool isAttendee) {
+    if (isOrganizer) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Expanded(
+              child: MyButton(
+                buttonText: "Start Event",
+                onPressed: () => _onStartEvent(event),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // For non-organizers, show Attend Event or Purchase button based on access
+    return FutureBuilder<bool>(
+      future: _canAttendOnline(event),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox.shrink();
+        }
+
+        final canAttend = snapshot.data ?? false;
+
+        if (canAttend) {
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: MyButton(
+                    buttonText: "Attend Event",
+                    onPressed: () => _onAttendOnline(event),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // For paid public events, show Purchase button if no ticket yet
+        if (event.visibility == 'public' && event.payType != 'Free') {
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: MyButton(
+                    buttonText: "Purchase Ticket",
+                    onPressed: () {
+                      _showTicketModal(event);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return const SizedBox.shrink();
+      },
+    );
+  }
+
+  Future<bool> _canAttendOnline(EventModel event) async {
+    final uid = AuthService.me!.uid;
+
+    // Private: check if in recentAttendees
+    if (event.visibility == 'private') {
+      return event.recentAttendees.any((a) => a.id == uid);
+    }
+
+    // Public free: check if under 100 attendees
+    if (event.payType == 'Free') {
+      return event.attendeeCount < 100;
+    }
+
+    // Public paid: check if has a ticket
+    if (event.payType != 'Free') {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('tickets')
+          .where('event_id', isEqualTo: event.id)
+          .limit(1)
+          .get();
+      return snap.docs.isNotEmpty;
+    }
+
+    return false;
+  }
+
+  void _onStartEvent(EventModel event) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => LiveVideoRecord(
+        setting: {
+          'description': event.name,
+          'allowComments': true,
+          'whoCanSee': event.visibility == 'private' ? 'private' : 'everyone',
+          'allowedUsers': event.recentAttendees.map((a) => a.id).toList(),
+          'eventId': event.id,
+        },
+      ),
+    ));
+  }
+
+  Future<void> _onAttendOnline(EventModel event) async {
+    final uid = AuthService.me!.uid;
+
+    // For free events, add to attendees if not already
+    if (event.payType == 'Free') {
+      if (!event.recentAttendees.any((a) => a.id == uid)) {
+        if (event.attendeeCount >= 100) {
+          AppHelper.showAlert(
+            context: context,
+            content: 'This event has reached its 100 attendee limit.',
+          );
+          return;
+        }
+
+        try {
+          await FirebaseFirestore.instance
+              .collection('events')
+              .doc(event.id)
+              .update({
+            'attendee_count': FieldValue.increment(1),
+            'recent_attendees': FieldValue.arrayUnion([
+              {
+                'id': uid,
+                'avatar_url': AuthService.meDetail?.avatarUrl ?? '',
+                'first_name': AuthService.meDetail?.firstName ?? '',
+              }
+            ]),
+          });
+        } catch (e) {
+          if (!mounted) return;
+          AppHelper.showAlert(
+            context: context,
+            content: 'Failed to join event',
+          );
+          return;
+        }
+      }
+    }
+
+    // Navigate to live stream viewer
+    if (!mounted) return;
+    context.push('/online_event_live/${event.id}');
+  }
+
   void _showTicketModal(EventModel event) {
-    AppHelper.showPopup(context, TicketPurchaseModal(event: event),
-        onPop: (val) {});
+    AppHelper.showPopup(
+      context,
+      TicketPurchaseModal(event: event, isOnline: event.isOnline),
+      onPop: (val) {},
+    );
   }
 }

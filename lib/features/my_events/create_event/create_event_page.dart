@@ -132,6 +132,149 @@ class _CreateEventPageState extends State<CreateEventPage>
 
               const SizedBox(height: 28),
 
+              // ── Event Format Selector (Online/Offline) ──
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Event Format',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => isOnline = false),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 14),
+                            decoration: BoxDecoration(
+                              color: !isOnline
+                                  ? AppColors.glassFill
+                                  : AppColors.glassFill.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(AppRadii.md),
+                              border: Border.all(
+                                color: !isOnline
+                                    ? AppColors.primary
+                                    : AppColors.glassBorder,
+                                width: !isOnline ? 2 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: !isOnline
+                                          ? AppColors.primary
+                                          : AppColors.textMuted,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: !isOnline
+                                      ? Center(
+                                          child: Container(
+                                            width: 10,
+                                            height: 10,
+                                            decoration: const BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                const SizedBox(width: 10),
+                                const Text(
+                                  'Offline',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => isOnline = true),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 14),
+                            decoration: BoxDecoration(
+                              color: isOnline
+                                  ? AppColors.glassFill
+                                  : AppColors.glassFill.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(AppRadii.md),
+                              border: Border.all(
+                                color: isOnline
+                                    ? AppColors.primary
+                                    : AppColors.glassBorder,
+                                width: isOnline ? 2 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: isOnline
+                                          ? AppColors.primary
+                                          : AppColors.textMuted,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: isOnline
+                                      ? Center(
+                                          child: Container(
+                                            width: 10,
+                                            height: 10,
+                                            decoration: const BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                const SizedBox(width: 10),
+                                const Text(
+                                  'Online',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 28),
+
               // ── Section header ──
               const Text(
                 'Event Details',
@@ -226,15 +369,16 @@ class _CreateEventPageState extends State<CreateEventPage>
                           spacing: 16,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            MyInput(
-                              label: 'Maximum tickets per user',
-                              controller: maxTicketsController,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                    RegExp(r'(^\d*)'))
-                              ],
-                            ),
+                            if (!isOnline)
+                              MyInput(
+                                label: 'Maximum tickets per user',
+                                controller: maxTicketsController,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(
+                                      RegExp(r'(^\d*)'))
+                                ],
+                              ),
 
                             // ── Payment options ──
                             Column(
@@ -399,52 +543,53 @@ class _CreateEventPageState extends State<CreateEventPage>
                             ),
 
                             // ── Minimum attendance percentage ──
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: AppColors.glassFill,
-                                borderRadius:
-                                    BorderRadius.circular(AppRadii.md),
-                                border: Border.all(
-                                    color: AppColors.glassBorder),
-                              ),
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Minimum Attendance %',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textPrimary,
+                            if (!isOnline)
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: AppColors.glassFill,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadii.md),
+                                  border: Border.all(
+                                      color: AppColors.glassBorder),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Minimum Attendance %',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textPrimary,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    'Set the minimum percentage of ticket holders who must attend (QR verified) '
-                                    'for the event to be considered successful. If attendance falls below this '
-                                    'percentage after the event ends, it will be automatically cancelled '
-                                    'and all ticket holders will be refunded.',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: AppColors.textSecondary,
-                                      height: 1.4,
+                                    const SizedBox(height: 8),
+                                    const Text(
+                                      'Set the minimum percentage of ticket holders who must attend (QR verified) '
+                                      'for the event to be considered successful. If attendance falls below this '
+                                      'percentage after the event ends, it will be automatically cancelled '
+                                      'and all ticket holders will be refunded.',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.textSecondary,
+                                        height: 1.4,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  MyInput(
-                                    label: 'Percentage (0-100)',
-                                    controller: minAttendanceController,
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.allow(
-                                          RegExp(r'(^\d*)'))
-                                    ],
-                                  ),
-                                ],
+                                    const SizedBox(height: 14),
+                                    MyInput(
+                                      label: 'Percentage (0-100)',
+                                      controller: minAttendanceController,
+                                      keyboardType: TextInputType.number,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.allow(
+                                            RegExp(r'(^\d*)'))
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
 
                             // Price, Quantity & Add
                             Row(

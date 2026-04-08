@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/video_service.dart';
@@ -142,7 +143,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
                     ),
                     const Spacer(),
 
-                    // Live badge + timer
+                    // Live badge + timer + attendee count
                     if (isStreaming) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -195,6 +196,11 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
                           ),
                         ),
                       ),
+                      if (widget.setting['eventId'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 10),
+                          child: _buildAttendeeCountBadge(),
+                        ),
                     ],
 
                     // Flip camera button
@@ -544,5 +550,69 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
     } on CameraException catch (e) {
       debugPrint('Resume error: ${e.code} - ${e.description}');
     }
+  }
+
+  Widget _buildAttendeeCountBadge() {
+    final eventId = widget.setting['eventId'] as String?;
+    if (eventId == null) return const SizedBox.shrink();
+
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('events')
+          .doc(eventId)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.people_outline, color: Colors.white, size: 14),
+                SizedBox(width: 4),
+                Text(
+                  '0',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final eventData = snapshot.data!.data() as Map<String, dynamic>;
+        final attendeeCount = eventData['attendee_count'] ?? 0;
+
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.people_outline, color: Colors.white, size: 14),
+              const SizedBox(width: 4),
+              Text(
+                attendeeCount.toString(),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

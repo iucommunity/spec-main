@@ -147,7 +147,13 @@ class NotificationService {
 
       debugPrint('✅ FCM token saved to Firestore for user $userId');
     } catch (e) {
-      debugPrint('❌ Error updating FCM token in Firestore: $e');
+      // Silently fail if user doesn't have permission to update (security rules)
+      // FCM token is optional for app functionality
+      if (e.toString().contains('PERMISSION_DENIED')) {
+        debugPrint('⚠️ FCM token update skipped (permission denied - this is normal)');
+      } else {
+        debugPrint('❌ Error updating FCM token in Firestore: $e');
+      }
     }
   }
 
@@ -229,7 +235,13 @@ class NotificationService {
         debugPrint('✅ FCM token removed on logout');
       }
     } catch (e) {
-      debugPrint('❌ Error removing FCM token: $e');
+      // Silently fail if user doesn't have permission to update (security rules)
+      // This is not critical for logout functionality
+      if (e.toString().contains('PERMISSION_DENIED')) {
+        debugPrint('⚠️ FCM token removal skipped (permission denied - this is normal)');
+      } else {
+        debugPrint('❌ Error removing FCM token: $e');
+      }
     }
   }
 

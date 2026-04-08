@@ -21,7 +21,8 @@ import 'package:spectraven/design/tokens.dart';
 
 class TicketPurchaseModal extends StatefulWidget {
   final EventModel event;
-  const TicketPurchaseModal({required this.event});
+  final bool isOnline;
+  const TicketPurchaseModal({required this.event, this.isOnline = false});
 
   @override
   State<TicketPurchaseModal> createState() => _TicketPurchaseModalState();
@@ -62,40 +63,71 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Ticket quantity
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  const Text("How many tickets?",
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      )),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: CustomDropdown(
-                          value: ticketCount,
-                          onSelected: (value) {
-                            setState(() {
-                              ticketCount = value;
-                            });
-                          },
-                          options: List.generate(
-                            widget.event.maxTicketsPerUser ?? 10,
-                            (index) => MapEntry(
-                              (index + 1).toString(),
-                              index + 1,
+              // Ticket quantity (hidden for online events - always 1)
+              if (!widget.isOnline)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    const Text("How many tickets?",
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        )),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: CustomDropdown(
+                            value: ticketCount,
+                            onSelected: (value) {
+                              setState(() {
+                                ticketCount = value;
+                              });
+                            },
+                            options: List.generate(
+                              widget.event.maxTicketsPerUser ?? 10,
+                              (index) => MapEntry(
+                                (index + 1).toString(),
+                                index + 1,
+                              ),
                             ),
                           ),
                         ),
+                      ],
+                    ),
+                  ],
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    const Text("Ticket Quantity",
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        )),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.glassFill,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.glassBorder),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                      child: const Text(
+                        '1 ticket',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               const SizedBox(height: 20),
               // Ticket type selection
               Column(

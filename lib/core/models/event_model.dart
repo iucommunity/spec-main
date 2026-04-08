@@ -33,6 +33,7 @@ class EventModel {
   String? contractAddress;
   int attendeeCount;
   List<RecentAttendee> recentAttendees;
+  bool isOnline;
   EventModel(
       {this.id = "",
       required this.userId,
@@ -64,7 +65,8 @@ class EventModel {
       this.longitude,
       this.contractAddress,
       this.attendeeCount = 0,
-      this.recentAttendees = const []});
+      this.recentAttendees = const [],
+      this.isOnline = false});
   Map<String, dynamic> toMap() {
     return {
       'user_id': userId,
@@ -90,6 +92,7 @@ class EventModel {
       'contract_address': contractAddress,
       'max_tickets_per_user': maxTicketsPerUser,
       'min_attendance_percent': minAttendancePercent,
+      'is_online': isOnline,
     };
   }
 
@@ -135,7 +138,8 @@ class EventModel {
         attendeeCount: map['attendee_count'] ?? 0,
         recentAttendees: ((map['recent_attendees'] ?? []) as List)
             .map((a) => RecentAttendee.fromMap(Map<String, dynamic>.from(a)))
-            .toList());
+            .toList(),
+        isOnline: map['is_online'] ?? false);
   }
 }
 

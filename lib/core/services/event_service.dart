@@ -21,7 +21,8 @@ class EventService {
       required int? maxTicketsPerUser,
       required int? minAttendancePercent,
       required String? payType,
-      required String visibility}) async {
+      required String visibility,
+      bool isOnline = false}) async {
     final data = {
       'event_id': eventId,
       'budget': budget,
@@ -32,6 +33,7 @@ class EventService {
       'start': Timestamp.fromDate(start).seconds,
       'end': Timestamp.fromDate(end).seconds,
       'visibility': visibility,
+      'is_online': isOnline,
     };
     if (visibility == 'public') {
       data['pay_type'] = payType!;

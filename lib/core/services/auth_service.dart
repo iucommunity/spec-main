@@ -245,7 +245,13 @@ class AuthService {
 
       debugPrint('✅ FCM token updated on sign in');
     } catch (e) {
-      debugPrint('❌ Error updating FCM token on sign in: $e');
+      // Silently fail if user doesn't have permission to update (security rules)
+      // FCM token is optional for app functionality
+      if (e.toString().contains('PERMISSION_DENIED')) {
+        debugPrint('⚠️ FCM token update skipped (permission denied - this is normal)');
+      } else {
+        debugPrint('❌ Error updating FCM token on sign in: $e');
+      }
     }
   }
 }

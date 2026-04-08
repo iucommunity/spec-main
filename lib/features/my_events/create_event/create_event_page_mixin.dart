@@ -11,6 +11,7 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
   // // List<Ticket> tickets = [];
   String? ptype;
   String? payType;
+  bool isOnline = false;
   // String fullyAddress = "";
   // double latitude = 0;
   // double longitude = 0;
@@ -142,11 +143,11 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
           AppHelper.showAlert(
               context: context, content: 'Please add at least one ticket');
           return;
-        } else if (maxTicketsController.text.isEmpty) {
+        } else if (!isOnline && maxTicketsController.text.isEmpty) {
           AppHelper.showAlert(
               context: context, content: 'Please enter a max ticket count');
           return;
-        } else if (minAttendanceController.text.isEmpty) {
+        } else if (!isOnline && minAttendanceController.text.isEmpty) {
           AppHelper.showAlert(
               context: context, content: 'Please enter a minimum attendance percentage');
           return;
@@ -196,6 +197,7 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
             : int.parse(minAttendanceController.text),
         payType: payType,
         visibility: visibility!,
+        isOnline: isOnline,
       );
       context.pop();
     } on FirebaseFunctionsException catch (error) {

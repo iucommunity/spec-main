@@ -202,11 +202,20 @@ class ChatContactsState extends State<ChatContacts> {
                 child: const Icon(Icons.delete_outline_rounded,
                     color: AppColors.error, size: 24),
               ),
-              onDismissed: (_) {
-                FirebaseFirestore.instance
-                    .collection('chatrooms')
-                    .doc(snapshot.id)
-                    .delete();
+              onDismissed: (_) async {
+                try {
+                  await FirebaseFirestore.instance
+                      .collection('chatrooms')
+                      .doc(snapshot.id)
+                      .delete();
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Failed to delete chat history. Please try again.'),
+                    ),
+                  );
+                }
               },
               child: GestureDetector(
                 onTap: () {

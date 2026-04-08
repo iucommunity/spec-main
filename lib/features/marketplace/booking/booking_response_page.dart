@@ -437,6 +437,7 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
 
   Widget _buildBookingInfoSection(Map<String, dynamic> booking) {
     final price = (booking['price'] ?? 0).toDouble();
+    final proposedPrice = booking['proposed_price'] as double?;
     final persons = booking['persons'] as int?;
     final listingTitle = booking['listing_title'] ?? '';
 
@@ -455,7 +456,11 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
             ),
           ),
           _infoRow('Service', listingTitle),
-          _infoRow('Total Price', '\$${price.toStringAsFixed(2)}'),
+          if (proposedPrice != null) ...[
+            _infoRow('Service Price', '\$${price.toStringAsFixed(2)}'),
+            _infoRow('Organizer Proposed', '\$${proposedPrice.toStringAsFixed(2)}'),
+          ] else
+            _infoRow('Total Price', '\$${price.toStringAsFixed(2)}'),
           if (persons != null) _infoRow('Guests', '$persons'),
         ],
       ),
