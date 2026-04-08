@@ -84,44 +84,9 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                                     right: 8,
                                     child: Transform.rotate(
                                       angle: -0.2,
-                                      child: Stack(
-                                        alignment: Alignment.topCenter,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.only(
-                                              top: 16,
-                                              bottom: 12,
-                                              left: 14,
-                                              right: 14,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF5B9FFF),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            child: const Text(
-                                              'FREE',
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w800,
-                                                color: Colors.white,
-                                                letterSpacing: 1.2,
-                                              ),
-                                            ),
-                                          ),
-                                          // White circle hole at top
-                                          Positioned(
-                                            top: -6,
-                                            child: Container(
-                                              width: 16,
-                                              height: 16,
-                                              decoration: BoxDecoration(
-                                                color: Colors.white,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                      child: CustomPaint(
+                                        size: const Size(70, 90),
+                                        painter: FreePriceLabelPainter(),
                                       ),
                                     ),
                                   ),
@@ -371,4 +336,88 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
     AppHelper.showPopup(context, TicketPurchaseModal(event: event),
         onPop: (val) {});
   }
+}
+
+/// Custom painter for the FREE price tag badge
+class FreePriceLabelPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFF2563EB) // Dark blue
+      ..style = PaintingStyle.fill;
+
+    final path = Path();
+
+    // Price tag shape with transparent hole at top
+    // Start from top-left, go around with rounded bottom corners
+    const cornerRadius = 12.0;
+    const holeRadius = 8.0;
+
+    // Draw the main tag shape
+    path.moveTo(holeRadius, 0);
+    path.lineTo(size.width - holeRadius, 0);
+    path.quadraticBezierTo(
+      size.width,
+      0,
+      size.width,
+      cornerRadius,
+    );
+    path.lineTo(size.width, size.height - cornerRadius);
+    path.quadraticBezierTo(
+      size.width,
+      size.height,
+      size.width - cornerRadius,
+      size.height,
+    );
+    path.lineTo(cornerRadius, size.height);
+    path.quadraticBezierTo(
+      0,
+      size.height,
+      0,
+      size.height - cornerRadius,
+    );
+    path.lineTo(0, cornerRadius);
+    path.quadraticBezierTo(
+      0,
+      0,
+      holeRadius,
+      0,
+    );
+
+    // Cut out the hole at top (transparent)
+    path.addOval(
+      Rect.fromCircle(
+        center: Offset(size.width / 2, -2),
+        radius: holeRadius,
+      ),
+    );
+
+    canvas.drawPath(path, paint);
+
+    // Draw "FREE" text
+    final textPainter = TextPainter(
+      text: const TextSpan(
+        text: 'FREE',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.8,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+
+    textPainter.layout();
+    textPainter.paint(
+      canvas,
+      Offset(
+        (size.width - textPainter.width) / 2,
+        (size.height - textPainter.height) / 2 + 4,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(FreePriceLabelPainter oldDelegate) => false;
 }
