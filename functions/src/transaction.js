@@ -232,7 +232,7 @@ const generateTransactionParams = onCall(
     }));
 
 const cancelEventDirect = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY], // enforceAppCheck: true},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY] /* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {contractAddress, eventId} = request.data;
 
@@ -312,7 +312,7 @@ const cancelEventDirect = onCall(
 );
 
 const updateTimeDirect = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY], // enforceAppCheck: true},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY] /* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {contractAddress, eventId, start, end} = request.data;
 

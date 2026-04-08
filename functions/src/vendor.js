@@ -360,7 +360,7 @@ const createBooking = onCall(
 // Respond to booking (vendor confirms/declines)
 // =============================================
 const respondToBooking = onCall(
-    {secrets: [STRIPE_SECRET_KEY], // enforceAppCheck: true},
+    {secrets: [STRIPE_SECRET_KEY] /* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {booking_id, accept, message} = request.data;
       if (!booking_id || typeof accept !== "boolean") {
@@ -429,7 +429,7 @@ const respondToBooking = onCall(
 // Get payment sheet params for a confirmed booking (customer side)
 // =============================================
 const getBookingPaymentSheet = onCall(
-    {secrets: [STRIPE_SECRET_KEY], // enforceAppCheck: true},
+    {secrets: [STRIPE_SECRET_KEY] /* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {booking_id} = request.data;
       if (!booking_id) {
@@ -500,7 +500,7 @@ const getBookingPaymentSheet = onCall(
 // Complete booking after successful payment (customer side)
 // =============================================
 const completeBookingPayment = onCall(
-    {secrets: [STRIPE_SECRET_KEY], // enforceAppCheck: true},
+    {secrets: [STRIPE_SECRET_KEY] /* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {booking_id} = request.data;
       if (!booking_id) {

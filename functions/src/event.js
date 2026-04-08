@@ -14,7 +14,7 @@ const {Timestamp} = require("firebase-admin/firestore");
 const {logger} = require("firebase-functions");
 
 const createEvent = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY], // enforceAppCheck: true},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY] /* enforceAppCheck: true */},
     withAuth(async (request) => {
       return handleCreateEvent({
         userId: request.auth.uid,
@@ -165,7 +165,7 @@ const inviteGuest = onCall(
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
 const updateDateTime = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY], // enforceAppCheck: true},
+    {secrets: [PLATFORM_WALLET_PRIVATE_KEY] /* enforceAppCheck: true */},
     withAuth(async (request) => {
       if (!request.auth) throw new UserNotAuthenticated();
       const {eventId, start, end} = request.data;
