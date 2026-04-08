@@ -80,33 +80,48 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                                 SlideWidget(imageUrls: event.imageUrls),
                                 if (event.payType == 'Free')
                                   Positioned(
-                                    top: 12,
-                                    right: 12,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          colors: [
-                                            const Color(0xFF4A7DFF),
-                                            const Color(0xFF357AFF),
-                                          ],
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                        ),
-                                        borderRadius:
-                                            BorderRadius.circular(20),
-                                      ),
-                                      child: const Text(
-                                        'FREE',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.white,
-                                          letterSpacing: 0.5,
-                                        ),
+                                    top: 8,
+                                    right: 8,
+                                    child: Transform.rotate(
+                                      angle: -0.2,
+                                      child: Stack(
+                                        alignment: Alignment.topCenter,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.only(
+                                              top: 16,
+                                              bottom: 12,
+                                              left: 14,
+                                              right: 14,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF76D775),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: const Text(
+                                              'FREE',
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                                color: Colors.white,
+                                                letterSpacing: 1.2,
+                                              ),
+                                            ),
+                                          ),
+                                          // White circle hole at top
+                                          Positioned(
+                                            top: -6,
+                                            child: Container(
+                                              width: 16,
+                                              height: 16,
+                                              decoration: BoxDecoration(
+                                                color: Colors.white,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
