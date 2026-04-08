@@ -145,7 +145,7 @@ class _ChatScreenState extends State<ChatScreen> {
           chatTitle: _otherUser.name,
           userId: _otherUser.id,
           onUserTap: () {
-            context.push('/profile/${_otherUser.id}');
+            context.push('/browse_profile/${_otherUser.id}');
           },
           chatTitleTextStyle: TextStyle(
             color: theme.appBarTitleTextStyle,

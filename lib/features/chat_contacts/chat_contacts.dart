@@ -31,6 +31,7 @@ class ChatContactsState extends State<ChatContacts> {
       query = FirebaseFirestore.instance
           .collection('chatrooms')
           .where('users', arrayContains: uid)
+          .where('is_deleted', isNotEqualTo: true)
           .where('last_message', isNotEqualTo: null)
           .orderBy('last_message', descending: true)
           .orderBy('last_message.created_at', descending: true);
@@ -188,17 +189,42 @@ class ChatContactsState extends State<ChatContacts> {
             }
           }
 
-          return _anim.wrap(GestureDetector(
-            onTap: () {
-              context.push('/chats/${snapshot.id}');
-            },
-            child: ChatContactItem(
-              senderName: userName,
-              messagePreview: messagePreview,
-              avatarUrl: contactInfo['avatar_url'] ?? '',
-              unreadCount: myInfo['unread_count'] ?? 0,
+          return _anim.wrap(
+            Dismissible(
+              key: ValueKey(snapshot.id),
+              direction: DismissDirection.endToStart,
+              background: Container(
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.only(right: 20),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                ),
+                child: const Icon(Icons.delete_outline_rounded,
+                    color: AppColors.error, size: 24),
+              ),
+              onDismissed: (_) {
+                FirebaseFirestore.instance
+                    .collection('chatrooms')
+                    .doc(snapshot.id)
+                    .update({
+                  'is_deleted': true,
+                  'deleted_at': FieldValue.serverTimestamp(),
+                });
+              },
+              child: GestureDetector(
+                onTap: () {
+                  context.push('/chats/${snapshot.id}');
+                },
+                child: ChatContactItem(
+                  senderName: userName,
+                  messagePreview: messagePreview,
+                  avatarUrl: contactInfo['avatar_url'] ?? '',
+                  unreadCount: myInfo['unread_count'] ?? 0,
+                ),
+              ),
             ),
-          ));
+          );
         },
         separatorBuilder: (context, index) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),

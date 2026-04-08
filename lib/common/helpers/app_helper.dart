@@ -92,6 +92,7 @@ class AppHelper {
         builder: (context) {
           return GestureDetector(
               onTap: FocusManager.instance.primaryFocus?.unfocus,
+              behavior: HitTestBehavior.translucent,
               child: CupertinoPageScaffold(
                   backgroundColor: Colors.transparent,
                   child: SingleChildScrollView(

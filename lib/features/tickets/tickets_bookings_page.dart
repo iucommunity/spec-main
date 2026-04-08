@@ -420,6 +420,7 @@ class _BookingListItemState extends State<_BookingListItem> {
   String? _eventName;
   Timestamp? _eventStart;
   Timestamp? _eventEnd;
+  String? _eventStatus;
   @override
   void initState() {
     super.initState();
@@ -468,6 +469,7 @@ class _BookingListItemState extends State<_BookingListItem> {
           _eventName = eventData['name'] as String?;
           _eventStart = eventData['start'] as Timestamp?;
           _eventEnd = eventData['end'] as Timestamp?;
+          _eventStatus = eventData['status'] as String?;
         });
       }
     }
@@ -632,6 +634,21 @@ class _BookingListItemState extends State<_BookingListItem> {
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                    // Event status
+                    if (_eventStatus != null) ...[
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 20),
+                        child: Text(
+                          'Event: ${_eventStatus![0].toUpperCase()}${_eventStatus!.substring(1)}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ),
                     ],

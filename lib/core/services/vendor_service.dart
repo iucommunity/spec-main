@@ -106,6 +106,7 @@ class VendorService {
     required String listingType,
     required String listingTitle,
     required double price,
+    double? proposedPrice,
     String? notes,
     int? eventDateSeconds,
     int? eventEndDateSeconds,
@@ -119,6 +120,7 @@ class VendorService {
       'listing_title': listingTitle,
       'price': price,
     };
+    if (proposedPrice != null) data['proposed_price'] = proposedPrice;
     if (notes != null && notes.isNotEmpty) data['notes'] = notes;
     if (eventDateSeconds != null) data['event_date'] = eventDateSeconds;
     if (eventEndDateSeconds != null) data['event_end_date'] = eventEndDateSeconds;

@@ -38,10 +38,12 @@ class BookingRequestPage extends StatefulWidget {
 class _BookingRequestPageState extends State<BookingRequestPage> {
   final _notesController = TextEditingController();
   final _personsController = TextEditingController();
+  final _customPriceController = TextEditingController();
   bool _isLoading = false;
   bool _loadingEvents = true;
   bool _bookingSent = false;
   String? _listingImageUrl;
+  bool _disagreeWithPrice = false;
 
   List<Map<String, dynamic>> _userEvents = [];
   Set<String> _bookedEventIds = {};
@@ -173,6 +175,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   void dispose() {
     _notesController.dispose();
     _personsController.dispose();
+    _customPriceController.dispose();
     super.dispose();
   }
 
@@ -360,13 +363,79 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                         GlassCard(
                           padding: const EdgeInsets.all(16),
                           child: Column(
-                            spacing: 10,
+                            spacing: 12,
                             children: [
                               _buildPriceRow(
-                                'Total',
+                                'Vendor Price',
                                 '\$${_totalPrice.toStringAsFixed(2)}',
                                 isBold: true,
                               ),
+                              GestureDetector(
+                                onTap: () {
+                                  setState(() => _disagreeWithPrice = !_disagreeWithPrice);
+                                },
+                                child: Row(
+                                  spacing: 10,
+                                  children: [
+                                    Container(
+                                      width: 20,
+                                      height: 20,
+                                      decoration: BoxDecoration(
+                                        color: _disagreeWithPrice ? AppColors.primary : Colors.transparent,
+                                        border: Border.all(
+                                          color: _disagreeWithPrice ? AppColors.primary : AppColors.textMuted,
+                                          width: 2,
+                                        ),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: _disagreeWithPrice
+                                          ? const Icon(Icons.check, size: 14, color: Colors.white)
+                                          : null,
+                                    ),
+                                    const Expanded(
+                                      child: Text(
+                                        'Propose a different price',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (_disagreeWithPrice) ...[
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface,
+                                    borderRadius: BorderRadius.circular(AppRadii.sm),
+                                    border: Border.all(color: AppColors.glassBorder),
+                                  ),
+                                  child: CupertinoTextField(
+                                    controller: _customPriceController,
+                                    keyboardType: TextInputType.numberWithOptions(decimal: true),
+                                    placeholder: 'Your proposed price',
+                                    style: const TextStyle(
+                                      color: AppColors.textPrimary,
+                                      fontSize: 14,
+                                    ),
+                                    placeholderStyle: const TextStyle(color: AppColors.textMuted),
+                                    prefix: const Padding(
+                                      padding: EdgeInsets.only(left: 12),
+                                      child: Text('\$ ', style: TextStyle(color: AppColors.textPrimary, fontSize: 14)),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                                    ),
+                                  ),
+                                ),
+                                _buildPriceRow(
+                                  'Your Proposed Price',
+                                  '\$${(double.tryParse(_customPriceController.text) ?? _totalPrice).toStringAsFixed(2)}',
+                                  isBold: true,
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -649,8 +718,20 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
       return;
     }
 
+    if (_disagreeWithPrice && _customPriceController.text.isEmpty) {
+      AppHelper.showAlert(
+        context: context,
+        content: 'Please enter your proposed price',
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
     try {
+      final proposedPrice = _disagreeWithPrice
+          ? double.tryParse(_customPriceController.text)
+          : null;
+
       await VendorService.createBooking(
         vendorId: widget.vendorId,
         eventId: _selectedEventId!,
@@ -658,6 +739,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
         listingType: widget.listingType,
         listingTitle: widget.listingTitle,
         price: _totalPrice,
+        proposedPrice: proposedPrice,
         notes: _notesController.text.isNotEmpty
             ? _notesController.text
             : null,
