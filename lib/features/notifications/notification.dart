@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
+import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/services/auth_service.dart';
@@ -75,6 +77,175 @@ class _NotificationsPageState extends State<NotificationsPage> {
             separatorBuilder: (context, index) => const SizedBox(height: 10),
           ),
         ),
+    );
+  }
+
+  Widget _buildNewEventNotificationCard(
+      String eventId, String message, bool isUnread) {
+    return FutureBuilder<DocumentSnapshot>(
+      future:
+          FirebaseFirestore.instance.collection('events').doc(eventId).get(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || !snapshot.data!.exists) {
+          return const SizedBox.shrink();
+        }
+
+        final eventData = snapshot.data!.data() as Map<String, dynamic>;
+        final imageUrl =
+            (eventData['image_urls'] as List<dynamic>?)?.first as String? ?? '';
+        final eventName = eventData['name'] as String? ?? 'Event';
+        final start = eventData['start'] as Timestamp?;
+        final venueTitle = eventData['venue_title'] as String? ?? 'Venue TBA';
+
+        final dateStr = start != null
+            ? formatDateTimeRange(
+                start.toDate(),
+                (eventData['end'] as Timestamp?)?.toDate() ?? start.toDate(),
+              )
+            : '';
+
+        return Container(
+          decoration: BoxDecoration(
+            color: isUnread ? AppColors.glassFillLight : AppColors.glassFill,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            border: Border.all(
+              color: isUnread ? AppColors.glassBorderBlue : AppColors.glassBorder,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Event card at top
+              if (imageUrl.isNotEmpty)
+                ClipRRect(
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(AppRadii.md),
+                    topRight: Radius.circular(AppRadii.md),
+                  ),
+                  child: CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    width: double.infinity,
+                    height: 140,
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) =>
+                        Container(color: AppColors.surface),
+                    errorWidget: (_, __, ___) => Container(
+                      color: AppColors.surface,
+                      child: const Icon(Icons.image_not_supported_outlined,
+                          color: AppColors.textMuted, size: 40),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      eventName,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    if (dateStr.isNotEmpty) ...[
+                      Row(
+                        children: [
+                          const Icon(IconlyLight.calendar,
+                              size: 13, color: AppColors.textSecondary),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              dateStr,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                    Row(
+                      children: [
+                        const Icon(IconlyLight.location,
+                            size: 13, color: AppColors.textSecondary),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            venueTitle,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              // Notification icon & text with border
+              Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(
+                      color: AppColors.glassBorder,
+                      width: 1,
+                    ),
+                  ),
+                ),
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppColors.secondary,
+                        borderRadius:
+                            BorderRadius.circular(AppRadii.sm),
+                      ),
+                      child: Icon(
+                        Icons.event_outlined,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildStyledMessage(message, isUnread),
+                          const SizedBox(height: 4),
+                          Text(
+                            'just now',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -199,6 +370,33 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final bool isUnread = data['read'] == false;
     final String message = data['message'] ?? '';
     final String type = data['type'] as String? ?? '';
+    final notifData = data['data'] as Map<String, dynamic>? ?? {};
+    final eventId = notifData['event_id'] as String?;
+
+    // For new_public_event notifications, show event card
+    if (type == 'new_public_event' && eventId != null) {
+      return Dismissible(
+        key: ValueKey(doc.id),
+        direction: DismissDirection.endToStart,
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 20),
+          decoration: BoxDecoration(
+            color: AppColors.error.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(AppRadii.md),
+          ),
+          child: const Icon(Icons.delete_outline_rounded,
+              color: AppColors.error, size: 24),
+        ),
+        onDismissed: (_) => doc.reference.delete(),
+        child: GestureDetector(
+          onTap: () => _onNotificationTap(data, doc.reference),
+          behavior: HitTestBehavior.opaque,
+          child: _buildNewEventNotificationCard(eventId, message, isUnread),
+        ),
+      );
+    }
+
     final iconData = _iconForType(type) ?? _iconForMessage(message);
 
     return Dismissible(
