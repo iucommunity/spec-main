@@ -412,7 +412,7 @@ const chargeTip = onCall(
     }),
 );
 const getTicketQR = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       if (!process.env.QR_SECRET) {
         throw new HttpsError("internal", "QR service not configured");
@@ -434,7 +434,7 @@ const getTicketQR = onCall(
     }),
 );
 const verifyTicketQR = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       if (!process.env.QR_SECRET) {
         throw new HttpsError("internal", "QR service not configured");

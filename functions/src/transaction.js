@@ -90,7 +90,7 @@ const relayTransaction = onCall(
     }),
 );
 const generatePermitParams = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const {contractAddress, eventId, ticketId, quantity, walletAddress} = req.data;
 
@@ -165,7 +165,7 @@ const generatePermitParams = onCall(
       };
     }));
 const generateTransactionParams = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const {contractAddress, walletAddress, functionName, params} = req.data;
       const ABI = JSON.parse(

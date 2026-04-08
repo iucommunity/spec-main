@@ -26,7 +26,7 @@ const createEvent = onCall(
 );
 
 const updateVenueOfEvent = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {eventId, venueId, isCustom} = request.data;
 
@@ -59,7 +59,7 @@ const updateVenueOfEvent = onCall(
     }),
 );
 const inviteGuest = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {eventId, contacts} = request.data;
 
@@ -195,7 +195,7 @@ const updateDateTime = onCall(
 );
 
 const cancelPrivateEvent = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {eventId} = request.data;
       const eventDoc = await db.collection("events").doc(eventId).get();
@@ -210,7 +210,7 @@ const cancelPrivateEvent = onCall(
     }),
 );
 const getEventAttendees = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {eventId} = request.data;
       if (!eventId) throw new HttpsError("invalid-argument", "eventId required");

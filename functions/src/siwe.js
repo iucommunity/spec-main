@@ -5,7 +5,7 @@ const {UserNotFound} = require("./common/errors");
 const {generateNonce, SiweMessage} = require("siwe");
 
 const getNonce = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const userDoc = await db.collection("users").doc(req.auth.uid).get();
       if (!userDoc.exists) throw new UserNotFound();
@@ -18,7 +18,7 @@ const getNonce = onCall(
     }),
 );
 const getSession = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const userDoc = await db.collection("users").doc(req.auth.uid).get();
       if (!userDoc.exists) throw new UserNotFound();
@@ -29,7 +29,7 @@ const getSession = onCall(
     }),
 );
 const verify = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const userDoc = await db.collection("users").doc(req.auth.uid).get();
       if (!userDoc.exists) throw new UserNotFound();

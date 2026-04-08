@@ -5,7 +5,7 @@ const {UserNotFound} = require("./common/errors");
 const {Stripe} = require("stripe");
 const {withAuth} = require("./common/middleware");
 
-const sendVerificationEmail = onCall({// enforceAppCheck: true}, async (req) => {
+const sendVerificationEmail = onCall({/* enforceAppCheck: true */}, async (req) => {
   const users = await db
       .collection("users")
       .where("email", "==", req.data.email)
@@ -31,7 +31,7 @@ const sendVerificationEmail = onCall({// enforceAppCheck: true}, async (req) => 
       </div>`,
   );
 });
-const verifyCode = onCall({// enforceAppCheck: true}, async (request) => {
+const verifyCode = onCall({/* enforceAppCheck: true */}, async (request) => {
   const {vcode, email} = request.data;
   const user = await admin.auth().getUserByEmail(email);
   const userDoc = await db.collection("users").doc(user.uid).get();
@@ -43,7 +43,7 @@ const verifyCode = onCall({// enforceAppCheck: true}, async (request) => {
   await admin.auth().updateUser(user.uid, {emailVerified: true});
   return true;
 });
-const updatePassword = onCall({// enforceAppCheck: true}, async (request) => {
+const updatePassword = onCall({/* enforceAppCheck: true */}, async (request) => {
   const {password, vcode, email} = request.data;
   const users = await admin
       .firestore()

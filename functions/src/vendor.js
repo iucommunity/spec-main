@@ -20,7 +20,7 @@ const categoryToCollection = {
 // Create vendor profile (Step 1 of registration)
 // =============================================
 const createVendorProfile = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const schema = z.object({
         business_name: z.string().min(1),
@@ -62,7 +62,7 @@ const createVendorProfile = onCall(
 // Create a vendor listing (Step 5 — Go Live)
 // =============================================
 const createVendorListing = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const schema = z.object({
         title: z.string().min(1),
@@ -191,7 +191,7 @@ const createVendorListing = onCall(
 // Update a vendor listing
 // =============================================
 const updateVendorListing = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {listing_id, ...updateData} = request.data;
       if (!listing_id) {
@@ -240,7 +240,7 @@ const updateVendorListing = onCall(
 // Delete a vendor listing
 // =============================================
 const deleteVendorListing = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {listing_id} = request.data;
       if (!listing_id) {
@@ -299,7 +299,7 @@ const deleteVendorListing = onCall(
 // Create a booking (customer side)
 // =============================================
 const createBooking = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const schema = z.object({
         vendor_id: z.string().min(1),
@@ -579,7 +579,7 @@ const completeBookingPayment = onCall(
 // Submit a review for a listing or event
 // =============================================
 const submitReview = onCall(
-    {// enforceAppCheck: true},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const schema = z.object({
         type: z.enum(["event_review", "service_review"]),
