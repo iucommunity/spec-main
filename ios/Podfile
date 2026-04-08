@@ -36,65 +36,6 @@ target 'Runner' do
   end
 end
 
-# post_install do |installer|
-#   # Standard Flutter build settings
-#   installer.pods_project.targets.each do |target|
-#     flutter_additional_ios_build_settings(target)
-
-#     target.build_configurations.each do |config|
-#       config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
-#       if target.name == 'ffmpegkit'
-#         config.build_settings["EXCLUDED_ARCHS[sdk=iphonesimulator*]"] = "arm64"
-#       end
-#     end
-#   end
-
-#   # FFmpeg Kit doesn't include simulator-compatible binaries.
-#   # For simulator builds, we need to exclude the vendored frameworks from linking.
-#   # This allows development/testing on simulator (FFmpeg features won't work there).
-#   installer.pods_project.targets.each do |target|
-#     if target.name == 'ffmpeg_kit_flutter_new'
-#       target.build_configurations.each do |config|
-#         # Don't exclude arm64 for device builds, only for simulator
-#         config.build_settings.delete('EXCLUDED_ARCHS[sdk=iphonesimulator*]')
-
-#         # Exclude vendored frameworks from simulator builds
-#         config.build_settings['EXCLUDED_SOURCE_FILE_NAMES[sdk=iphonesimulator*]'] = [
-#           'ffmpegkit.framework',
-#           'libavcodec.framework',
-#           'libavdevice.framework',
-#           'libavfilter.framework',
-#           'libavformat.framework',
-#           'libavutil.framework',
-#           'libswresample.framework',
-#           'libswscale.framework'
-#         ].join(' ')
-#       end
-
-#       # Remove vendored_frameworks references from build phases for simulator
-#       target.build_phases.each do |phase|
-#         next unless phase.respond_to?(:files)
-
-#         phase.files.each do |file|
-#           if file.file_ref&.path&.include?('framework')
-#             # Mark for simulator exclusion via build settings (already done above)
-#           end
-#         end
-#       end
-#     end
-#   end
-
-#   # Modify Runner target to not link FFmpeg frameworks on simulator
-#   installer.pods_project.targets.each do |target|
-#     if target.name == 'Runner'
-#       target.build_configurations.each do |config|
-#         # For simulator, exclude FFmpeg framework search paths
-#         framework_search_paths = config.build_settings['FRAMEWORK_SEARCH_PATHS'] || '$(inherited)'
-#         # Keep existing paths but add exclusion logic handled by Xcode's sdk conditions
-#       end
-#     end
-#   end
-# end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
@@ -122,13 +63,13 @@ post_install do |installer|
     # WORKAROUND for Swift 6.1/6.3 compiler bug (SIGABRT in HTTPSCallable.call())
     # This bug affects FirebaseFunctions + FirebaseAuth (and sometimes FirebaseStorage)
     # Since you are using firebase_auth ^6.0.0, we must include it here.
-    # Extended to include Stripe for payment processing to prevent ticket purchase crashes
+    # Extended to include Stripe frameworks to prevent Swift compilation errors
     # ===================================================================
     if target.name.include?("Stripe") ||
        target.name.include?("stripe") ||
        target.name == "flutter_stripe" ||
        ['FirebaseFunctions', 'FirebaseAuth', 'FirebaseFirestore', 'FirebaseStorage', 'FirebaseDatabase',
-        'FlutterStripe', 'Reown', 'WalletConnect', 'web3dart', 'ethers'].include?(target.name)
+        'Reown', 'WalletConnect', 'web3dart', 'ethers'].include?(target.name)
       target.build_configurations.each do |config|
         if config.name == 'Release' || config.name == 'Profile'
           config.build_settings['SWIFT_OPTIMIZATION_LEVEL'] = '-Onone'

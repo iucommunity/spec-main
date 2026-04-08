@@ -6,7 +6,7 @@ const {onCall} = require("firebase-functions/https");
 const {logger} = require("firebase-functions");
 
 const addCustomVenue = onCall(
-    {enforceAppCheck: true},
+    {// enforceAppCheck: true},
     withAuth(async (request) => {
       const schema = z
           .object({
