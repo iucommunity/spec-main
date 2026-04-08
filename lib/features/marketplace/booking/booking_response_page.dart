@@ -329,15 +329,15 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
           customerEphemeralKeySecret: paymentData['ephemeralKey'],
           merchantDisplayName: 'SpectraVen',
           allowsDelayedPaymentMethods: false,
-          applePay: const PaymentSheetApplePay(
-            merchantCountryCode: 'US',
-          ),
-          googlePay: const PaymentSheetGooglePay(
-            merchantCountryCode: 'US',
-            currencyCode: 'USD',
-            testEnv: true,
-          ),
-          style: ThemeMode.light,
+          // applePay: const PaymentSheetApplePay(
+          //   merchantCountryCode: 'US',
+          // ),
+          // googlePay: const PaymentSheetGooglePay(
+          //   merchantCountryCode: 'US',
+          //   currencyCode: 'USD',
+          //   testEnv: true,
+          // ),
+          style: ThemeMode.dark,
         ),
       );
       await Future.delayed(const Duration(milliseconds: 500));

@@ -73,9 +73,45 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                         spacing: 24,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Image slide
+                          // Image slide with free badge
                           if (event.imageUrls.isNotEmpty)
-                            SlideWidget(imageUrls: event.imageUrls),
+                            Stack(
+                              children: [
+                                SlideWidget(imageUrls: event.imageUrls),
+                                if (event.payType == 'Free')
+                                  Positioned(
+                                    top: 12,
+                                    right: 12,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            const Color(0xFF4A7DFF),
+                                            const Color(0xFF357AFF),
+                                          ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ),
+                                        borderRadius:
+                                            BorderRadius.circular(20),
+                                      ),
+                                      child: const Text(
+                                        'FREE',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
 
                           // ── Box 1: Title + Date/Time + Venue + Organizer ──
                           GlassCardLite(

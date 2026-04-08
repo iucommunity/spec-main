@@ -109,6 +109,7 @@ class _VendorListingsPageState extends State<VendorListingsPage> {
               return AnimatedListItem(
                 index: index,
                 child: _ListingFetcher(
+                  key: ValueKey(doc.id),
                   listingId: listingId,
                   listingType: listingType,
                   onDelete: () =>
@@ -170,6 +171,7 @@ class _ListingFetcher extends StatefulWidget {
   final VoidCallback? onDelete;
 
   const _ListingFetcher({
+    super.key,
     required this.listingId,
     required this.listingType,
     this.onDelete,

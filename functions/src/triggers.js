@@ -305,6 +305,51 @@ const onEventUpdate = onDocumentUpdated(
               .collection("invitations")
               .get();
         } else {
+          // Notify users in same state when public event gets a venue
+          if (before.venue_id != after.venue_id && after.venue_id) {
+            try {
+              const userState = after.state || "";
+              if (userState) {
+                const usersQuery = await db
+                    .collection("users")
+                    .where("state", "==", userState)
+                    .limit(500)
+                    .get();
+
+                const notificationBatch = db.batch();
+                const determinisiticId = `new_public_event_${eventId}`;
+
+                usersQuery.forEach((userDoc) => {
+                  // Don't notify the event organizer
+                  if (userDoc.id !== after.user_id) {
+                    const notifRef = db
+                        .collection("users")
+                        .doc(userDoc.id)
+                        .collection("notifications")
+                        .doc(determinisiticId);
+                    notificationBatch.set(notifRef, {
+                      created_at: FieldValue.serverTimestamp(),
+                      read: false,
+                      type: "new_public_event",
+                      message: `A new event '${after.name}' is happening in your area!`,
+                      data: {
+                        event_id: eventId,
+                        event_name: after.name,
+                        venue_title: after.venue_title || "",
+                      },
+                    });
+                  }
+                });
+
+                if (usersQuery.size > 0) {
+                  await notificationBatch.commit();
+                }
+              }
+            } catch (err) {
+              logger.error("Failed to notify users about new public event:", err);
+            }
+          }
+
           if (after.status != before.status && after.status == "cancelled") {
             await cancelPublicEvent(STRIPE_SECRET_KEY.value(), e.data.after);
             // Notify organizer about cancellation

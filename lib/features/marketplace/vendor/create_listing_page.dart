@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:country_state_city/country_state_city.dart' as csc;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
@@ -43,11 +45,15 @@ class _CreateListingPageState extends State<CreateListingPage> {
   final _priceController = TextEditingController();
   final _capacityController = TextEditingController();
   final _addressController = TextEditingController();
-  final _cityController = TextEditingController();
-  final _stateController = TextEditingController();
   final _zipcodeController = TextEditingController();
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
+
+  // State/City dropdowns
+  List<csc.State> _states = [];
+  List<csc.City> _cities = [];
+  csc.State? _selectedState;
+  csc.City? _selectedCity;
 
   final LocationService _locationService = LocationService();
   String _priceType = 'perEvent';
@@ -59,6 +65,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
   @override
   void initState() {
     super.initState();
+    // Load US states by default
+    csc.getStatesOfCountry('US').then((data) {
+      if (mounted) {
+        setState(() => _states = data);
+      }
+    });
     if (widget.isEditing) {
       _prefillData();
     } else {
@@ -69,7 +81,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     }
   }
 
-  void _prefillData() {
+  void _prefillData() async {
     final data = widget.existingListing!;
     _titleController.text = data['title'] ?? '';
     _descriptionController.text = data['description'] ?? '';
@@ -86,12 +98,33 @@ class _CreateListingPageState extends State<CreateListingPage> {
     }
     _existingImageUrls = List<String>.from(data['image_urls'] ?? []);
     _addressController.text = data['address'] ?? '';
-    _cityController.text = data['city'] ?? '';
-    _stateController.text = data['state'] ?? '';
     _zipcodeController.text = data['zip_code'] ?? '';
     _phoneController.text = data['phone_number'] ?? '';
     _emailController.text = data['email'] ?? '';
     _category = data['listing_type'] ?? 'catering';
+
+    // Match saved state ISO code to csc.State object
+    final savedStateCode = data['state'] as String?;
+    if (savedStateCode != null && _states.isNotEmpty) {
+      final matchedStates = _states.where((s) => s.isoCode == savedStateCode).toList();
+      if (matchedStates.isNotEmpty) {
+        _selectedState = matchedStates.first;
+        // Load cities for the selected state
+        final cities = await csc.getStateCities('US', _selectedState!.isoCode);
+        if (mounted) {
+          setState(() => _cities = cities);
+          // Match saved city name to csc.City object
+          final savedCityName = data['city'] as String?;
+          if (savedCityName != null) {
+            final matchedCities = _cities.where((c) => c.name == savedCityName).toList();
+            if (matchedCities.isNotEmpty) {
+              _selectedCity = matchedCities.first;
+              if (mounted) setState(() {});
+            }
+          }
+        }
+      }
+    }
   }
 
   @override
@@ -105,8 +138,6 @@ class _CreateListingPageState extends State<CreateListingPage> {
     _priceController.dispose();
     _capacityController.dispose();
     _addressController.dispose();
-    _cityController.dispose();
-    _stateController.dispose();
     _zipcodeController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
@@ -117,7 +148,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   Widget build(BuildContext context) {
     return AppScaffold(
       appBar: GlassAppBar(
-        title: widget.isEditing ? 'Edit Listing' : 'New Listing',
+        title: widget.isEditing ? 'Edit Service' : 'New Service',
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
@@ -151,12 +182,30 @@ class _CreateListingPageState extends State<CreateListingPage> {
             // Service Location
             _buildLabel('Service Location'),
             _buildTextField(_addressController, 'Address'),
-            Row(
-              spacing: 12,
-              children: [
-                Expanded(child: _buildTextField(_cityController, 'City')),
-                Expanded(child: _buildTextField(_stateController, 'State')),
-              ],
+            CustomDropdown(
+              label: 'STATE',
+              value: _selectedState,
+              options: _states.map((s) => MapEntry(s.name, s)).toList(),
+              onSelected: (val) {
+                setState(() {
+                  _selectedState = val;
+                  _selectedCity = null;
+                  _cities = [];
+                });
+                if (val != null) {
+                  csc.getStateCities('US', val.isoCode).then((data) {
+                    if (mounted) setState(() => _cities = data);
+                  });
+                }
+              },
+            ),
+            CustomDropdown(
+              label: 'CITY',
+              value: _selectedCity,
+              options: _cities.map((c) => MapEntry(c.name, c)).toList(),
+              onSelected: (val) {
+                setState(() => _selectedCity = val);
+              },
             ),
             _buildTextField(_zipcodeController, 'Zipcode'),
 
@@ -204,7 +253,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
             const SizedBox(height: 16),
             PrimaryCTAButton(
-              text: widget.isEditing ? 'Save Changes' : 'Create Listing',
+              text: widget.isEditing ? 'Save Changes' : 'Create Service',
               isLoading: _isLoading,
               onPressed: _onSubmit,
             ),
@@ -495,8 +544,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
     }
 
     if (_addressController.text.isEmpty ||
-        _cityController.text.isEmpty ||
-        _stateController.text.isEmpty ||
+        _selectedCity == null ||
+        _selectedState == null ||
         _zipcodeController.text.isEmpty) {
       AppHelper.showAlert(
         context: context,
@@ -538,7 +587,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
       // Geocode the service address
       final serviceAddress =
-          '${_addressController.text}, ${_cityController.text}, ${_stateController.text} ${_zipcodeController.text}';
+          '${_addressController.text}, ${_selectedCity?.name ?? ''}, ${_selectedState?.name ?? ''} ${_zipcodeController.text}';
       final coordinates =
           await _locationService.getCoordinates(serviceAddress);
       if (coordinates == null) {
@@ -569,8 +618,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
             'instagram_url': _instagramController.text,
             'tiktok_url': _tiktokController.text,
             'address': _addressController.text,
-            'city': _cityController.text,
-            'state': _stateController.text,
+            'city': _selectedCity?.name ?? '',
+            'state': _selectedState?.isoCode ?? '',
             'zip_code': _zipcodeController.text,
             'full_address': coordinates['full_address'],
             'latitude': coordinates['latitude'],
@@ -589,8 +638,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
           phoneNumber: _phoneController.text,
           email: _emailController.text,
           address: _addressController.text,
-          city: _cityController.text,
-          state: _stateController.text,
+          city: _selectedCity?.name ?? '',
+          state: _selectedState?.isoCode ?? '',
           zipCode: _zipcodeController.text,
           fullAddress: coordinates['full_address'] as String,
           latitude: coordinates['latitude'] as double,

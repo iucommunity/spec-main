@@ -38,7 +38,6 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
-  final _countryController = TextEditingController();
   String _category = 'catering';
 
   // State/City dropdowns for profile
@@ -90,7 +89,6 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
       _emailController.text = user.email;
       _phoneController.text = user.phoneNumber;
       _addressController.text = user.address;
-      _countryController.text = user.country;
     }
     // Load US states by default for both profile and service dropdowns
     csc.getStatesOfCountry('US').then((data) {
@@ -110,7 +108,6 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
     _emailController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
-    _countryController.dispose();
     _titleController.dispose();
     _descriptionController.dispose();
     _serviceAddressController.dispose();
@@ -231,7 +228,6 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
             setState(() => _selectedCity = val);
           },
         ),
-        _buildTextField(_countryController, 'Country'),
         const SizedBox(height: 8),
         const Text(
           'Service Category',
@@ -832,7 +828,7 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
             address: _addressController.text,
             city: _selectedCity?.name ?? '',
             state: _selectedState?.isoCode ?? '',
-            country: _countryController.text,
+            country: 'US',
             category: _category,
           );
           setState(() {
