@@ -31,7 +31,6 @@ class ChatContactsState extends State<ChatContacts> {
       query = FirebaseFirestore.instance
           .collection('chatrooms')
           .where('users', arrayContains: uid)
-          .where('is_deleted', isNotEqualTo: true)
           .where('last_message', isNotEqualTo: null)
           .orderBy('last_message', descending: true)
           .orderBy('last_message.created_at', descending: true);
@@ -207,10 +206,7 @@ class ChatContactsState extends State<ChatContacts> {
                 FirebaseFirestore.instance
                     .collection('chatrooms')
                     .doc(snapshot.id)
-                    .update({
-                  'is_deleted': true,
-                  'deleted_at': FieldValue.serverTimestamp(),
-                });
+                    .delete();
               },
               child: GestureDetector(
                 onTap: () {

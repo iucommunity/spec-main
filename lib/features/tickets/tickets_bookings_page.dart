@@ -490,6 +490,44 @@ class _BookingListItemState extends State<_BookingListItem> {
     return '$startStr – ${DateFormat('dd MMM yyyy hh:mm a').format(endDt)}';
   }
 
+  (Color, Color, String) _getStatusBadge() {
+    if (_eventStatus == null) {
+      return (AppColors.glassFill, AppColors.textMuted, 'Unknown');
+    }
+
+    // Check if event is live (status is editable and start time is in the past)
+    final isLive = _eventStatus == 'editable' &&
+        _eventStart != null &&
+        _eventStart!.toDate().isBefore(DateTime.now());
+
+    if (isLive) {
+      return (
+        AppColors.primary.withValues(alpha: 0.15),
+        AppColors.primary,
+        'Live',
+      );
+    }
+
+    return switch (_eventStatus) {
+      'editable' => (
+        AppColors.success.withValues(alpha: 0.15),
+        AppColors.success,
+        'Upcoming',
+      ),
+      'finished' => (
+        AppColors.primary.withValues(alpha: 0.15),
+        AppColors.primary,
+        'Finished',
+      ),
+      'cancelled' => (
+        AppColors.error.withValues(alpha: 0.15),
+        AppColors.error,
+        'Cancelled',
+      ),
+      _ => (AppColors.glassFill, AppColors.textMuted, _eventStatus ?? 'Unknown'),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = widget.doc.data() as Map<String, dynamic>;
@@ -642,13 +680,29 @@ class _BookingListItemState extends State<_BookingListItem> {
                       const SizedBox(height: 6),
                       Padding(
                         padding: const EdgeInsets.only(left: 20),
-                        child: Text(
-                          'Event: ${_eventStatus![0].toUpperCase()}${_eventStatus!.substring(1)}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textSecondary,
-                          ),
+                        child: Builder(
+                          builder: (context) {
+                            final (bg, fg, label) = _getStatusBadge();
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: bg,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadii.pill),
+                              ),
+                              child: Text(
+                                'Event: $label',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: fg,
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ],
