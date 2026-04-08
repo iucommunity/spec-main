@@ -22,7 +22,7 @@ class VenueDropdown extends StatefulWidget {
 
 class _VenueDropdownState extends State<VenueDropdown> {
   List<CustomVenueModel> customVenues = [];
-  String? venueId = null;
+  CustomVenueModel? selectedVenue;
   StreamSubscription? subscription;
   final GlobalKey<CustomDropdownState> key = GlobalKey<CustomDropdownState>();
   @override
@@ -67,12 +67,14 @@ class _VenueDropdownState extends State<VenueDropdown> {
       CustomDropdown(
           key: key,
           onSelected: (val) {
-            venueId = val;
+            setState(() {
+              selectedVenue = val;
+            });
           },
-          value: venueId,
+          value: selectedVenue,
           placeholder: customVenues.isEmpty ? 'No Venue' : 'Select a Venue',
           options: customVenues
-              .map((venue) => MapEntry(venue.title, venue.id))
+              .map((venue) => MapEntry(venue.title, venue))
               .toList()),
       GestureDetector(
           onTap: () {
@@ -82,7 +84,7 @@ class _VenueDropdownState extends State<VenueDropdown> {
                 setState(() {
                   customVenues.add(p0);
                   customVenues.sort((a, b) => a.title.compareTo(b.title));
-                  venueId = p0.id;
+                  selectedVenue = p0;
                 });
               }
             });
@@ -95,17 +97,15 @@ class _VenueDropdownState extends State<VenueDropdown> {
               const Icon(Icons.add_circle_outline,
                   color: AppColors.primary, size: 18),
               Text("Add a custom venue",
-                  style: TextStyle(
+                  style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.primary,
-                      decoration: TextDecoration.underline,
-                      decorationColor: AppColors.primary)),
+                      color: AppColors.primary)),
             ],
           )),
       const SizedBox(height: 18),
       MyButton(onPressed: () {
-        widget.setCustomVenue(venueId!);
+        widget.setCustomVenue(selectedVenue!.id);
         widget.nextEventPage();
       }),
     ]);
