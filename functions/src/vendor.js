@@ -643,14 +643,17 @@ const submitReview = onCall(
         });
 
         // Update average rating on the listing
-        const reviewsSnap = await listingRef.collection("reviews").get();
-        const totalRatings = reviewsSnap.docs.reduce(
-            (sum, doc) => sum + (doc.data().rating || 0), 0,
-        ) + rating;
-        const reviewCount = reviewsSnap.size + 1;
+        const currentReviewAmount = listingDoc.data().review_amount ?? 0;
+        const currentAverageRating = listingDoc.data().average_rating ?? 0;
+        const newReviewCount = currentReviewAmount + 1;
+        const newAverageRating =
+            Math.round(
+                (currentAverageRating * currentReviewAmount + rating) /
+                newReviewCount * 10,
+            ) / 10;
         batch.update(listingRef, {
-          average_rating: Math.round((totalRatings / reviewCount) * 10) / 10,
-          review_amount: reviewCount,
+          average_rating: newAverageRating,
+          review_amount: newReviewCount,
         });
       }
 

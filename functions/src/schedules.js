@@ -29,12 +29,27 @@ async function sendFCMNotification(userId, notificationTitle, notificationBody, 
       return;
     }
 
+    // FCM data payload values MUST be strings
+    const stringData = {};
+    for (const [key, value] of Object.entries(dataPayload || {})) {
+      stringData[key] = String(value);
+    }
+
     const message = {
       notification: {
         title: notificationTitle,
         body: notificationBody,
       },
-      data: dataPayload,
+      data: stringData,
+      android: {
+        priority: "high",
+        ttl: 3600,
+      },
+      apns: {
+        headers: {
+          "apns-priority": "10",
+        },
+      },
     };
 
     const response = await admin.messaging().sendMulticast({

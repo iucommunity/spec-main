@@ -28,20 +28,49 @@ class MyEventsPage extends StatefulWidget {
   _MyEventsPageState createState() => _MyEventsPageState();
 }
 
-class _MyEventsPageState extends State<MyEventsPage> {
+class _MyEventsPageState extends State<MyEventsPage>
+    with SingleTickerProviderStateMixin {
   final _anim = ListAnimationTracker();
+  late final TabController _tabController;
   PagingState<int, EventModel> _eventPagingState = PagingState(
     hasNextPage: true,
     isLoading: false,
   );
   String filter = "";
   bool isFiltering = false;
-  int curTab = 0;
-  Query<Map<String, dynamic>> events = FirebaseFirestore.instance
-      .collection('events')
-      .where('user_id', isEqualTo: AuthService.me?.uid ?? '')
-      .where('status', isEqualTo: 'editable')
-      .orderBy('start', descending: true);
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((duration) {
+      AppHelper.setShowLoading(true);
+      FirebaseFirestore.instance
+          .collection('users')
+          .doc(AuthService.me!.uid)
+          .get()
+          .then((snapshot) {
+        AppHelper.setShowLoading(false);
+        if (!mounted) return;
+        if (!snapshot.exists || snapshot.data() == null) {
+          context.push('/profile_complete');
+          return;
+        }
+        AuthService.meDetail =
+            UserModel.fromJson(snapshot.data()!, snapshot.id);
+        if (AuthService.meDetail!.profileCompleted == false) {
+          context.push('/profile_complete');
+        }
+      }, onError: (e) {
+        AppHelper.setShowLoading(false);
+        if (!mounted) return;
+        AppHelper.showAlert(
+            context: context, content: 'Failed to get user info');
+      });
+    });
+    ReownHelper().initializeAppKit(context);
+  }
+
   Future<void> _onSearchEvents(int pageKey) async {
     try {
       final response = await AlgoliaHelper.searchClient.searchIndex(
@@ -90,159 +119,161 @@ class _MyEventsPageState extends State<MyEventsPage> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((duration) {
-      AppHelper.setShowLoading(true);
-      FirebaseFirestore.instance
-          .collection('users')
-          .doc(AuthService.me!.uid)
-          .get()
-          .then((snapshot) {
-        AppHelper.setShowLoading(false);
-        if (!mounted) return;
-        if (!snapshot.exists || snapshot.data() == null) {
-          context.push('/profile_complete');
-          return;
-        }
-        AuthService.meDetail =
-            UserModel.fromJson(snapshot.data()!, snapshot.id);
-        if (AuthService.meDetail!.profileCompleted == false) {
-          context.push('/profile_complete');
-        }
-      }, onError: (e) {
-        AppHelper.setShowLoading(false);
-        if (!mounted) return;
-        AppHelper.showAlert(
-            context: context, content: 'Failed to get user info');
-      });
-    });
-    ReownHelper().initializeAppKit(context);
-  }
-
-  @override
   void dispose() {
-    super.dispose();
+    _tabController.dispose();
     ReownHelper().dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-          child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'My Events',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'My Events',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppColors.glassFill,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                    border: Border.all(color: AppColors.glassBorder),
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    indicator: BoxDecoration(
+                      gradient: AppGradients.primary,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      boxShadow: AppEffects.glowShadow,
+                    ),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    dividerColor: Colors.transparent,
+                    labelColor: Colors.white,
+                    unselectedLabelColor: AppColors.textSecondary,
+                    labelStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.5,
+                    ),
+                    unselectedLabelStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0.5,
+                    ),
+                    splashFactory: NoSplash.splashFactory,
+                    overlayColor: WidgetStateProperty.all(Colors.transparent),
+                    padding: const EdgeInsets.all(3),
+                    tabs: const [
+                      Tab(text: 'UPCOMING'),
+                      Tab(text: 'PAST EVENTS'),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
-          SegmentedTab(
-            tabs: const ["UPCOMING", "PAST EVENTS"],
-            currentIndex: curTab,
-            onTabSelected: (index) {
-              setState(() {
-                curTab = index;
-                events = curTab == 0
-                    ? FirebaseFirestore.instance
-                        .collection('events')
-                        .where('user_id',
-                            isEqualTo: AuthService.me?.uid ?? '')
-                        .where('status', isEqualTo: 'editable')
-                        .orderBy('start', descending: true)
-                    : FirebaseFirestore.instance
-                        .collection('events')
-                        .where('user_id',
-                            isEqualTo: AuthService.me?.uid ?? '')
-                        .where('status', whereIn: [
-                            'finished',
-                            'cancelled',
-                            'payout_pending'
-                          ])
-                        .orderBy('start', descending: true);
-              });
-            },
-          ),
-          const SizedBox(height: 16),
           Expanded(
-            child: !isFiltering
-                ? FirestoreListView.separated(
-                    query: events,
-                    shrinkWrap: true,
-                    loadingBuilder: (context) => const LoadingOverlay(),
-                    errorBuilder: (context, obj, trace) =>
-                        const NoDataWidget(text: "Error"),
-                    emptyBuilder: (context) => Column(
-                      children: [
-                        DismissibleGuide(
-                          storageKey: curTab == 0
-                              ? 'guide_upcoming_events'
-                              : 'guide_past_events',
-                          icon: curTab == 0
-                              ? Icons.event_available_rounded
-                              : Icons.history_rounded,
-                          title: curTab == 0
-                              ? 'Your Upcoming Events'
-                              : 'Your Past Events',
-                          description: curTab == 0
-                              ? 'Events you create or organize will appear here. Tap the + button to create your first event and start inviting guests.'
-                              : 'Once your events have ended, they\'ll move here. You can review past event details, attendee lists, and performance.',
-                        ),
-                        const Expanded(
-                          child: Center(child: NoEventsWidget()),
-                        ),
-                      ],
-                    ),
-                    itemBuilder: (context, snapshot) => _anim.wrap(GestureDetector(
-                      onTap: () {
-                        context.push('/my_events/${snapshot.id}');
-                      },
-                      child: MyEventsEventItem(
-                        event: EventModel.fromMap(snapshot.data(), snapshot.id),
-                      ),
-                    )),
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 12),
-                  )
-                : PagedListView<int, EventModel>.separated(
-                    padding: EdgeInsets.only(bottom: 0),
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 12),
-                    state: _eventPagingState,
-                    fetchNextPage: () {
-                      _onSearchEvents((_eventPagingState.keys?.last ?? -1) + 1);
-                    },
-                    builderDelegate: PagedChildBuilderDelegate<EventModel>(
-                      noItemsFoundIndicatorBuilder: (_) =>
-                          const NoDataWidget(text: 'No Events'),
-                      firstPageErrorIndicatorBuilder: (context) =>
-                          const NoDataWidget(text: 'Error loading events'),
-                      newPageErrorIndicatorBuilder: (context) =>
-                          const NoDataWidget(text: 'Error loading events'),
-                      firstPageProgressIndicatorBuilder: (context) =>
-                          const LoadingOverlay(),
-                      newPageProgressIndicatorBuilder: (context) =>
-                          const LoadingOverlay(),
-                      itemBuilder: (_, item, index) => AnimatedListItem(
-                        index: index,
-                        child: GestureDetector(
-                          onTap: () {
-                            context.push('/my_events/${item.id}');
-                          },
-                          child: MyEventsEventItem(event: item),
-                        ),
-                      ),
-                    ),
-                  ),
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _EventListTab(
+                  status: 'editable',
+                  tabIndex: 0,
+                  isFiltering: isFiltering,
+                ),
+                _EventListTab(
+                  status: 'past',
+                  tabIndex: 1,
+                  isFiltering: isFiltering,
+                ),
+              ],
+            ),
           ),
         ],
       ),
-    ));
+    );
+  }
+}
+
+class _EventListTab extends StatelessWidget {
+  final String status;
+  final int tabIndex;
+  final bool isFiltering;
+
+  const _EventListTab({
+    required this.status,
+    required this.tabIndex,
+    required this.isFiltering,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = AuthService.me?.uid ?? '';
+    final query = status == 'editable'
+        ? FirebaseFirestore.instance
+            .collection('events')
+            .where('user_id', isEqualTo: uid)
+            .where('status', isEqualTo: 'editable')
+            .orderBy('start', descending: true)
+        : FirebaseFirestore.instance
+            .collection('events')
+            .where('user_id', isEqualTo: uid)
+            .where('status', whereIn: ['finished', 'cancelled', 'payout_pending'])
+            .orderBy('start', descending: true);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: FirestoreListView.separated(
+        query: query,
+        shrinkWrap: true,
+        loadingBuilder: (context) => const LoadingOverlay(),
+        errorBuilder: (context, obj, trace) =>
+            const NoDataWidget(text: "Error"),
+        emptyBuilder: (context) => Column(
+          children: [
+            DismissibleGuide(
+              storageKey: status == 'editable'
+                  ? 'guide_upcoming_events'
+                  : 'guide_past_events',
+              icon: status == 'editable'
+                  ? Icons.event_available_rounded
+                  : Icons.history_rounded,
+              title: status == 'editable'
+                  ? 'Your Upcoming Events'
+                  : 'Your Past Events',
+              description: status == 'editable'
+                  ? 'Events you create or organize will appear here. Tap the + button to create your first event and start inviting guests.'
+                  : 'Once your events have ended, they\'ll move here. You can review past event details, attendee lists, and performance.',
+            ),
+            const Expanded(
+              child: Center(child: NoEventsWidget()),
+            ),
+          ],
+        ),
+        itemBuilder: (context, snapshot) => GestureDetector(
+          onTap: () {
+            context.push('/my_events/${snapshot.id}');
+          },
+          child: MyEventsEventItem(
+            event: EventModel.fromMap(snapshot.data(), snapshot.id),
+          ),
+        ),
+        separatorBuilder: (context, index) => const SizedBox(height: 12),
+      ),
+    );
   }
 }

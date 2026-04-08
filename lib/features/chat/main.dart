@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_list_view/flutter_list_view.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/chatview/chatview.dart';
@@ -142,6 +143,10 @@ class _ChatScreenState extends State<ChatScreen> {
           profilePicture: _otherUser.profilePhoto,
           backArrowColor: theme.backArrowColor,
           chatTitle: _otherUser.name,
+          userId: _otherUser.id,
+          onUserTap: () {
+            context.push('/profile/${_otherUser.id}');
+          },
           chatTitleTextStyle: TextStyle(
             color: theme.appBarTitleTextStyle,
             fontWeight: FontWeight.bold,

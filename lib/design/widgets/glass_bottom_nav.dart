@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:spectraven/design/tokens.dart';
@@ -100,51 +99,9 @@ class _NavIconState extends State<_NavIcon> with TickerProviderStateMixin {
     curve: Curves.easeOutCubic,
   ));
 
-  // Sunbeam: continuously increasing time via Stopwatch
-  late final AnimationController _sunbeamTicker = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 1),
-  );
-  final Stopwatch _sunbeamWatch = Stopwatch();
-  static const double _sunbeamPeriod = 3.5; // seconds per revolution
-
-  bool _wasActive = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.isActive && !widget.isAction) {
-      _sunbeamWatch.start();
-      _sunbeamTicker.repeat();
-      _wasActive = true;
-    }
-  }
-
-  @override
-  void didUpdateWidget(_NavIcon oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isActive && !widget.isAction) {
-      if (!_wasActive) {
-        _bounceController.forward(from: 0);
-        _sunbeamWatch.start();
-        _sunbeamTicker.repeat();
-        _wasActive = true;
-      }
-    } else {
-      if (_wasActive) {
-        _sunbeamTicker.stop();
-        _sunbeamWatch.stop();
-        _sunbeamWatch.reset();
-        _wasActive = false;
-      }
-    }
-  }
-
   @override
   void dispose() {
     _bounceController.dispose();
-    _sunbeamTicker.dispose();
-    _sunbeamWatch.stop();
     super.dispose();
   }
 
@@ -188,25 +145,6 @@ class _NavIconState extends State<_NavIcon> with TickerProviderStateMixin {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  // Sunbeam ring (only when active)
-                  if (isActive)
-                    Positioned.fill(
-                      child: AnimatedBuilder(
-                        animation: _sunbeamTicker,
-                        builder: (context, _) {
-                          final elapsed =
-                              _sunbeamWatch.elapsedMilliseconds / 1000.0;
-                          final progress =
-                              (elapsed % _sunbeamPeriod) / _sunbeamPeriod;
-                          return CustomPaint(
-                            painter: _SunbeamPainter(
-                              progress: progress,
-                              radius: (circleSize + 4) / 2,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
                   // Main circle
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 250),
@@ -241,46 +179,6 @@ class _NavIconState extends State<_NavIcon> with TickerProviderStateMixin {
       ),
     );
   }
-}
-
-/// Paints a rotating white arc (sunbeam) around the circle edge.
-class _SunbeamPainter extends CustomPainter {
-  final double progress;
-  final double radius;
-
-  _SunbeamPainter({required this.progress, required this.radius});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final startAngle = progress * 2 * math.pi - math.pi / 2;
-    const sweepAngle = math.pi * 0.4; // ~72° arc
-
-    final rect = Rect.fromCircle(center: center, radius: radius);
-
-    // Gradient arc from transparent → white → transparent
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        center: Alignment.center,
-        startAngle: startAngle,
-        endAngle: startAngle + sweepAngle,
-        colors: [
-          Colors.white.withValues(alpha: 0.0),
-          Colors.white.withValues(alpha: 0.8),
-          Colors.white.withValues(alpha: 0.0),
-        ],
-        stops: const [0.0, 0.5, 1.0],
-      ).createShader(rect);
-
-    canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
-  }
-
-  @override
-  bool shouldRepaint(_SunbeamPainter old) =>
-      old.progress != progress || old.radius != radius;
 }
 
 /// Data class for a bottom nav item.

@@ -29,6 +29,8 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
   UserModel? _vendor;
   bool _loadingExtras = true;
   bool _paying = false;
+  bool _disagreeWithPrice = false;
+  final TextEditingController _customPriceController = TextEditingController();
 
   @override
   void initState() {
@@ -37,6 +39,12 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
         .collection('bookings')
         .doc(widget.bookingId)
         .snapshots();
+  }
+
+  @override
+  void dispose() {
+    _customPriceController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadExtras(Map<String, dynamic> booking) async {
@@ -275,36 +283,163 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
             ),
           ),
           GestureDetector(
-            onTap: _paying ? null : () => _handlePayment(booking),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                gradient: AppGradients.primary,
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                boxShadow: AppEffects.glowShadow,
-              ),
-              alignment: Alignment.center,
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 8,
-                children: [
-                  Icon(Icons.lock_rounded, size: 18, color: Colors.white),
-                  Text(
-                    'Pay Now',
+            onTap: () {
+              setState(() => _disagreeWithPrice = !_disagreeWithPrice);
+            },
+            child: Row(
+              spacing: 10,
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: _disagreeWithPrice ? AppColors.primary : Colors.transparent,
+                    border: Border.all(
+                      color: _disagreeWithPrice ? AppColors.primary : AppColors.textMuted,
+                      width: 2,
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: _disagreeWithPrice
+                      ? const Icon(Icons.check, size: 14, color: Colors.white)
+                      : null,
+                ),
+                const Expanded(
+                  child: Text(
+                    'Disagree with price',
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
+          if (_disagreeWithPrice) ...[
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                border: Border.all(color: AppColors.glassBorder),
+              ),
+              child: TextField(
+                controller: _customPriceController,
+                keyboardType: TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Propose your price',
+                  hintStyle: const TextStyle(color: AppColors.textMuted),
+                  border: InputBorder.none,
+                  prefixText: '\$ ',
+                  prefixStyle: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+            ),
+            GestureDetector(
+              onTap: () => _submitCustomPrice(booking),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  border: Border.all(color: AppColors.primary),
+                ),
+                alignment: Alignment.center,
+                child: const Text(
+                  'Submit Custom Price',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (!_disagreeWithPrice)
+            GestureDetector(
+              onTap: _paying ? null : () => _handlePayment(booking),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  gradient: AppGradients.primary,
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  boxShadow: AppEffects.glowShadow,
+                ),
+                alignment: Alignment.center,
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Icon(Icons.lock_rounded, size: 18, color: Colors.white),
+                    Text(
+                      'Pay Now',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
+  }
+
+  Future<void> _submitCustomPrice(Map<String, dynamic> booking) async {
+    final customPrice = double.tryParse(_customPriceController.text);
+    if (customPrice == null || customPrice <= 0) {
+      AppHelper.showAlert(
+        context: context,
+        content: 'Please enter a valid price',
+      );
+      return;
+    }
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('bookings')
+          .doc(widget.bookingId)
+          .update({
+            'proposed_price': customPrice,
+            'disagree_with_price': true,
+            'price_negotiation_date': FieldValue.serverTimestamp(),
+          });
+
+      if (mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: 'Your proposed price has been sent to the vendor',
+        );
+        setState(() {
+          _disagreeWithPrice = false;
+          _customPriceController.clear();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: 'Failed to submit custom price',
+        );
+      }
+    }
   }
 
   Future<void> _handlePayment(Map<String, dynamic> booking) async {

@@ -31,6 +31,8 @@ class ChatContactsState extends State<ChatContacts> {
       query = FirebaseFirestore.instance
           .collection('chatrooms')
           .where('users', arrayContains: uid)
+          .where('last_message', isNotEqualTo: null)
+          .orderBy('last_message', descending: true)
           .orderBy('last_message.created_at', descending: true);
     }
   }
@@ -39,6 +41,63 @@ class ChatContactsState extends State<ChatContacts> {
   void dispose() {
     userNameController.dispose();
     super.dispose();
+  }
+
+  void _showDeleteAllConfirmation(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('Delete all chat history'),
+        content: const Text(
+          'Are you sure you want to delete all your chat conversations? This action cannot be undone.',
+        ),
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              _deleteAllChats();
+            },
+            child: const Text('Delete', style: TextStyle(color: AppColors.error)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteAllChats() async {
+    final uid = AuthService.me?.uid;
+    if (uid == null) return;
+
+    try {
+      final chatrooms = await FirebaseFirestore.instance
+          .collection('chatrooms')
+          .where('users', arrayContains: uid)
+          .get();
+
+      final batch = FirebaseFirestore.instance.batch();
+      for (final doc in chatrooms.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('All chat history deleted')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to delete chat history')),
+        );
+      }
+    }
   }
 
   @override
@@ -69,6 +128,21 @@ class ChatContactsState extends State<ChatContacts> {
           ),
         ),
         iconTheme: const IconThemeData(color: AppColors.textPrimary),
+        actions: [
+          PopupMenuButton(
+            onSelected: (value) {
+              if (value == 'delete_all') {
+                _showDeleteAllConfirmation(context);
+              }
+            },
+            itemBuilder: (BuildContext context) => [
+              const PopupMenuItem(
+                value: 'delete_all',
+                child: Text('Delete all chat history'),
+              ),
+            ],
+          ),
+        ],
       ),
       body: FirestoreListView.separated(
         query: query,

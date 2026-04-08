@@ -25,6 +25,7 @@ import 'dart:io';
 import 'package:spectraven/common/widgets/chatview/src/extensions/extensions.dart';
 import 'package:spectraven/common/widgets/chatview/src/models/models.dart';
 import 'package:flutter/material.dart';
+import 'package:spectraven/common/widgets/full_screen_image_viewer.dart';
 
 import 'reaction_widget.dart';
 import 'share_icon.dart';
@@ -77,9 +78,17 @@ class ImageMessageView extends StatelessWidget {
         Stack(
           children: [
             GestureDetector(
-              onTap: () => imageMessageConfig?.onTap != null
-                  ? imageMessageConfig?.onTap!(message)
-                  : null,
+              onTap: () {
+                if (imageMessageConfig?.onTap != null) {
+                  imageMessageConfig?.onTap!(message);
+                } else {
+                  FullScreenImageViewer.show(
+                    context,
+                    imageUrl: imageUrl,
+                    isMessageBySender: isMessageBySender,
+                  );
+                }
+              },
               child: Transform.scale(
                 scale: highlightImage ? highlightScale : 1.0,
                 alignment: isMessageBySender

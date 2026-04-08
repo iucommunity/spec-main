@@ -137,7 +137,7 @@ class DarkTheme extends AppTheme {
     TextStyle linkPreviewOutgoingTitleStyle = const TextStyle(),
     Color replyTitleColor = AppColors.textPrimary,
     Color textFieldBackgroundColor = AppColors.glassFillLight,
-    Color outgoingChatBubbleColor = AppColors.primary,
+    Color outgoingChatBubbleColor = const Color(0xFF2A4BA8),
     Color inComingChatBubbleColor = AppColors.surface,
     Color reactionPopupColor = AppColors.surface,
     Color replyPopupColor = AppColors.surface,

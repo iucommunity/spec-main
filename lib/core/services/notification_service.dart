@@ -77,7 +77,9 @@ class NotificationService {
   void _initializeLocalNotifications() {
     _localNotifications = FlutterLocalNotificationsPlugin();
 
+    // Android notification channel setup (required for Android 8+)
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+
     const iosInit = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -91,6 +93,24 @@ class NotificationService {
         // Payload can be used to pass data
       },
     );
+
+    // Create Android notification channel (Android 8+)
+    _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(
+          const AndroidNotificationChannel(
+            'spectraven_channel',
+            'SpectraVen Notifications',
+            description: 'High priority notifications for SpectraVen events',
+            importance: Importance.max,
+            enableVibration: true,
+            enableLights: true,
+            playSound: true,
+          ),
+        );
+
+    debugPrint('✅ Local notifications initialized with channel');
   }
 
   Future<void> _saveFCMToken() async {

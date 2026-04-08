@@ -69,6 +69,7 @@ class _BookingListItem extends StatelessWidget {
     final status = data['status'] ?? 'pending';
     final price = (data['price'] ?? 0).toDouble();
     final createdAt = data['created_at'] as Timestamp?;
+    final eventId = data['event_id'] as String?;
 
     final (Color bg, Color fg) = switch (status) {
       'pending' => (
@@ -147,6 +148,10 @@ class _BookingListItem extends StatelessWidget {
                       ],
                     ],
                   ),
+                  if (eventId != null) ...[
+                    const SizedBox(height: 6),
+                    _EventStatusWidget(eventId: eventId),
+                  ],
                 ],
               ),
             ),
@@ -232,6 +237,59 @@ class _ServiceImageWidget extends StatelessWidget {
       ),
       child: const Icon(Icons.storefront_rounded,
           color: Colors.white, size: 22),
+    );
+  }
+}
+
+class _EventStatusWidget extends StatelessWidget {
+  final String eventId;
+
+  const _EventStatusWidget({required this.eventId});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<DocumentSnapshot>(
+      future: FirebaseFirestore.instance
+          .collection('events')
+          .doc(eventId)
+          .get(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const SizedBox.shrink();
+        }
+
+        if (!snapshot.data!.exists) {
+          return const SizedBox.shrink();
+        }
+
+        final data = snapshot.data!.data() as Map<String, dynamic>?;
+        final eventStatus = data?['status'] ?? 'pending';
+
+        final (Color bg, Color fg) = switch (eventStatus) {
+          'active' => (
+            AppColors.success.withValues(alpha: 0.15),
+            AppColors.success,
+          ),
+          'cancelled' => (
+            AppColors.error.withValues(alpha: 0.15),
+            AppColors.error,
+          ),
+          'completed' => (
+            AppColors.primary.withValues(alpha: 0.15),
+            AppColors.primary,
+          ),
+          _ => (AppColors.glassFill, AppColors.textMuted),
+        };
+
+        return Text(
+          'Event: ${eventStatus[0].toUpperCase()}${eventStatus.substring(1)}',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: fg,
+          ),
+        );
+      },
     );
   }
 }

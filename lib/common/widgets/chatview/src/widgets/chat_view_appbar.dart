@@ -51,6 +51,8 @@ class ChatViewAppBar extends StatelessWidget {
     this.networkImageErrorBuilder,
     this.imageType = ImageType.network,
     this.networkImageProgressIndicatorBuilder,
+    this.userId,
+    this.onUserTap,
   }) : super(key: key);
 
   /// Allow user to change colour of appbar.
@@ -108,6 +110,12 @@ class ChatViewAppBar extends StatelessWidget {
   final NetworkImageProgressIndicatorBuilder?
       networkImageProgressIndicatorBuilder;
 
+  /// User ID for navigation to profile
+  final String? userId;
+
+  /// Callback when user taps on profile header
+  final VoidCallback? onUserTap;
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -131,44 +139,47 @@ class ChatViewAppBar extends StatelessWidget {
                   ),
                 ),
           Expanded(
-            child: Row(
-              children: [
-                if (profilePicture != null)
-                  AvatarWidget(
-                      avatarUrl: profilePicture, name: chatTitle, radius: 20),
-                // Padding(
-                //   padding: const EdgeInsets.only(right: 8.0),
-                //   child: ProfileImageWidget(
-                //     imageUrl: profilePicture,
-                //     defaultAvatarImage: defaultAvatarImage,
-                //     assetImageErrorBuilder: assetImageErrorBuilder,
-                //     networkImageErrorBuilder: networkImageErrorBuilder,
-                //     imageType: imageType,
-                //     networkImageProgressIndicatorBuilder:
-                //         networkImageProgressIndicatorBuilder,
-                //   ),
-                // ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      chatTitle,
-                      style: chatTitleTextStyle ??
-                          const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.25,
-                          ),
-                    ),
-                    // if (userStatus != null)
-                    //   Text(
-                    //     userStatus!,
-                    //     style: userStatusTextStyle,
-                    //   ),
-                  ],
-                ),
-              ],
+            child: GestureDetector(
+              onTap: onUserTap,
+              child: Row(
+                children: [
+                  if (profilePicture != null)
+                    AvatarWidget(
+                        avatarUrl: profilePicture, name: chatTitle, radius: 20),
+                  // Padding(
+                  //   padding: const EdgeInsets.only(right: 8.0),
+                  //   child: ProfileImageWidget(
+                  //     imageUrl: profilePicture,
+                  //     defaultAvatarImage: defaultAvatarImage,
+                  //     assetImageErrorBuilder: assetImageErrorBuilder,
+                  //     networkImageErrorBuilder: networkImageErrorBuilder,
+                  //     imageType: imageType,
+                  //     networkImageProgressIndicatorBuilder:
+                  //         networkImageProgressIndicatorBuilder,
+                  //   ),
+                  // ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        chatTitle,
+                        style: chatTitleTextStyle ??
+                            const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.25,
+                            ),
+                      ),
+                      // if (userStatus != null)
+                      //   Text(
+                      //     userStatus!,
+                      //     style: userStatusTextStyle,
+                      //   ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           if (actions != null) ...actions!,

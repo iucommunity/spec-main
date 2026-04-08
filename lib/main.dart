@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_size/flutter_keyboard_size.dart';
@@ -25,6 +26,15 @@ import 'package:reown_appkit/reown_appkit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
+// Top-level handler for background FCM messages (app closed/terminated)
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  debugPrint('🔔 Background message handler triggered');
+  debugPrint('📬 Background message: ${message.notification?.title}');
+  debugPrint('Data: ${message.data}');
+  // Message will be handled by system notification - just log it
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -44,6 +54,10 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  // Register background FCM handler for messages when app is closed/backgrounded
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  debugPrint('✅ FCM background message handler registered');
 
   // Initialize Firebase App Check
   // Use Debug Provider for testing (emulator + debug builds)
