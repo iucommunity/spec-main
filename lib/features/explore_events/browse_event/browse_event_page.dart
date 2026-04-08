@@ -95,7 +95,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                                               right: 14,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFF76D775),
+                                              color: const Color(0xFF5B9FFF),
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                             ),
