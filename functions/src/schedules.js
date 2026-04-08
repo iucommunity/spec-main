@@ -258,6 +258,20 @@ const checkEventTime = onSchedule(
               });
             }
             await batch.commit();
+
+            // Send FCM notification about event fund
+            await sendFCMNotification(
+                eventData.user_id,
+                "Event Ended",
+                `'${eventData.name}' has ended. Check your transaction history.`,
+                {
+                  type: "event_fund",
+                  event_id: eventId,
+                  event_name: eventData.name,
+                  fiat_amount: fiatAmount,
+                  usdc_amount: usdcAmount,
+                },
+            );
           } else {
             // Cancel in Firestore first, then attempt on-chain
             await eventDoc.ref.update({
@@ -391,6 +405,31 @@ const checkEventTime = onSchedule(
                     },
                 );
                 await refundBatch.commit();
+
+                // Send FCM notifications after batch commit
+                await sendFCMNotification(
+                    booking.customer_id,
+                    "Booking Refunded",
+                    `Your booking for '${booking.listing_title}' has been refunded`,
+                    {
+                      type: "booking_refund",
+                      booking_id: bookingDoc.id,
+                      event_id: eventId,
+                      event_name: eventData.name,
+                    },
+                );
+
+                await sendFCMNotification(
+                    booking.vendor_id,
+                    "Booking Cancelled",
+                    `Booking for '${booking.listing_title}' was cancelled`,
+                    {
+                      type: "booking_cancelled",
+                      booking_id: bookingDoc.id,
+                      event_id: eventId,
+                      event_name: eventData.name,
+                    },
+                );
               } catch (bookingRefundErr) {
                 logger.error(`Booking refund failed for ${bookingDoc.id}:`, bookingRefundErr);
               }
@@ -466,6 +505,18 @@ const cancelExpiredBookings = onSchedule(
                   listing_title: booking.listing_title,
                 },
               });
+
+          // Send FCM push notification
+          await sendFCMNotification(
+              booking.vendor_id,
+              "Booking Expired",
+              `Booking for '${booking.listing_title}' was cancelled due to payment expiry`,
+              {
+                type: "booking_expired",
+                booking_id: doc.id,
+                listing_title: booking.listing_title,
+              },
+          );
         } catch (e) {
           logger.error(`Failed to cancel expired booking ${doc.id}:`, e);
         }
