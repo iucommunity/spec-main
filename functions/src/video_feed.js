@@ -6,10 +6,47 @@ const {
   UserNotFound,
   PermissionDenied,
 } = require("./common/errors");
-const {db} = require("./common/firebase");
+const {db, admin} = require("./common/firebase");
 const {Mux} = require("@mux/mux-node");
 const {FieldValue} = require("firebase-admin/firestore");
 const {getStorage} = require("firebase-admin/storage");
+const {logger} = require("firebase-functions");
+
+// Helper function to send FCM push notification
+async function sendFCMNotification(userId, notificationTitle, notificationBody, dataPayload) {
+  try {
+    const userDoc = await db.collection("users").doc(userId).get();
+    if (!userDoc.exists) {
+      logger.warn(`User ${userId} not found for FCM notification`);
+      return;
+    }
+
+    const userData = userDoc.data();
+    const fcmTokens = userData.fcm_tokens || [];
+
+    if (fcmTokens.length === 0) {
+      logger.info(`No FCM tokens for user ${userId}`);
+      return;
+    }
+
+    const message = {
+      notification: {
+        title: notificationTitle,
+        body: notificationBody,
+      },
+      data: dataPayload,
+    };
+
+    const response = await admin.messaging().sendMulticast({
+      ...message,
+      tokens: fcmTokens,
+    });
+
+    logger.info(`FCM sent to ${userId}: ${response.successCount} sent, ${response.failureCount} failed`);
+  } catch (err) {
+    logger.error(`Failed to send FCM notification to ${userId}:`, err);
+  }
+}
 
 const createVideo = onCall(
     {/* enforceAppCheck: true */},
@@ -87,15 +124,25 @@ const createVideo = onCall(
             "Failed to initialize video streaming. Please try again.",
         );
       }
+
+      let organizerId = null;
+      let submitterFirstName = null;
+      let submitterLastName = null;
+      let eventName = null;
+      let sendFcmNotification = false;
+
       await db.runTransaction(async (transaction) => {
         const userDoc = db.collection("users").doc(req.auth.uid);
         const userData = await transaction.get(userDoc);
         if (!userData.exists) throw new UserNotFound();
+
+        submitterFirstName = userData.data().first_name;
+        submitterLastName = userData.data().last_name;
+
         // Determine publish_status and ensure organizer can see event videos
         let publishStatus = "approved";
         const finalAllowedUsers = [...allowedUsers];
         let eventData = null;
-        let organizerId = null;
         if (eventId) {
           const eventDoc = await transaction.get(db.collection("events").doc(eventId));
           if (eventDoc.exists) {
@@ -171,8 +218,24 @@ const createVideo = onCall(
               submitter_avatar_url: userData.data().avatar_url,
             },
           });
+          eventName = eventData.name;
+          sendFcmNotification = true;
         }
       });
+
+      // Send FCM after transaction completes
+      if (sendFcmNotification && organizerId) {
+        await sendFCMNotification(
+            organizerId,
+            "Video Submitted",
+            `'${submitterFirstName} ${submitterLastName}' submitted a video`,
+            {
+              type: "video_submission",
+              event_id: eventId,
+              event_name: eventName,
+            },
+        );
+      }
       if (isLive) {
         return {
           stream_key: result.stream_key,
@@ -399,6 +462,19 @@ const approveVideo = onCall(
               event_name: eventName,
             },
           });
+
+      // Send FCM push notification
+      await sendFCMNotification(
+          submitterId,
+          "Video Approved",
+          `Your video for '${eventName}' has been approved`,
+          {
+            type: "video_approved",
+            video_id: videoId,
+            event_id: video.event_id,
+            event_name: eventName,
+          },
+      );
     }),
 );
 
@@ -439,6 +515,19 @@ const rejectVideo = onCall(
               event_name: eventName,
             },
           });
+
+      // Send FCM push notification
+      await sendFCMNotification(
+          submitterId,
+          "Video Declined",
+          `Your video for '${eventName}' has been declined`,
+          {
+            type: "video_declined",
+            video_id: videoId,
+            event_id: video.event_id,
+            event_name: eventName,
+          },
+      );
 
       // Fully delete the video (Mux + Storage + Firestore)
       if (video.asset_id) {

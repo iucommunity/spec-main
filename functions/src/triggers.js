@@ -11,6 +11,51 @@ const {cancelPublicEvent} = require("./services/event");
 const {Pinecone} = require("@pinecone-database/pinecone");
 const {Stripe} = require("stripe");
 const {logger} = require("firebase-functions");
+
+// Helper function to send FCM push notification
+async function sendFCMNotification(userId, notificationTitle, notificationBody, dataPayload) {
+  try {
+    const userDoc = await db.collection("users").doc(userId).get();
+    if (!userDoc.exists) {
+      logger.warn(`User ${userId} not found for FCM notification`);
+      return;
+    }
+
+    const userData = userDoc.data();
+    const fcmTokens = userData.fcm_tokens || [];
+
+    if (fcmTokens.length === 0) {
+      logger.info(`No FCM tokens for user ${userId}`);
+      return;
+    }
+
+    const message = {
+      notification: {
+        title: notificationTitle,
+        body: notificationBody,
+      },
+      data: dataPayload,
+    };
+
+    const response = await admin.messaging().sendMulticast({
+      ...message,
+      tokens: fcmTokens,
+    });
+
+    logger.info(`FCM sent to ${userId}: ${response.successCount} sent, ${response.failureCount} failed`);
+
+    if (response.failureCount > 0) {
+      response.responses.forEach((resp, idx) => {
+        if (!resp.success) {
+          logger.warn(`Failed to send FCM to token ${fcmTokens[idx]}: ${resp.error}`);
+        }
+      });
+    }
+  } catch (err) {
+    logger.error(`Failed to send FCM notification to ${userId}:`, err);
+  }
+}
+
 const onUserSignup = functions.auth.user().onCreate(async (user) => {
   await admin.firestore().collection("users").doc(user.uid).set({
     email: user.email,
@@ -231,6 +276,19 @@ const onTicketCreated = onDocumentCreated(
               is_fiat: ticketData.is_fiat ?? true,
             },
           });
+
+      // Send FCM push notification
+      await sendFCMNotification(
+          eventData.user_id,
+          "New Ticket Purchase",
+          `${ticketData.quantity} tickets purchased for '${ticketData.event.name}'`,
+          {
+            type: "ticket_purchase",
+            event_id: ticketData.event.id,
+            event_name: ticketData.event.name,
+            buyer_id: buyerId,
+          },
+      );
     },
 );
 const onTicketDeleted = onDocumentDeleted(
@@ -429,6 +487,19 @@ const onEventUpdate = onDocumentUpdated(
                     cancel_reason: after.cancel_reason || null,
                   },
                 });
+
+            // Send FCM push notification to organizer
+            await sendFCMNotification(
+                after.user_id,
+                "Event Cancelled",
+                organizerMessage,
+                {
+                  type: "event_cancelled",
+                  event_id: eventId,
+                  event_name: after.name,
+                  cancel_reason: after.cancel_reason || "",
+                },
+            );
           }
           docs = await db
               .collectionGroup("tickets")
@@ -449,6 +520,10 @@ const onEventUpdate = onDocumentUpdated(
             },
           });
         });
+
+        // Collect FCM recipients for later
+        const fcmUsers = [];
+
         // Sync event dates to related bookings & notify stakeholders
         if (datesChanged) {
           const bookingDocs = await db
@@ -502,6 +577,7 @@ const onEventUpdate = onDocumentUpdated(
                 new_end: after.end,
               },
             });
+            fcmUsers.push({userId, type: "attendee"});
           }
 
           // Notify vendors of booked services about date change
@@ -527,6 +603,7 @@ const onEventUpdate = onDocumentUpdated(
                   new_end: after.end,
                 },
               });
+              fcmUsers.push({userId: vendorId, type: "vendor"});
             }
           });
         }
@@ -567,9 +644,24 @@ const onEventUpdate = onDocumentUpdated(
                   },
                 },
             );
+            fcmUsers.push({userId: guestId, type: "guest"});
           });
         }
         await batch.commit();
+
+        // Send FCM notifications after batch commit
+        for (const fcmUser of fcmUsers) {
+          await sendFCMNotification(
+              fcmUser.userId,
+              "Event Date Changed",
+              `'${after.name}' has new dates`,
+              {
+                type: "event_date_changed",
+                event_id: eventId,
+                event_name: after.name,
+              },
+          );
+        }
 
         // Process booking payouts when event finishes
         if (after.status == "finished" && before.status != "finished") {
@@ -641,6 +733,19 @@ const onEventUpdate = onDocumentUpdated(
                         amount: booking.vendor_payout,
                       },
                     });
+
+                // Send FCM push notification to vendor
+                await sendFCMNotification(
+                    booking.vendor_id,
+                    "Payout Processed",
+                    `Payment of $${booking.vendor_payout.toFixed(2)} transferred for '${booking.listing_title}'`,
+                    {
+                      type: "booking_payout",
+                      booking_id: bookingDoc.id,
+                      event_id: eventId,
+                      event_name: after.name,
+                    },
+                );
               } catch (err) {
                 logger.error(`Failed to process payout for booking ${bookingDoc.id}:`, err);
               }
@@ -652,6 +757,7 @@ const onEventUpdate = onDocumentUpdated(
           // Send review notifications to attendees/ticket buyers
           try {
             const reviewBatch = db.batch();
+            const reviewFcmUsers = []; // Collect for FCM after batch commit
             const uniqueBuyerIds = new Set();
 
             if (after.visibility === "private") {
@@ -691,6 +797,7 @@ const onEventUpdate = onDocumentUpdated(
                     },
                   },
               );
+              reviewFcmUsers.push({userId: buyerId, type: "event_review"});
             }
 
             // Send service review notifications to event organizer for booked services
@@ -722,8 +829,36 @@ const onEventUpdate = onDocumentUpdated(
                   },
               );
             }
+            reviewFcmUsers.push({userId: after.user_id, type: "service_review"});
 
             await reviewBatch.commit();
+
+            // Send FCM notifications after batch commit
+            for (const fcmUser of reviewFcmUsers) {
+              if (fcmUser.type === "event_review") {
+                await sendFCMNotification(
+                    fcmUser.userId,
+                    "Event Review",
+                    `How was '${after.name}'? Leave a review!`,
+                    {
+                      type: "event_review",
+                      event_id: eventId,
+                      event_name: after.name,
+                    },
+                );
+              } else if (fcmUser.type === "service_review") {
+                await sendFCMNotification(
+                    fcmUser.userId,
+                    "Service Review",
+                    "Rate your recent service experience",
+                    {
+                      type: "service_review",
+                      event_id: eventId,
+                      event_name: after.name,
+                    },
+                );
+              }
+            }
           } catch (err) {
             logger.error("Failed to send review notifications:", err);
           }
@@ -888,6 +1023,19 @@ const onBookingCreated = onDocumentCreated(
               price: booking.price,
             },
           });
+
+      // Send FCM push notification
+      await sendFCMNotification(
+          vendorId,
+          "Booking Request",
+          `'${customerName}' requested to book '${booking.listing_title}'`,
+          {
+            type: "booking_request",
+            booking_id: event.params.bookingId,
+            customer_id: customerId,
+            listing_title: booking.listing_title,
+          },
+      );
     },
 );
 
@@ -930,6 +1078,19 @@ const onBookingUpdated = onDocumentUpdated(
                 vendor_payout: after.vendor_payout,
               },
             });
+
+        // Send FCM push notification
+        await sendFCMNotification(
+            vendorId,
+            "Booking Completed",
+            `'${customerName}' completed payment for '${after.listing_title}'`,
+            {
+              type: "booking_completed",
+              booking_id: event.params.bookingId,
+              listing_title: after.listing_title,
+              vendor_payout: after.vendor_payout,
+            },
+        );
         return;
       }
 

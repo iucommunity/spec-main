@@ -10,6 +10,43 @@ const {Timestamp, FieldValue} = require("firebase-admin/firestore");
 const {Stripe} = require("stripe");
 const pLimit = require("@common.js/p-limit");
 const logger = require("firebase-functions/logger");
+const {admin} = require("./common/firebase");
+
+// Helper function to send FCM push notification
+async function sendFCMNotification(userId, notificationTitle, notificationBody, dataPayload) {
+  try {
+    const userDoc = await db.collection("users").doc(userId).get();
+    if (!userDoc.exists) {
+      logger.warn(`User ${userId} not found for FCM notification`);
+      return;
+    }
+
+    const userData = userDoc.data();
+    const fcmTokens = userData.fcm_tokens || [];
+
+    if (fcmTokens.length === 0) {
+      logger.info(`No FCM tokens for user ${userId}`);
+      return;
+    }
+
+    const message = {
+      notification: {
+        title: notificationTitle,
+        body: notificationBody,
+      },
+      data: dataPayload,
+    };
+
+    const response = await admin.messaging().sendMulticast({
+      ...message,
+      tokens: fcmTokens,
+    });
+
+    logger.info(`FCM sent to ${userId}: ${response.successCount} sent, ${response.failureCount} failed`);
+  } catch (err) {
+    logger.error(`Failed to send FCM notification to ${userId}:`, err);
+  }
+}
 
 async function processRelease(stripe, ticket, destination) {
   const ticketData = ticket.data();
