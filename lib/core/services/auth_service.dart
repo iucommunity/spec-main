@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, debugPrint;
 import 'package:flutter/services.dart';
@@ -29,6 +30,8 @@ class AuthService {
       String email, String password) async {
     UserCredential result = await _auth.signInWithEmailAndPassword(
         email: email, password: password);
+    // Update FCM token for this device
+    await _updateFCMTokenOnSignIn();
     return result.user!;
   }
 
@@ -41,6 +44,8 @@ class AuthService {
   static Future<User> signUp(String email, String password) async {
     final credential = await FirebaseAuth.instance
         .createUserWithEmailAndPassword(email: email, password: password);
+    // Update FCM token for this device
+    await _updateFCMTokenOnSignIn();
     return credential.user!;
   }
 
@@ -66,6 +71,8 @@ class AuthService {
       );
 
       UserCredential result = await _auth.signInWithCredential(credential);
+      // Update FCM token for this device
+      await _updateFCMTokenOnSignIn();
       return result.user!;
     } on PlatformException catch (e) {
       // Handle platform-specific errors (e.g., Android error code 10)
@@ -91,6 +98,8 @@ class AuthService {
       final OAuthCredential credential =
           FacebookAuthProvider.credential(result.accessToken!.tokenString);
       UserCredential authResult = await _auth.signInWithCredential(credential);
+      // Update FCM token for this device
+      await _updateFCMTokenOnSignIn();
       return authResult.user!;
     } else if (result.status == LoginStatus.cancelled) {
       return null;
@@ -130,6 +139,8 @@ class AuthService {
     // UserCredential result = await _auth.signInWithCredential(oauthCredential);
     final result =
         await FirebaseAuth.instance.signInWithProvider(AppleAuthProvider());
+    // Update FCM token for this device
+    await _updateFCMTokenOnSignIn();
     return result.user!;
   }
 
@@ -205,5 +216,36 @@ class AuthService {
       'password': password,
       'vcode': vcode
     });
+  }
+
+  // Update FCM token when user signs in (supports multiple devices)
+  static Future<void> _updateFCMTokenOnSignIn() async {
+    try {
+      final userId = me?.uid;
+      if (userId == null) {
+        debugPrint('⚠️ User not authenticated, skipping FCM token update');
+        return;
+      }
+
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token == null) {
+        debugPrint('⚠️ Failed to get FCM token on sign in');
+        return;
+      }
+
+      debugPrint('🔑 Updating FCM token on sign in: ${token.substring(0, 20)}...');
+
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .update({
+        'fcm_tokens': FieldValue.arrayUnion([token]),
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+
+      debugPrint('✅ FCM token updated on sign in');
+    } catch (e) {
+      debugPrint('❌ Error updating FCM token on sign in: $e');
+    }
   }
 }

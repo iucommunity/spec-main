@@ -212,4 +212,53 @@ class NotificationService {
       debugPrint('❌ Error removing FCM token: $e');
     }
   }
+
+  // Diagnostic method to check FCM setup
+  Future<Map<String, dynamic>> diagnoseNotifications() async {
+    final diagnostics = <String, dynamic>{};
+
+    // Check user auth
+    diagnostics['user_authenticated'] = AuthService.me != null;
+    if (AuthService.me != null) {
+      diagnostics['user_id'] = AuthService.me!.uid;
+    }
+
+    // Check FCM token
+    try {
+      final token = await _messaging.getToken();
+      diagnostics['fcm_token_obtained'] = token != null;
+      if (token != null) {
+        diagnostics['fcm_token_preview'] = '${token.substring(0, 20)}...';
+      }
+    } catch (e) {
+      diagnostics['fcm_token_error'] = e.toString();
+    }
+
+    // Check notification settings
+    try {
+      final settings = await _messaging.getNotificationSettings();
+      diagnostics['notification_permission'] = settings.authorizationStatus.toString();
+    } catch (e) {
+      diagnostics['notification_permission_error'] = e.toString();
+    }
+
+    // Check Firestore tokens
+    if (AuthService.me != null) {
+      try {
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(AuthService.me!.uid)
+            .get();
+        if (userDoc.exists) {
+          final fcmTokens = userDoc.data()?['fcm_tokens'] as List? ?? [];
+          diagnostics['fcm_tokens_in_firestore'] = fcmTokens.length;
+        }
+      } catch (e) {
+        diagnostics['firestore_check_error'] = e.toString();
+      }
+    }
+
+    debugPrint('🔍 FCM Diagnostics: $diagnostics');
+    return diagnostics;
+  }
 }
