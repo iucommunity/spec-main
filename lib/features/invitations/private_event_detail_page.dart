@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
+import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/core/models/user_model.dart';
 import 'package:spectraven/design/tokens.dart';
@@ -13,9 +14,11 @@ import 'package:spectraven/design/widgets/glass_app_bar.dart';
 class PrivateEventDetailPage extends StatelessWidget {
   final Map<String, dynamic> eventData;
   final String invitedBy;
+  final String status;
   const PrivateEventDetailPage({
     required this.eventData,
     required this.invitedBy,
+    this.status = 'Pending',
     super.key,
   });
 
@@ -25,10 +28,14 @@ class PrivateEventDetailPage extends StatelessWidget {
     final description = eventData['description'] as String? ?? '';
     final venueTitle = eventData['venue_title'] as String? ?? '';
     final imageUrl = eventData['image_url'] as String? ?? '';
-    final status = eventData['status'] as String? ?? '';
-    final isCancelled = status == 'cancelled';
+    final eventStatus = eventData['status'] as String? ?? '';
+    final isCancelled = eventStatus == 'cancelled';
     final start = (eventData['start'] as Timestamp?)?.toDate() ?? DateTime.now();
     final end = (eventData['end'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final isOnline = eventData['is_online'] as bool? ?? false;
+    final eventId = eventData['id'] as String? ?? '';
+    final hasAccepted = status == 'Attending';
+    final eventEnded = end.isBefore(DateTime.now());
 
     return AppScaffold(
         appBar: const GlassAppBar(title: "Event Details"),
@@ -91,6 +98,14 @@ class PrivateEventDetailPage extends StatelessWidget {
                         ),
                       ],
                     ),
+                  ),
+                // Join Event button for online events when accepted
+                if (isOnline && hasAccepted && !eventEnded && !isCancelled)
+                  MyButton(
+                    onPressed: () {
+                      context.push('/online_event_live/$eventId');
+                    },
+                    buttonText: 'Join Event',
                   ),
                 // Total invitations (hidden if cancelled)
                 if (!isCancelled && eventData['id'] != null)

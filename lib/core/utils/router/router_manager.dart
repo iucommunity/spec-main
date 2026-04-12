@@ -377,6 +377,7 @@ final class RouterManager {
                 return PrivateEventDetailPage(
                   eventData: extra['event'] as Map<String, dynamic>,
                   invitedBy: extra['invited_by'] as String? ?? '',
+                  status: extra['status'] as String? ?? 'Pending',
                 );
               },
             ),

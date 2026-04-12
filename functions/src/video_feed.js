@@ -89,6 +89,7 @@ const createVideo = onCall(
       }
 
       const videoDoc = db.collection("videos").doc();
+      let isEventOnline = false;
 
       if (!process.env.MUX_TOKEN_ID || !process.env.MUX_TOKEN_SECRET) {
         throw new HttpsError("failed-precondition", "Video streaming service is not configured");
@@ -98,15 +99,22 @@ const createVideo = onCall(
         tokenId: process.env.MUX_TOKEN_ID,
         tokenSecret: process.env.MUX_TOKEN_SECRET,
       });
+
+      // Check if event is online before creating Mux stream
+      if (eventId) {
+        const eventDoc = await db.collection("events").doc(eventId).get();
+        if (eventDoc.exists) {
+          isEventOnline = eventDoc.data().is_online === true;
+        }
+      }
+
       let result;
       try {
         if (isLive) {
-          result = await muxClient.video.liveStreams.create({
+          // For online events, use normal latency mode (no low latency)
+          // For offline events, use low latency mode with reconnect window
+          const liveStreamConfig = {
             playback_policy: ["public"],
-            latency_mode: "low",
-            reconnect_window: 60,
-            reconnect_slate_url:
-            "https://firebasestorage.googleapis.com/v0/b/endless-matter-433118-b3.appspot.com/o/system%2Fslate.png?alt=media&token=c9eb2899-0460-46cf-9461-a30e6330b4e5",
             new_asset_settings: {
               playback_policy: ["public"],
               meta: {
@@ -116,7 +124,17 @@ const createVideo = onCall(
               },
             },
             passthrough: whoCanSee,
-          });
+          };
+
+          // Add low latency settings only for non-online events
+          if (!isEventOnline) {
+            liveStreamConfig.latency_mode = "low";
+            liveStreamConfig.reconnect_window = 60;
+            liveStreamConfig.reconnect_slate_url =
+              "https://firebasestorage.googleapis.com/v0/b/endless-matter-433118-b3.appspot.com/o/system%2Fslate.png?alt=media&token=c9eb2899-0460-46cf-9461-a30e6330b4e5";
+          }
+
+          result = await muxClient.video.liveStreams.create(liveStreamConfig);
         } else {
           result = await muxClient.video.uploads.create({
             new_asset_settings: {

@@ -148,10 +148,11 @@ const checkEventTime = onSchedule(
             throw e;
           }
 
-          // Skip public processing if the event is private or free
+          // Skip public processing if the event is private, free, or online
           if (
             eventData.visibility === "private" ||
-            eventData.pay_type == "Free"
+            eventData.pay_type == "Free" ||
+            eventData.is_online === true
           ) {
             await eventDoc.ref.update({status: "finished"});
             continue;

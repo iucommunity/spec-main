@@ -386,6 +386,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
 
     // For non-organizers, show Attend Event or Purchase button based on access
     return FutureBuilder<Map<String, dynamic>>(
+      key: ValueKey('${event.id}_action'),
       future: _canAttendOnline(event),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -492,11 +493,12 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
 
     // Public free: check if under 100 attendees
     if (event.payType == 'Free') {
-      final canAttend = event.attendeeCount < 100 && eventStarted;
+      final canAttendNow = event.attendeeCount < 100 && eventStarted;
+      final hasFreeTicket = event.attendeeCount < 100; // Can join when event starts
       return {
-        'canAttend': canAttend,
+        'canAttend': canAttendNow,
         'eventStarted': eventStarted,
-        'hasPaidTicket': false,
+        'hasPaidTicket': hasFreeTicket, // Use this to show Join button even before start
       };
     }
 

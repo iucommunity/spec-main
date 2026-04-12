@@ -34,6 +34,7 @@ class InvitationCard extends StatelessWidget {
           context.push('/invitations/event/$eventId', extra: {
             'event': event,
             'invited_by': invitedBy,
+            'status': status,
           });
         }
       },

@@ -153,6 +153,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                   }
                   final eventData = ticketData['event'] as Map<String, dynamic>? ?? {};
                   final eventId = eventData['id'] as String?;
+                  final isOnline = eventData['is_online'] as bool? ?? false;
                   return Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -170,7 +171,7 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              // QR Section or Used indicator
+                              // QR Section or Used indicator or Online Event
                               Padding(
                                 padding:
                                     const EdgeInsets.fromLTRB(32, 20, 32, 16),
@@ -220,20 +221,56 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                                           ],
                                         ),
                                       )
-                                    : qrData.isEmpty
-                                        ? const SizedBox(
-                                            height: 200,
-                                            child: LoadingOverlay())
-                                        : Container(
-                                            padding: const EdgeInsets.all(12),
+                                    : isOnline
+                                        ? Container(
+                                            padding: const EdgeInsets.all(24),
                                             decoration: BoxDecoration(
                                               color: Colors.white,
                                               borderRadius: BorderRadius.circular(
                                                   AppRadii.sm),
                                             ),
-                                            child:
-                                                QrImageView(data: qrData),
-                                          ),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.videocam_outlined,
+                                                  size: 80,
+                                                  color: AppColors.primary,
+                                                ),
+                                                const SizedBox(height: 12),
+                                                const Text(
+                                                  'Online Event',
+                                                  style: TextStyle(
+                                                    fontSize: 18,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                const Text(
+                                                  'No ticket scanning needed',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    color: Colors.grey,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          )
+                                        : qrData.isEmpty
+                                            ? const SizedBox(
+                                                height: 200,
+                                                child: LoadingOverlay())
+                                            : Container(
+                                                padding: const EdgeInsets.all(12),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  borderRadius: BorderRadius.circular(
+                                                      AppRadii.sm),
+                                                ),
+                                                child:
+                                                    QrImageView(data: qrData),
+                                              ),
                               ),
                               // Dotted line with cutouts
                               const DottedLine(

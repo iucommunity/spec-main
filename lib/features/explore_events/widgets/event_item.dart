@@ -141,7 +141,7 @@ class EventUIItem extends StatelessWidget {
                           // Type badge (Online/Offline)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                                horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: AppColors.primary.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -149,7 +149,7 @@ class EventUIItem extends StatelessWidget {
                             child: Text(
                               event.isOnline ? 'Online' : 'Offline',
                               style: const TextStyle(
-                                fontSize: 9,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.primary,
                               ),

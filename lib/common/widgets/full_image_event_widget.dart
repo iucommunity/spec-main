@@ -169,19 +169,26 @@ class FullImageEventWidget extends StatelessWidget {
                                   recentAttendees: event.recentAttendees,
                                   avatarRadius: 12),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        // Badges row at bottom right
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
                             // Type badge (Online/Offline)
                             Container(
-                              margin: const EdgeInsets.only(right: 6),
+                              margin: const EdgeInsets.only(right: 8),
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
+                                  horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.2),
+                                color: AppColors.primary.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(AppRadii.pill),
                               ),
                               child: Text(
                                 event.isOnline ? 'Online' : 'Offline',
                                 style: const TextStyle(
-                                  fontSize: 9,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.primary,
                                 ),
@@ -207,15 +214,15 @@ class FullImageEventWidget extends StatelessWidget {
     final payType = event.payType;
     if (payType == null || payType == 'Free' || event.tickets.isEmpty) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.2),
+          color: AppColors.primary.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(AppRadii.pill),
         ),
         child: const Text(
           'Free',
           style: TextStyle(
-            fontSize: 9,
+            fontSize: 11,
             fontWeight: FontWeight.w600,
             color: AppColors.primary,
           ),
@@ -227,15 +234,15 @@ class FullImageEventWidget extends StatelessWidget {
         ? '${price.toStringAsFixed(0)} USDC'
         : '\$${price.toStringAsFixed(2)}';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.2),
+        color: AppColors.primary.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Text(
         label,
         style: const TextStyle(
-          fontSize: 9,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
           color: AppColors.primary,
         ),
