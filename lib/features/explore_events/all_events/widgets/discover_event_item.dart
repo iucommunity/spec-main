@@ -200,6 +200,24 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                           recentAttendees: widget.event.recentAttendees,
                           avatarRadius: 12),
                     ),
+                    // Type badge (Online/Offline)
+                    Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                      ),
+                      child: Text(
+                        widget.event.isOnline ? 'Online' : 'Offline',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
                     _buildPriceBadge(),
                   ],
                 ),

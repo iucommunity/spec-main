@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
@@ -19,7 +20,6 @@ import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:spectraven/features/explore_events/browse_event/widgets/purchase_dialog.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/features/explore_events/browse_event/widgets/event_video_feed.dart';
-import 'package:spectraven/features/video_feed/live_video/live_video_record.dart';
 
 class BrowseEventPage extends StatefulWidget {
   final String eventId;
@@ -379,41 +379,51 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
 
   Widget _buildOnlineEventAction(
       EventModel event, bool isOrganizer, bool isAttendee) {
+    // Start Event button is only available on My Event Detail Page, not here
     if (isOrganizer) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: MyButton(
-                buttonText: "Start Event",
-                onPressed: () => _onStartEvent(event),
-              ),
-            ),
-          ],
-        ),
-      );
+      return const SizedBox.shrink();
     }
 
     // For non-organizers, show Attend Event or Purchase button based on access
-    return FutureBuilder<bool>(
+    return FutureBuilder<Map<String, dynamic>>(
       future: _canAttendOnline(event),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SizedBox.shrink();
         }
 
-        final canAttend = snapshot.data ?? false;
+        final canAttendData = snapshot.data ?? {'canAttend': false, 'eventStarted': false};
+        final canAttend = canAttendData['canAttend'] as bool? ?? false;
+        final eventStarted = canAttendData['eventStarted'] as bool? ?? false;
+        final hasPaidTicket = canAttendData['hasPaidTicket'] as bool? ?? false;
 
-        if (canAttend) {
+        // User has ticket (paid or free) and event started
+        if (canAttend && eventStarted) {
           return Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
                 Expanded(
                   child: MyButton(
-                    buttonText: "Attend Event",
+                    buttonText: "Join Event",
                     onPressed: () => _onAttendOnline(event),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // User has paid ticket but event hasn't started yet
+        if (hasPaidTicket && !eventStarted) {
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: MyButton(
+                    buttonText: "Join Event",
+                    onPressed: () => _showEventNotStartedAlert(event),
                   ),
                 ),
               ],
@@ -445,17 +455,49 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
     );
   }
 
-  Future<bool> _canAttendOnline(EventModel event) async {
+  void _showEventNotStartedAlert(EventModel event) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: const Text('Event Not Started'),
+        content: Text(
+          'This event will start on ${formatDateTimeRange(event.start, event.end)}. '
+          'You can join once the event starts.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK', style: TextStyle(color: AppColors.primary)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> _canAttendOnline(EventModel event) async {
     final uid = AuthService.me!.uid;
+    final eventStarted = event.start.isBefore(DateTime.now());
 
     // Private: check if in recentAttendees
     if (event.visibility == 'private') {
-      return event.recentAttendees.any((a) => a.id == uid);
+      final isInvited = event.recentAttendees.any((a) => a.id == uid);
+      return {
+        'canAttend': isInvited && eventStarted,
+        'eventStarted': eventStarted,
+        'hasPaidTicket': false,
+      };
     }
 
     // Public free: check if under 100 attendees
     if (event.payType == 'Free') {
-      return event.attendeeCount < 100;
+      final canAttend = event.attendeeCount < 100 && eventStarted;
+      return {
+        'canAttend': canAttend,
+        'eventStarted': eventStarted,
+        'hasPaidTicket': false,
+      };
     }
 
     // Public paid: check if has a ticket
@@ -467,24 +509,19 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
           .where('event_id', isEqualTo: event.id)
           .limit(1)
           .get();
-      return snap.docs.isNotEmpty;
+      final hasTicket = snap.docs.isNotEmpty;
+      return {
+        'canAttend': hasTicket && eventStarted,
+        'eventStarted': eventStarted,
+        'hasPaidTicket': hasTicket,
+      };
     }
 
-    return false;
-  }
-
-  void _onStartEvent(EventModel event) {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => LiveVideoRecord(
-        setting: {
-          'description': event.name,
-          'allowComments': true,
-          'whoCanSee': event.visibility == 'private' ? 'private' : 'everyone',
-          'allowedUsers': event.recentAttendees.map((a) => a.id).toList(),
-          'eventId': event.id,
-        },
-      ),
-    ));
+    return {
+      'canAttend': false,
+      'eventStarted': eventStarted,
+      'hasPaidTicket': false,
+    };
   }
 
   Future<void> _onAttendOnline(EventModel event) async {
@@ -524,6 +561,20 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
           return;
         }
       }
+    }
+
+    // Notify organizer that attendee joined (for all online events: free or paid)
+    try {
+      await FirebaseFunctions.instance
+          .httpsCallable('notifyAttendeeJoined')
+          .call({
+        'eventId': event.id,
+        'attendeeId': uid,
+        'attendeeName': AuthService.meDetail?.firstName ?? 'Guest',
+      });
+    } catch (e) {
+      // Silently fail - notification is not critical to the join experience
+      debugPrint('⚠️ Failed to send attendee joined notification: $e');
     }
 
     // Navigate to live stream viewer

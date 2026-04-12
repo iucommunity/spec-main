@@ -183,8 +183,29 @@ class NotificationService {
 
     debugPrint('📍 Handling message tap - Type: $type, EventId: $eventId');
 
-    if (type == 'new_public_event' && eventId != null) {
-      navigatorKey?.currentContext?.push('/explore_events/$eventId');
+    if (eventId == null) return;
+
+    switch (type) {
+      case 'new_public_event':
+        // Offline or generic public event notification
+        navigatorKey?.currentContext?.push('/explore_events/$eventId');
+        break;
+      case 'online_event_live_started':
+        // Attendee notified that organizer started live stream
+        navigatorKey?.currentContext?.push('/online_event_live/$eventId');
+        break;
+      case 'event_starting_soon':
+        // Attendee notified that event is about to go live
+        navigatorKey?.currentContext?.push('/online_event_live/$eventId');
+        break;
+      case 'attendee_joined':
+        // Organizer notified that attendee joined the online event
+        navigatorKey?.currentContext?.push('/explore_events/$eventId');
+        break;
+      case 'go_live_reminder':
+        // Organizer reminded to start live stream
+        navigatorKey?.currentContext?.push('/explore_events/$eventId');
+        break;
     }
   }
 

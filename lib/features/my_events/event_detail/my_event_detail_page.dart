@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:omni_datetime_picker/omni_datetime_picker.dart';
 import 'package:spectraven/common/components/action_button.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
+import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/widgets/event_attendees_widget.dart';
@@ -29,6 +30,7 @@ import 'package:spectraven/features/my_events/event_detail/widgets/ticket_sales_
 import 'package:flutter/material.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/venue_dropdown.dart';
 import 'package:spectraven/features/video_feed/attached_videos.dart';
+import 'package:spectraven/features/video_feed/live_video/live_video_record.dart';
 import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 import 'package:spectraven/core/services/video_service.dart';
@@ -291,7 +293,61 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
           ],
         ),
       )),
+      // Bottom action: Start Event button for online events
+      if (event.isOnline && isOwner)
+        _buildStartEventButton(event),
     ]);
+  }
+
+  Widget _buildStartEventButton(EventModel event) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: MyButton(
+        buttonText: "Start Event",
+        onPressed: () => _onStartEventClicked(event),
+      ),
+    );
+  }
+
+  Future<void> _onStartEventClicked(EventModel event) async {
+    final timeUntilStart = event.start.difference(DateTime.now()).inMinutes;
+
+    // Check if it's at least 2 minutes before the event starts
+    if (timeUntilStart > 2) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          title: const Text('Too Early'),
+          content: Text(
+            'You can start the online event up to 2 minutes before the scheduled start time. '
+            'Event starts in $timeUntilStart minutes.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK', style: TextStyle(color: AppColors.primary)),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    // Event has already started or is within 2 minutes - allow starting
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => LiveVideoRecord(
+        setting: {
+          'description': event.name,
+          'allowComments': true,
+          'whoCanSee': event.visibility == 'private' ? 'private' : 'everyone',
+          'allowedUsers': event.recentAttendees.map((a) => a.id).toList(),
+          'eventId': event.id,
+        },
+      ),
+    ));
   }
 
   Widget _buildEventVideoSection(EventModel event) {

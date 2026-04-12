@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/video_service.dart';
@@ -474,6 +475,19 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
         _startDurationTimer();
       }
       WakelockPlus.enable();
+
+      // Notify attendees that live stream has started (for online events)
+      final eventId = widget.setting['eventId'];
+      if (eventId != null) {
+        try {
+          await FirebaseFunctions.instance
+              .httpsCallable('notifyLiveStreamStarted')
+              .call({'eventId': eventId});
+        } catch (e) {
+          // Silently fail - notification is not critical to streaming
+          debugPrint('⚠️ Failed to send live stream started notification: $e');
+        }
+      }
     } catch (e) {
       debugPrint('Live streaming error: $e');
       if (mounted) {

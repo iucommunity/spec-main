@@ -160,11 +160,37 @@ class FullImageEventWidget extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 4),
-                        EventAttendeesWidget(
-                            eventId: event.id,
-                            attendeeCount: event.attendeeCount,
-                            recentAttendees: event.recentAttendees,
-                            avatarRadius: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: EventAttendeesWidget(
+                                  eventId: event.id,
+                                  attendeeCount: event.attendeeCount,
+                                  recentAttendees: event.recentAttendees,
+                                  avatarRadius: 12),
+                            ),
+                            // Type badge (Online/Offline)
+                            Container(
+                              margin: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(AppRadii.pill),
+                              ),
+                              child: Text(
+                                event.isOnline ? 'Online' : 'Offline',
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                            // Price badge
+                            _buildPriceBadge(event),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -172,6 +198,46 @@ class FullImageEventWidget extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPriceBadge(EventModel event) {
+    final payType = event.payType;
+    if (payType == null || payType == 'Free' || event.tickets.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.2),
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+        ),
+        child: const Text(
+          'Free',
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
+          ),
+        ),
+      );
+    }
+    final price = event.tickets.first.price ?? 0;
+    final label = payType == 'USDC'
+        ? '${price.toStringAsFixed(0)} USDC'
+        : '\$${price.toStringAsFixed(2)}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primary,
         ),
       ),
     );

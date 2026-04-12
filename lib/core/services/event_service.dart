@@ -36,11 +36,18 @@ class EventService {
       'is_online': isOnline,
     };
     if (visibility == 'public') {
-      data['pay_type'] = payType!;
-      if (data['pay_type'] != 'Free') {
-        data['tickets'] = tickets.map((ticket) => ticket.toMap()).toList();
-        data['max_tickets_per_user'] = maxTicketsPerUser!;
-        data['min_attendance_percent'] = minAttendancePercent!;
+      if (payType != null) {
+        data['pay_type'] = payType;
+        if (payType != 'Free') {
+          data['tickets'] = tickets.map((ticket) => ticket.toMap()).toList();
+          // Only include max_tickets_per_user and min_attendance_percent if provided (offline events)
+          if (maxTicketsPerUser != null) {
+            data['max_tickets_per_user'] = maxTicketsPerUser;
+          }
+          if (minAttendancePercent != null) {
+            data['min_attendance_percent'] = minAttendancePercent;
+          }
+        }
       }
     }
     await FirebaseFunctions.instance.httpsCallable('createEvent').call(data);

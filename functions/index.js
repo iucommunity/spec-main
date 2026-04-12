@@ -23,4 +23,5 @@ module.exports = {
   ...require("./src/siwe"),
   ...require("./src/services/wallet"),
   ...require("./src/vendor"),
+  ...require("./src/online_events"),
 };
