@@ -141,7 +141,7 @@ class EventUIItem extends StatelessWidget {
                           // Type badge (Online/Offline)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                                horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: AppColors.primary.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -149,7 +149,7 @@ class EventUIItem extends StatelessWidget {
                             child: Text(
                               event.isOnline ? 'Online' : 'Offline',
                               style: const TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.primary,
                               ),
@@ -218,7 +218,7 @@ class EventUIItem extends StatelessWidget {
     final payType = event.payType;
     if (payType == null || payType == 'Free' || event.tickets.isEmpty) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: AppColors.primary.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -226,7 +226,7 @@ class EventUIItem extends StatelessWidget {
         child: const Text(
           'Free',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
             color: AppColors.primary,
           ),
@@ -238,7 +238,7 @@ class EventUIItem extends StatelessWidget {
         ? '${price.toStringAsFixed(0)} USDC'
         : '\$${price.toStringAsFixed(2)}';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.primary.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -246,7 +246,7 @@ class EventUIItem extends StatelessWidget {
       child: Text(
         label,
         style: const TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
           color: AppColors.primary,
         ),

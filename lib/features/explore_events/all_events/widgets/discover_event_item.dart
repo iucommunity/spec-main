@@ -204,7 +204,7 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                     Container(
                       margin: const EdgeInsets.only(right: 8),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: AppColors.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -212,7 +212,7 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                       child: Text(
                         widget.event.isOnline ? 'Online' : 'Offline',
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppColors.primary,
                         ),

@@ -183,7 +183,7 @@ class FullImageEventWidget extends StatelessWidget {
                               child: Text(
                                 event.isOnline ? 'Online' : 'Offline',
                                 style: const TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.primary,
                                 ),
@@ -217,7 +217,7 @@ class FullImageEventWidget extends StatelessWidget {
         child: const Text(
           'Free',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
             color: AppColors.primary,
           ),
@@ -237,7 +237,7 @@ class FullImageEventWidget extends StatelessWidget {
       child: Text(
         label,
         style: const TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
           color: AppColors.primary,
         ),

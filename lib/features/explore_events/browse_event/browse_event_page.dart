@@ -487,7 +487,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
       return {
         'canAttend': isInvited && eventStarted,
         'eventStarted': eventStarted,
-        'hasPaidTicket': false,
+        'hasPaidTicket': isInvited, // Show Join button for invited users even before event starts
       };
     }
 
