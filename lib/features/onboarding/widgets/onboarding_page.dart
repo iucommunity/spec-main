@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:spectraven/design/design_system.dart';
 
 class OnboardingPage extends StatelessWidget {
@@ -39,6 +40,20 @@ class OnboardingPage extends StatelessWidget {
             imagePath,
             fit: BoxFit.cover,
             alignment: Alignment.topCenter,
+          ),
+        ),
+
+        // ── App logo (top center) ──
+        Positioned(
+          top: 60,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: SvgPicture.asset(
+              'assets/images/spectra.svg',
+              height: 50,
+              width: 50,
+            ),
           ),
         ),
 

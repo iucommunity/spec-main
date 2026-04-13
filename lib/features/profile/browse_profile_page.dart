@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
@@ -221,16 +222,23 @@ class _BrowseProfilePageState extends State<BrowseProfilePage> {
 
   Future<void> _handleContact(bool isContact) async {
     if (isContact) {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('chatrooms')
-          .where(Filter.or(Filter('users', isEqualTo: [_me, widget.userId]),
-              Filter('users', isEqualTo: [widget.userId, _me])))
-          .limit(1)
-          .get();
+      try {
+        final result = await FirebaseFunctions.instance
+            .httpsCallable('startChat')
+            .call({'contactId': widget.userId});
 
-      if (snapshot.docs.isNotEmpty) {
-        final roomId = snapshot.docs.first.id;
-        AppHelper.popAllAndPush(context, route: '/chats/$roomId');
+        final chatroomId = result.data['chatroomId'] as String?;
+        if (chatroomId != null && mounted) {
+          AppHelper.popAllAndPush(context, route: '/chats/$chatroomId');
+        }
+      } catch (e) {
+        if (mounted) {
+          AppHelper.showAlert(
+            context: context,
+            content: 'Failed to start chat. Please try again.',
+          );
+        }
+        debugPrint('Start chat error: $e');
       }
       return;
     }

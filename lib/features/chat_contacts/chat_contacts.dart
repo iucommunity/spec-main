@@ -83,7 +83,10 @@ class ChatContactsState extends State<ChatContacts> {
 
       final batch = FirebaseFirestore.instance.batch();
       for (final doc in chatrooms.docs) {
-        batch.delete(doc.reference);
+        // Mark as deleted for this user instead of deleting
+        batch.update(doc.reference, {
+          'deleted_by': FieldValue.arrayUnion([uid]),
+        });
       }
       await batch.commit();
 
@@ -155,6 +158,13 @@ class ChatContactsState extends State<ChatContacts> {
         shrinkWrap: true,
         itemBuilder: (context, snapshot) {
           final data = snapshot.data();
+
+          // Skip if current user has deleted this chatroom
+          final deletedBy = List<String>.from(data['deleted_by'] ?? []);
+          if (deletedBy.contains(myId)) {
+            return const SizedBox.shrink();
+          }
+
           final usersInfo =
               List<Map<String, dynamic>>.from(data['users_info']);
 

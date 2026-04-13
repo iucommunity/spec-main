@@ -1,6 +1,7 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
 const {withAuth} = require("./common/middleware");
 const {admin, db} = require("./common/firebase");
+const {Filter} = require("firebase-admin/firestore");
 
 const sendContactRequest = onCall(
     {/* enforceAppCheck: true */},
@@ -197,7 +198,13 @@ const processContactRequest = onCall(
         transaction.set(db.collection("users").doc(from_id).collection("notifications").doc(acceptNotifId), {
           message: `'${to_first_name} ${to_last_name}' accepted your contact request.`,
           read: false,
+          type: "contact_accepted",
           created_at: admin.firestore.FieldValue.serverTimestamp(),
+          data: {
+            accepter_id: to_id,
+            accepter_first_name: to_first_name,
+            accepter_last_name: to_last_name,
+          },
         });
       });
     }),
@@ -228,10 +235,89 @@ const deleteChatroom = onCall(
         throw new HttpsError("permission-denied", "Not a member of this chatroom");
       }
 
-      // Delete the chatroom
-      await chatroomRef.delete();
+      // Mark chatroom as deleted for this user only (don't delete for other user)
+      await chatroomRef.update({
+        deleted_by: FieldValue.arrayUnion([request.auth.uid]),
+      });
 
       return {success: true, message: "Chat history deleted"};
+    }),
+);
+
+const startChat = onCall(
+    {/* enforceAppCheck: true */},
+    withAuth(async (request) => {
+      const {contactId} = request.data;
+      const myId = request.auth.uid;
+
+      if (!contactId) {
+        throw new HttpsError("invalid-argument", "Contact ID required");
+      }
+
+      if (contactId === myId) {
+        throw new HttpsError("invalid-argument", "Cannot chat with yourself");
+      }
+
+      // Check if chatroom already exists
+      const existingChatroom = await db
+          .collection("chatrooms")
+          .where(Filter.or(
+              Filter("users", "==", [myId, contactId]),
+              Filter("users", "==", [contactId, myId]),
+          ))
+          .limit(1)
+          .get();
+
+      if (existingChatroom.docs.length > 0) {
+        const chatroomId = existingChatroom.docs[0].id;
+        const chatroomData = existingChatroom.docs[0].data();
+
+        // If user had deleted this chatroom, restore it for them
+        if (chatroomData.deleted_by && chatroomData.deleted_by.includes(myId)) {
+          await db.collection("chatrooms").doc(chatroomId).update({
+            deleted_by: FieldValue.arrayRemove([myId]),
+          });
+        }
+
+        return {success: true, chatroomId: chatroomId};
+      }
+
+      // Get both user data to create chatroom
+      const [myDoc, contactDoc] = await db.getAll(
+          db.collection("users").doc(myId),
+          db.collection("users").doc(contactId),
+      );
+
+      if (!myDoc.exists || !contactDoc.exists) {
+        throw new HttpsError("not-found", "User not found");
+      }
+
+      const myData = myDoc.data();
+      const contactData = contactDoc.data();
+
+      // Create new chatroom
+      const chatroomRef = db.collection("chatrooms").doc();
+      await chatroomRef.set({
+        users: [myId, contactId],
+        users_info: [
+          {
+            id: myId,
+            unread_count: 0,
+            avatar_url: myData.avatar_url || "",
+            first_name: myData.first_name || "",
+            last_name: myData.last_name || "",
+          },
+          {
+            id: contactId,
+            unread_count: 0,
+            avatar_url: contactData.avatar_url || "",
+            first_name: contactData.first_name || "",
+            last_name: contactData.last_name || "",
+          },
+        ],
+      });
+
+      return {success: true, chatroomId: chatroomRef.id};
     }),
 );
 
@@ -239,4 +325,5 @@ module.exports = {
   processContactRequest,
   sendContactRequest,
   deleteChatroom,
+  startChat,
 };

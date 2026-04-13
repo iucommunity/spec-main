@@ -57,6 +57,18 @@ class _ChatScreenState extends State<ChatScreen> {
       }
 
       final data = doc.data()!;
+
+      // Restore chatroom if user had deleted it
+      final deletedBy = List<String>.from(data['deleted_by'] ?? []);
+      if (deletedBy.contains(myId)) {
+        await FirebaseFirestore.instance
+            .collection('chatrooms')
+            .doc(widget.roomId)
+            .update({
+          'deleted_by': FieldValue.arrayRemove([myId]),
+        });
+      }
+
       final List usersInfo = data['users_info'];
 
       final myInfo =
@@ -90,12 +102,16 @@ class _ChatScreenState extends State<ChatScreen> {
         roomId: widget.roomId,
       );
 
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     } catch (e) {
-      AppHelper.showAlert(
-        context: context,
-        content: 'Failed to load chat',
-      );
+      if (mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: 'Failed to load chat',
+        );
+      }
     }
   }
 
@@ -203,10 +219,12 @@ class _ChatScreenState extends State<ChatScreen> {
       AppHelper.setShowLoading(false);
 
       if (url.isEmpty) {
-        AppHelper.showAlert(
-          context: context,
-          content: 'Failed to upload image',
-        );
+        if (mounted) {
+          AppHelper.showAlert(
+            context: context,
+            content: 'Failed to upload image',
+          );
+        }
         return;
       }
       message = url;
@@ -227,10 +245,12 @@ class _ChatScreenState extends State<ChatScreen> {
         newMessage,
       );
     } catch (e) {
-      AppHelper.showAlert(
-        context: context,
-        content: 'Failed to send message',
-      );
+      if (mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: 'Failed to send message',
+        );
+      }
     }
   }
 }
