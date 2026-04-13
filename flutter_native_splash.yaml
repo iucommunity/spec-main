@@ -1,0 +1,15 @@
+flutter_native_splash:
+  # The image to use for the splash screen
+  image: assets/images/spectra_splash.png
+
+  # Background color
+  color: "#ffffff"
+
+  # iOS config
+  ios: true
+
+  # Android config
+  android: true
+
+  # Web config
+  web: false
