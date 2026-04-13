@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
@@ -203,14 +204,14 @@ class ChatContactsState extends State<ChatContacts> {
                     color: AppColors.error, size: 24),
               ),
               onDismissed: (_) async {
+                final messenger = ScaffoldMessenger.of(context);
                 try {
-                  await FirebaseFirestore.instance
-                      .collection('chatrooms')
-                      .doc(snapshot.id)
-                      .delete();
+                  await FirebaseFunctions.instance
+                      .httpsCallable('deleteChatroom')
+                      .call({'chatroomId': snapshot.id});
                 } catch (e) {
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  messenger.showSnackBar(
                     const SnackBar(
                       content: Text('Failed to delete chat history. Please try again.'),
                     ),

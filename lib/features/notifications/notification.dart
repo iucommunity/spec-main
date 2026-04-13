@@ -722,65 +722,62 @@ class _NotificationsPageState extends State<NotificationsPage> {
       );
     }
 
-    // Use organizer avatar for these types
+    // Use app logo for refund messages
+    final message = notifData['message'] as String? ?? '';
+    if (message.toLowerCase().contains('refund')) {
+      return Padding(
+        padding: const EdgeInsets.all(8),
+        child: Image.asset(
+          'assets/images/logo.png',
+          fit: BoxFit.contain,
+        ),
+      );
+    }
+
+    // Determine which user ID to fetch avatar for
+    String? userIdToFetch;
+
     if (type == 'event_review' ||
         type == 'booking_completed' ||
-        type == 'booking_request') {
-      final organizerId = notifData['organizer_id'] as String?;
-      if (organizerId != null) {
-        return FutureBuilder<DocumentSnapshot>(
-          future: FirebaseFirestore.instance
-              .collection('users')
-              .doc(organizerId)
-              .get(),
-          builder: (context, snapshot) {
-            if (!snapshot.hasData || !snapshot.data!.exists) {
-              return _buildDefaultIcon(type);
-            }
-            final userData = snapshot.data!.data() as Map<String, dynamic>;
-            final avatarUrl = userData['avatar_url'] as String? ?? '';
-            final firstName = userData['first_name'] as String? ?? 'U';
-
-            return AvatarWidget(
-              avatarUrl: avatarUrl,
-              name: firstName,
-              radius: 20,
-            );
-          },
-        );
-      }
-      return _buildDefaultIcon(type);
+        type == 'booking_request' ||
+        type == 'video_approved' ||
+        type == 'video_declined') {
+      userIdToFetch = notifData['organizer_id'] as String?;
+    } else if (type == 'booking_confirmed' || type == 'booking_declined') {
+      userIdToFetch = notifData['vendor_id'] as String?;
+    } else if (type == 'service_review') {
+      userIdToFetch = notifData['vendor_id'] as String?;
+    } else if (type == 'invitation_created') {
+      userIdToFetch = notifData['invited_by'] as String?;
+    } else if (type == 'video_submission') {
+      userIdToFetch = notifData['submitter_id'] as String?;
     }
 
-    // Use invited_by avatar for invitation notifications
-    if (type == 'invitation_created') {
-      final invitedById = notifData['invited_by'] as String?;
-      if (invitedById != null) {
-        return FutureBuilder<DocumentSnapshot>(
-          future: FirebaseFirestore.instance
-              .collection('users')
-              .doc(invitedById)
-              .get(),
-          builder: (context, snapshot) {
-            if (!snapshot.hasData || !snapshot.data!.exists) {
-              return _buildDefaultIcon(type);
-            }
-            final userData = snapshot.data!.data() as Map<String, dynamic>;
-            final avatarUrl = userData['avatar_url'] as String? ?? '';
-            final firstName = userData['first_name'] as String? ?? 'U';
+    // Fetch and display user avatar
+    if (userIdToFetch != null) {
+      return FutureBuilder<DocumentSnapshot>(
+        future: FirebaseFirestore.instance
+            .collection('users')
+            .doc(userIdToFetch)
+            .get(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData || !snapshot.data!.exists) {
+            return _buildDefaultIcon(type);
+          }
+          final userData = snapshot.data!.data() as Map<String, dynamic>;
+          final avatarUrl = userData['avatar_url'] as String? ?? '';
+          final firstName = userData['first_name'] as String? ?? 'U';
 
-            return AvatarWidget(
-              avatarUrl: avatarUrl,
-              name: firstName,
-              radius: 20,
-            );
-          },
-        );
-      }
-      return _buildDefaultIcon(type);
+          return AvatarWidget(
+            avatarUrl: avatarUrl,
+            name: firstName,
+            radius: 20,
+          );
+        },
+      );
     }
 
-    // Default icon-based notifications
+    // Default icon-based notifications (for types not covered above)
     return Center(
       child: Icon(
         _iconForType(type) ?? _iconForMessage(notifData['message'] ?? ''),

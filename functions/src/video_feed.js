@@ -479,6 +479,7 @@ const approveVideo = onCall(
       // Notify the attendee that their video was approved
       const submitterId = video.user.id;
       const eventName = eventDoc.data().name;
+      const organizerId = req.auth.uid;
       await db
           .collection("users")
           .doc(submitterId)
@@ -493,6 +494,7 @@ const approveVideo = onCall(
               video_id: videoId,
               event_id: video.event_id,
               event_name: eventName,
+              organizer_id: organizerId,
             },
           });
 
@@ -532,6 +534,7 @@ const rejectVideo = onCall(
       // Notify the attendee that their video was declined
       const submitterId = video.user.id;
       const eventName = eventDoc.data().name;
+      const organizerId = req.auth.uid;
       await db
           .collection("users")
           .doc(submitterId)
@@ -546,6 +549,7 @@ const rejectVideo = onCall(
               video_id: videoId,
               event_id: video.event_id,
               event_name: eventName,
+              organizer_id: organizerId,
             },
           });
 

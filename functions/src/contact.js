@@ -1,6 +1,6 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
 const {withAuth} = require("./common/middleware");
-const {admin} = require("./common/firebase");
+const {admin, db} = require("./common/firebase");
 
 const sendContactRequest = onCall(
     {/* enforceAppCheck: true */},
@@ -204,7 +204,39 @@ const processContactRequest = onCall(
 );
 
 
+const deleteChatroom = onCall(
+    {/* enforceAppCheck: true */},
+    withAuth(async (request) => {
+      const {chatroomId} = request.data;
+
+      if (!chatroomId) {
+        throw new HttpsError("invalid-argument", "Chatroom ID required");
+      }
+
+      const chatroomRef = db.collection("chatrooms").doc(chatroomId);
+      const chatroomSnap = await chatroomRef.get();
+
+      if (!chatroomSnap.exists) {
+        throw new HttpsError("not-found", "Chatroom not found");
+      }
+
+      const chatroomData = chatroomSnap.data();
+      const users = chatroomData.users || [];
+
+      // Verify user is part of this chatroom
+      if (!users.includes(request.auth.uid)) {
+        throw new HttpsError("permission-denied", "Not a member of this chatroom");
+      }
+
+      // Delete the chatroom
+      await chatroomRef.delete();
+
+      return {success: true, message: "Chat history deleted"};
+    }),
+);
+
 module.exports = {
   processContactRequest,
   sendContactRequest,
+  deleteChatroom,
 };

@@ -1136,6 +1136,7 @@ const onBookingUpdated = onDocumentUpdated(
               listing_id: after.listing_id,
               listing_title: after.listing_title,
               status: after.status,
+              vendor_id: after.vendor_id,
             },
           });
     },
