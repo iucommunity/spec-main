@@ -175,6 +175,12 @@ async function inviteMultipleGuests(eventId, userIds, eventData) {
       created_at: timestamp,
       message: `You have been invited to '${eventData.name}'!`,
       read: false,
+      type: "invitation_created",
+      data: {
+        event_id: eventId,
+        event_name: eventData.name,
+        invited_by: eventData.user_id,
+      },
     });
   }
 

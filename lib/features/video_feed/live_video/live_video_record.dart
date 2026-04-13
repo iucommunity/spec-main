@@ -40,6 +40,13 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
   Timer? _durationTimer;
   String _durationText = '00:00';
 
+  // Event end time tracking
+  DateTime? eventEndTime;
+  Timer? _endTimeCheckTimer;
+  String _timeRemainingText = '';
+  bool canStopStream = false;
+  Set<int> _notifiedMinutes = {}; // Track which notifications we've shown
+
   @override
   void initState() {
     super.initState();
@@ -49,6 +56,13 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
         cameras = await availableCameras();
         if (cameras.isNotEmpty) currentCameraIndex = 0;
         onNewCameraSelected(cameras[currentCameraIndex]);
+
+        // Fetch event end time if eventId is provided
+        final eventId = widget.setting['eventId'];
+        if (eventId != null) {
+          await _fetchEventEndTime(eventId);
+        }
+
         if (mounted) setState(() {});
       } on CameraException catch (e) {
         debugPrint('Camera error: ${e.code} - ${e.description}');
@@ -61,6 +75,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
     WidgetsBinding.instance.removeObserver(this);
     WakelockPlus.disable();
     _durationTimer?.cancel();
+    _endTimeCheckTimer?.cancel();
     _stopwatch.stop();
     _disposeInternal();
     super.dispose();
@@ -87,6 +102,83 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
   void _stopDurationTimer() {
     _durationTimer?.cancel();
     _stopwatch.stop();
+  }
+
+  Future<void> _fetchEventEndTime(String eventId) async {
+    try {
+      final eventDoc = await FirebaseFirestore.instance
+          .collection('events')
+          .doc(eventId)
+          .get();
+
+      if (eventDoc.exists) {
+        final data = eventDoc.data() as Map<String, dynamic>;
+        final endTimestamp = data['end'] as Timestamp?;
+        if (endTimestamp != null) {
+          eventEndTime = endTimestamp.toDate();
+        }
+      }
+    } catch (e) {
+      debugPrint('Failed to fetch event end time: $e');
+    }
+  }
+
+  void _startEndTimeCheckTimer() {
+    if (eventEndTime == null) return;
+
+    _endTimeCheckTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+
+      final now = DateTime.now();
+      final difference = eventEndTime!.difference(now);
+      final remainingSeconds = difference.inSeconds;
+
+      // Check if we can stop (15 minutes = 900 seconds before end)
+      final canStop = remainingSeconds <= 900;
+      if (canStop != canStopStream) {
+        setState(() => canStopStream = canStop);
+      }
+
+      // Check remaining minutes for notifications
+      final remainingMinutes = (remainingSeconds / 60).ceil();
+
+      // Notify at 15, 10, and 5 minutes
+      if ((remainingMinutes == 15 || remainingMinutes == 10 || remainingMinutes == 5) &&
+          !_notifiedMinutes.contains(remainingMinutes)) {
+        _notifiedMinutes.add(remainingMinutes);
+        _showTimeNotification(remainingMinutes);
+      }
+
+      // Update remaining time display
+      final mins = (remainingSeconds ~/ 60);
+      final secs = remainingSeconds % 60;
+      setState(() {
+        _timeRemainingText =
+            '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+      });
+    });
+  }
+
+  void _showTimeNotification(int minutesRemaining) {
+    if (!mounted) return;
+
+    String message = '';
+    if (minutesRemaining == 15) {
+      message = 'Event ends in 15 minutes';
+    } else if (minutesRemaining == 10) {
+      message = 'Event ends in 10 minutes';
+    } else if (minutesRemaining == 5) {
+      message = 'Event ends in 5 minutes. You can stop the stream now.';
+    }
+
+    // Show snackbar notification
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 3),
+        backgroundColor: Colors.orange,
+      ),
+    );
   }
 
   @override
@@ -180,22 +272,49 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(AppRadii.pill),
-                        ),
-                        child: Text(
-                          _durationText,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                            fontFeatures: [FontFeature.tabularFigures()],
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(AppRadii.pill),
+                            ),
+                            child: Text(
+                              _durationText,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
                           ),
-                        ),
+                          if (eventEndTime != null && _timeRemainingText.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.5),
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadii.pill),
+                                ),
+                                child: Text(
+                                  'Ends in: $_timeRemainingText',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.white70,
+                                    fontFeatures: [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       if (widget.setting['eventId'] != null)
                         Padding(
@@ -346,13 +465,19 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
   }
 
   Widget _buildMainButton() {
-    final bool canTap = isControllerInitialized && !isStartingOrEnding;
+    // For stopping, only allow if canStopStream is true (within 15 mins of end)
+    final bool canTap = isControllerInitialized && !isStartingOrEnding &&
+        (!isStreaming || canStopStream);
+
+    // Show disabled state if streaming but can't stop yet
+    final bool isDisabledStop = isStreaming && !canStopStream;
+
     return GestureDetector(
       onTap: canTap
           ? (isStreaming
               ? _onStopStreaming
               : _onStartStreaming)
-          : null,
+          : (isDisabledStop ? _showCantStopYetDialog : null),
       child: Container(
         width: 76,
         height: 76,
@@ -367,7 +492,9 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
         child: AnimatedContainer(
           duration: AppDurations.fast,
           decoration: BoxDecoration(
-            color: isStreaming ? AppColors.error : AppColors.error,
+            color: isDisabledStop
+                ? Colors.grey.withValues(alpha: 0.5)
+                : AppColors.error,
             shape: isStreaming ? BoxShape.rectangle : BoxShape.circle,
             borderRadius:
                 isStreaming ? BorderRadius.circular(8) : null,
@@ -376,6 +503,14 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
           height: isStreaming ? 28 : 60,
         ),
       ),
+    );
+  }
+
+  void _showCantStopYetDialog() {
+    AppHelper.showAlert(
+      context: context,
+      content:
+          'You can only stop the stream 15 minutes before the event ends.',
     );
   }
 
@@ -473,6 +608,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
       if (mounted) {
         setState(() {});
         _startDurationTimer();
+        _startEndTimeCheckTimer(); // Start checking remaining time
       }
       WakelockPlus.enable();
 

@@ -1037,6 +1037,7 @@ const onBookingCreated = onDocumentCreated(
               listing_id: booking.listing_id,
               listing_title: booking.listing_title,
               price: booking.price,
+              organizer_id: customerId,
             },
           });
 
@@ -1092,6 +1093,7 @@ const onBookingUpdated = onDocumentUpdated(
                 listing_title: after.listing_title,
                 status: after.status,
                 vendor_payout: after.vendor_payout,
+                organizer_id: customerId,
               },
             });
 

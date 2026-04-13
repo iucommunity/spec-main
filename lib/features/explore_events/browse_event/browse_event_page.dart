@@ -536,39 +536,38 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
   Future<void> _onAttendOnline(EventModel event) async {
     final uid = AuthService.me!.uid;
 
-    // For free events, add to attendees if not already
-    if (event.payType == 'Free') {
-      if (!event.recentAttendees.any((a) => a.id == uid)) {
-        if (event.attendeeCount >= 100) {
-          AppHelper.showAlert(
-            context: context,
-            content: 'This event has reached its 100 attendee limit.',
-          );
-          return;
-        }
+    // For all online events, add user to attendees if not already
+    if (!event.recentAttendees.any((a) => a.id == uid)) {
+      // For free events, check 100 attendee limit
+      if (event.payType == 'Free' && event.attendeeCount >= 100) {
+        AppHelper.showAlert(
+          context: context,
+          content: 'This event has reached its 100 attendee limit.',
+        );
+        return;
+      }
 
-        try {
-          await FirebaseFirestore.instance
-              .collection('events')
-              .doc(event.id)
-              .update({
-            'attendee_count': FieldValue.increment(1),
-            'recent_attendees': FieldValue.arrayUnion([
-              {
-                'id': uid,
-                'avatar_url': AuthService.meDetail?.avatarUrl ?? '',
-                'first_name': AuthService.meDetail?.firstName ?? '',
-              }
-            ]),
-          });
-        } catch (e) {
-          if (!mounted) return;
-          AppHelper.showAlert(
-            context: context,
-            content: 'Failed to join event',
-          );
-          return;
-        }
+      try {
+        await FirebaseFirestore.instance
+            .collection('events')
+            .doc(event.id)
+            .update({
+          'attendee_count': FieldValue.increment(1),
+          'recent_attendees': FieldValue.arrayUnion([
+            {
+              'id': uid,
+              'avatar_url': AuthService.meDetail?.avatarUrl ?? '',
+              'first_name': AuthService.meDetail?.firstName ?? '',
+            }
+          ]),
+        });
+      } catch (e) {
+        if (!mounted) return;
+        AppHelper.showAlert(
+          context: context,
+          content: 'Failed to join event',
+        );
+        return;
       }
     }
 

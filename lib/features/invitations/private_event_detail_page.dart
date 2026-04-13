@@ -99,14 +99,6 @@ class PrivateEventDetailPage extends StatelessWidget {
                       ],
                     ),
                   ),
-                // Join Event button for online events when accepted
-                if (isOnline && hasAccepted && !eventEnded && !isCancelled)
-                  MyButton(
-                    onPressed: () {
-                      context.push('/online_event_live/$eventId');
-                    },
-                    buttonText: 'Join Event',
-                  ),
                 // Total invitations (hidden if cancelled)
                 if (!isCancelled && eventData['id'] != null)
                   _buildInvitationCount(eventData['id'] as String),
@@ -241,6 +233,17 @@ class PrivateEventDetailPage extends StatelessWidget {
                         ),
                       ),
                     ],
+                  ),
+                // Join Event button for online events when accepted
+                if (isOnline && hasAccepted && !eventEnded && !isCancelled)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: MyButton(
+                      onPressed: () {
+                        context.push('/online_event_live/$eventId');
+                      },
+                      buttonText: 'Join Event',
+                    ),
                   ),
               ],
             ),

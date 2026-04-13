@@ -245,6 +245,14 @@ const cancelEventDirect = onCall(
         throw new HttpsError("failed-precondition", "Event cannot be cancelled");
       }
 
+      const eventData = eventDoc.data();
+
+      // Free events don't have smart contracts - just update status
+      if (eventData.pay_type === "Free") {
+        await eventDoc.ref.update({status: "cancelled"});
+        return {success: true, message: "Event cancelled"};
+      }
+
       let virtualSigner;
       try {
         virtualSigner = await getVirtualWalletSigner(
@@ -324,9 +332,21 @@ const updateTimeDirect = onCall(
       if (eventDoc.data().status !== "editable") {
         throw new HttpsError("failed-precondition", "Event is not editable");
       }
+
+      const eventData = eventDoc.data();
+
+      // Free events don't have smart contracts - just update in Firestore
+      if (eventData.pay_type === "Free") {
+        await eventDoc.ref.update({
+          start: Timestamp.fromMillis(Number(start)),
+          end: Timestamp.fromMillis(Number(end)),
+        });
+        return {success: true, message: "Event updated"};
+      }
+
       // Block changes within 2 days of event start
       const TWO_DAYS = 2 * 24 * 60 * 60 * 1000;
-      const evStart = eventDoc.data().start;
+      const evStart = eventData.start;
       if (evStart && evStart.toMillis() - Date.now() < TWO_DAYS) {
         throw new HttpsError("failed-precondition", "Cannot change the date within 2 days of the event start.");
       }

@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
+import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
@@ -96,6 +97,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
         final eventName = eventData['name'] as String? ?? 'Event';
         final start = eventData['start'] as Timestamp?;
         final venueTitle = eventData['venue_title'] as String? ?? 'Venue TBA';
+        final organizerId = eventData['user_id'] as String?;
+        final isOnline = eventData['is_online'] as bool? ?? false;
+        final payType = eventData['pay_type'] as String? ?? 'Free';
+        final tickets = (eventData['tickets'] as List<dynamic>?) ?? [];
 
         final dateStr = start != null
             ? formatDateTimeRange(
@@ -141,15 +146,59 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      eventName,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    // Event title with event type and price badges
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            eventName,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // Event type badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                          ),
+                          child: Text(
+                            isOnline ? 'Online' : 'Offline',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        // Price badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                          ),
+                          child: Text(
+                            _getPriceLabel(payType, tickets),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     if (dateStr.isNotEmpty) ...[
@@ -175,12 +224,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     ],
                     Row(
                       children: [
-                        const Icon(IconlyLight.location,
-                            size: 13, color: AppColors.textSecondary),
+                        Icon(
+                          isOnline ? Icons.videocam_outlined : IconlyLight.location,
+                          size: 13,
+                          color: AppColors.textSecondary,
+                        ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            venueTitle,
+                            isOnline ? 'Online Event' : venueTitle,
                             style: const TextStyle(
                               fontSize: 11,
                               color: AppColors.textSecondary,
@@ -194,7 +246,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   ],
                 ),
               ),
-              // Notification icon & text with border
+              // Organizer avatar & notification text with border
               Container(
                 decoration: BoxDecoration(
                   border: Border(
@@ -205,48 +257,110 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   ),
                 ),
                 padding: const EdgeInsets.all(12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: AppColors.secondary,
-                        borderRadius:
-                            BorderRadius.circular(AppRadii.sm),
-                      ),
-                      child: Icon(
-                        Icons.event_outlined,
-                        size: 18,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildStyledMessage(message, isUnread),
-                          const SizedBox(height: 4),
-                          Text(
-                            'just now',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                child: organizerId != null
+                    ? FutureBuilder<DocumentSnapshot>(
+                        future: FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(organizerId)
+                            .get(),
+                        builder: (context, userSnapshot) {
+                          if (!userSnapshot.hasData ||
+                              !userSnapshot.data!.exists) {
+                            return _buildDefaultNotificationRow(message, isUnread);
+                          }
+
+                          final userData =
+                              userSnapshot.data!.data() as Map<String, dynamic>;
+                          final avatarUrl =
+                              userData['avatar_url'] as String? ?? '';
+                          final firstName =
+                              userData['first_name'] as String? ?? 'User';
+
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AvatarWidget(
+                                avatarUrl: avatarUrl,
+                                name: firstName,
+                                radius: 18,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildStyledMessage(message, isUnread),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'just now',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      )
+                    : _buildDefaultNotificationRow(message, isUnread),
               ),
             ],
           ),
         );
       },
     );
+  }
+
+  Widget _buildDefaultNotificationRow(String message, bool isUnread) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.secondary,
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+          ),
+          child: Icon(
+            Icons.event_outlined,
+            size: 18,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildStyledMessage(message, isUnread),
+              const SizedBox(height: 4),
+              Text(
+                'just now',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _getPriceLabel(String payType, List<dynamic> tickets) {
+    if (payType == 'Free' || tickets.isEmpty) {
+      return 'Free';
+    }
+    final price = (tickets.first as Map<String, dynamic>)['price'] ?? 0;
+    if (payType == 'USDC') {
+      return '${price.toStringAsFixed(0)} USDC';
+    }
+    return '\$${(price as num).toStringAsFixed(2)}';
   }
 
   String? _routeForMessage(String message) {
@@ -397,8 +511,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
       );
     }
 
-    final iconData = _iconForType(type) ?? _iconForMessage(message);
-
     return Dismissible(
       key: ValueKey(doc.id),
       direction: DismissDirection.endToStart,
@@ -428,42 +540,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Icon with unread badge ──
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.secondary,
-                      borderRadius: BorderRadius.circular(AppRadii.sm),
-                    ),
-                    child: Icon(
-                      iconData,
-                      size: 22,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  if (isUnread)
-                    Positioned(
-                      top: -2,
-                      right: -2,
-                      child: Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.background,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+              // ── Icon/Avatar with unread badge ──
+              _buildNotificationIconOrAvatar(type, notifData, isUnread),
               const SizedBox(width: 12),
 
               // ── Message + time ──
@@ -595,6 +673,131 @@ class _NotificationsPageState extends State<NotificationsPage> {
       return IconlyLight.wallet;
     }
     return IconlyLight.notification;
+  }
+
+  Widget _buildNotificationIconOrAvatar(
+      String type, Map<String, dynamic> notifData, bool isUnread) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: AppColors.secondary,
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+          ),
+          child: _buildIconOrAvatarContent(type, notifData),
+        ),
+        if (isUnread)
+          Positioned(
+            top: -2,
+            right: -2,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppColors.background,
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildIconOrAvatarContent(String type, Map<String, dynamic> notifData) {
+    // Use app logo for payment and cancellation notifications
+    if (type == 'booking_payout' || type == 'event_cancelled') {
+      return Padding(
+        padding: const EdgeInsets.all(8),
+        child: Image.asset(
+          'assets/images/logo.png',
+          fit: BoxFit.contain,
+        ),
+      );
+    }
+
+    // Use organizer avatar for these types
+    if (type == 'event_review' ||
+        type == 'booking_completed' ||
+        type == 'booking_request') {
+      final organizerId = notifData['organizer_id'] as String?;
+      if (organizerId != null) {
+        return FutureBuilder<DocumentSnapshot>(
+          future: FirebaseFirestore.instance
+              .collection('users')
+              .doc(organizerId)
+              .get(),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData || !snapshot.data!.exists) {
+              return _buildDefaultIcon(type);
+            }
+            final userData = snapshot.data!.data() as Map<String, dynamic>;
+            final avatarUrl = userData['avatar_url'] as String? ?? '';
+            final firstName = userData['first_name'] as String? ?? 'U';
+
+            return AvatarWidget(
+              avatarUrl: avatarUrl,
+              name: firstName,
+              radius: 20,
+            );
+          },
+        );
+      }
+      return _buildDefaultIcon(type);
+    }
+
+    // Use invited_by avatar for invitation notifications
+    if (type == 'invitation_created') {
+      final invitedById = notifData['invited_by'] as String?;
+      if (invitedById != null) {
+        return FutureBuilder<DocumentSnapshot>(
+          future: FirebaseFirestore.instance
+              .collection('users')
+              .doc(invitedById)
+              .get(),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData || !snapshot.data!.exists) {
+              return _buildDefaultIcon(type);
+            }
+            final userData = snapshot.data!.data() as Map<String, dynamic>;
+            final avatarUrl = userData['avatar_url'] as String? ?? '';
+            final firstName = userData['first_name'] as String? ?? 'U';
+
+            return AvatarWidget(
+              avatarUrl: avatarUrl,
+              name: firstName,
+              radius: 20,
+            );
+          },
+        );
+      }
+      return _buildDefaultIcon(type);
+    }
+
+    // Default icon-based notifications
+    return Center(
+      child: Icon(
+        _iconForType(type) ?? _iconForMessage(notifData['message'] ?? ''),
+        size: 22,
+        color: AppColors.primary,
+      ),
+    );
+  }
+
+  Widget _buildDefaultIcon(String type) {
+    return Center(
+      child: Icon(
+        _iconForType(type) ?? Icons.notifications_outlined,
+        size: 22,
+        color: AppColors.primary,
+      ),
+    );
   }
 
   IconData? _iconForType(String type) {
