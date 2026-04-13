@@ -1,7 +1,7 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
 const {withAuth} = require("./common/middleware");
 const {admin, db} = require("./common/firebase");
-const {Filter} = require("firebase-admin/firestore");
+const {Filter, FieldValue} = require("firebase-admin/firestore");
 
 const sendContactRequest = onCall(
     {/* enforceAppCheck: true */},
