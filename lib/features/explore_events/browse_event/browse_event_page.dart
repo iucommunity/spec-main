@@ -504,19 +504,29 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
 
     // Public paid: check if has a ticket
     if (event.payType != 'Free') {
-      final snap = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .collection('tickets')
-          .where('event_id', isEqualTo: event.id)
-          .limit(1)
-          .get();
-      final hasTicket = snap.docs.isNotEmpty;
-      return {
-        'canAttend': hasTicket && eventStarted,
-        'eventStarted': eventStarted,
-        'hasPaidTicket': hasTicket,
-      };
+      try {
+        final snap = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .collection('tickets')
+            .get();
+        // Filter for matching event in-memory to avoid permission issues
+        final hasTicket = snap.docs.any((doc) {
+          final eventId = doc.data()['event']?['id'] as String?;
+          return eventId == event.id;
+        });
+        return {
+          'canAttend': hasTicket && eventStarted,
+          'eventStarted': eventStarted,
+          'hasPaidTicket': hasTicket,
+        };
+      } catch (e) {
+        return {
+          'canAttend': false,
+          'eventStarted': eventStarted,
+          'hasPaidTicket': false,
+        };
+      }
     }
 
     return {

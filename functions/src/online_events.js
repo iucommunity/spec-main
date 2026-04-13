@@ -4,8 +4,6 @@ const {withAuth} = require("./common/middleware");
 const z = require("zod");
 const {
   InvalidArgumentError,
-  UserNotFound,
-  PermissionDenied,
 } = require("./common/errors");
 const {db, admin} = require("./common/firebase");
 const {FieldValue} = require("firebase-admin/firestore");
@@ -237,30 +235,32 @@ const notifyLiveStreamStarted = onCall(
 );
 
 /**
- * Scheduled function: Send go-live reminders to organizers 15 minutes before event start
- * Runs every hour, checks for events starting in next 20 minutes (to handle timing variance)
+ * Scheduled function: Send go-live reminders to organizers
+ * Runs every 10 minutes, checks for events starting within next 2 hours
+ * Prevents duplicate reminders by tracking sent status
  */
 const sendGoLiveReminder = onSchedule(
-    "every hour",
-    async (context) => {
+    "every 10 minutes",
+    async () => {
       try {
         const now = new Date();
-        const fifteenMinutesLater = new Date(now.getTime() + 15 * 60 * 1000);
-        const twentyMinutesLater = new Date(now.getTime() + 20 * 60 * 1000);
+        const twoHoursLater = new Date(now.getTime() + 2 * 60 * 60 * 1000);
 
         const upcomingEvents = await db.collection("events")
             .where("is_online", "==", true)
-            .where("start", ">=", Math.floor(fifteenMinutesLater.getTime() / 1000))
-            .where("start", "<=", Math.floor(twentyMinutesLater.getTime() / 1000))
+            .where("start", ">", Math.floor(now.getTime() / 1000))
+            .where("start", "<=", Math.floor(twoHoursLater.getTime() / 1000))
             .get();
 
-        logger.info(`Found ${upcomingEvents.docs.length} upcoming online events`);
+        logger.info(`Found ${upcomingEvents.docs.length} upcoming online events within 2 hours`);
 
         for (const eventDoc of upcomingEvents.docs) {
           const eventData = eventDoc.data();
           const organizerId = eventData.user_id;
+          const startTime = new Date(eventData.start.seconds * 1000);
+          const minutesUntilStart = Math.round((startTime.getTime() - now.getTime()) / (60 * 1000));
 
-          // Check if reminder was already sent (optional - prevents duplicate reminders)
+          // Check if reminder was already sent
           const reminderSent = eventData.go_live_reminder_sent === true;
           if (reminderSent) {
             logger.info(`Go-live reminder already sent for event ${eventDoc.id}`);
@@ -271,11 +271,12 @@ const sendGoLiveReminder = onSchedule(
           await sendFCMNotification(
               organizerId,
               "Go Live Reminder",
-              `Your event "${eventData.name}" starts in 15 minutes!`,
+              `Your event "${eventData.name}" starts in ${minutesUntilStart} minutes!`,
               {
                 type: "go_live_reminder",
                 event_id: eventDoc.id,
                 event_name: eventData.name,
+                minutes_until_start: minutesUntilStart,
               },
           );
 
@@ -285,7 +286,7 @@ const sendGoLiveReminder = onSchedule(
             go_live_reminder_sent_at: FieldValue.serverTimestamp(),
           });
 
-          logger.info(`Go-live reminder sent for event ${eventDoc.id}`);
+          logger.info(`Go-live reminder sent for event ${eventDoc.id} (${minutesUntilStart} minutes until start)`);
         }
       } catch (err) {
         logger.error("Error in sendGoLiveReminder:", err);
@@ -294,27 +295,29 @@ const sendGoLiveReminder = onSchedule(
 );
 
 /**
- * Scheduled function: Send "event starting soon" notifications to attendees 5 minutes before event start
- * Runs every 5 minutes, checks for events starting in next 10 minutes
+ * Scheduled function: Send "event starting soon" notifications to attendees
+ * Runs every 5 minutes, checks for events starting within next 1 hour
+ * Prevents duplicate notifications by tracking sent status
  */
 const sendEventStartingSoon = onSchedule(
     "every 5 minutes",
-    async (context) => {
+    async () => {
       try {
         const now = new Date();
-        const fiveMinutesLater = new Date(now.getTime() + 5 * 60 * 1000);
-        const tenMinutesLater = new Date(now.getTime() + 10 * 60 * 1000);
+        const oneHourLater = new Date(now.getTime() + 1 * 60 * 60 * 1000);
 
         const upcomingEvents = await db.collection("events")
             .where("is_online", "==", true)
-            .where("start", ">=", Math.floor(fiveMinutesLater.getTime() / 1000))
-            .where("start", "<=", Math.floor(tenMinutesLater.getTime() / 1000))
+            .where("start", ">", Math.floor(now.getTime() / 1000))
+            .where("start", "<=", Math.floor(oneHourLater.getTime() / 1000))
             .get();
 
-        logger.info(`Found ${upcomingEvents.docs.length} events starting soon`);
+        logger.info(`Found ${upcomingEvents.docs.length} events starting within 1 hour`);
 
         for (const eventDoc of upcomingEvents.docs) {
           const eventData = eventDoc.data();
+          const startTime = new Date(eventData.start.seconds * 1000);
+          const minutesUntilStart = Math.round((startTime.getTime() - now.getTime()) / (60 * 1000));
 
           // Check if notification was already sent
           const notificationSent = eventData.event_starting_soon_sent === true;
@@ -331,11 +334,12 @@ const sendEventStartingSoon = onSchedule(
             await sendFCMNotificationToMultiple(
                 attendeeIds,
                 "Event Starting Soon",
-                `${eventData.name} starts in 5 minutes!`,
+                `${eventData.name} starts in ${minutesUntilStart} minutes!`,
                 {
                   type: "event_starting_soon",
                   event_id: eventDoc.id,
                   event_name: eventData.name,
+                  minutes_until_start: minutesUntilStart,
                 },
             );
 
@@ -345,7 +349,7 @@ const sendEventStartingSoon = onSchedule(
               event_starting_soon_sent_at: FieldValue.serverTimestamp(),
             });
 
-            logger.info(`Event starting soon notification sent for event ${eventDoc.id} to ${attendeeIds.length} attendees`);
+            logger.info(`Event starting soon notification sent for event ${eventDoc.id} to ${attendeeIds.length} attendees (${minutesUntilStart} minutes until start)`);
           }
         }
       } catch (err) {
