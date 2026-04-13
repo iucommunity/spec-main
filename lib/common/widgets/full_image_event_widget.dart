@@ -107,7 +107,7 @@ class FullImageEventWidget extends StatelessWidget {
                   Positioned(
                     left: 0,
                     bottom: 0,
-                    right: 60,
+                    right: 0,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -160,6 +160,7 @@ class FullImageEventWidget extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 4),
+                        // Attendees and badges row
                         Row(
                           children: [
                             Expanded(
@@ -169,13 +170,7 @@ class FullImageEventWidget extends StatelessWidget {
                                   recentAttendees: event.recentAttendees,
                                   avatarRadius: 12),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        // Badges row at bottom right
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
+                            const SizedBox(width: 8),
                             // Type badge (Online/Offline)
                             Container(
                               margin: const EdgeInsets.only(right: 8),
