@@ -268,20 +268,23 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             return _buildDefaultNotificationRow(message, isUnread);
                           }
 
-                          final userData =
-                              userSnapshot.data!.data() as Map<String, dynamic>;
-                          final avatarUrl =
-                              userData['avatar_url'] as String? ?? '';
-                          final firstName =
-                              userData['first_name'] as String? ?? 'User';
-
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              AvatarWidget(
-                                avatarUrl: avatarUrl,
-                                name: firstName,
-                                radius: 18,
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: AppColors.secondary,
+                                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                                ),
+                                child: Center(
+                                  child: Icon(
+                                    Icons.event_outlined,
+                                    size: 20,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
