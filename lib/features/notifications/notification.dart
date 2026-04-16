@@ -1,11 +1,9 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
@@ -678,34 +676,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Widget _buildNotificationIconOrAvatar(
       String type, Map<String, dynamic> notifData, bool isUnread) {
-    // Check if this notification type should display an avatar
-    if (_shouldDisplayAvatar(type)) {
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
-          _buildAvatarContent(type, notifData),
-          if (isUnread)
-            Positioned(
-              top: -2,
-              right: -2,
-              child: Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.background,
-                    width: 1.5,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      );
-    }
-
-    // For logo and icon content, wrap in container
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -716,7 +686,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             color: AppColors.secondary,
             borderRadius: BorderRadius.circular(AppRadii.sm),
           ),
-          child: _buildIconOrAvatarContent(type, notifData),
+          child: _buildIconContent(type, notifData),
         ),
         if (isUnread)
           Positioned(
@@ -739,106 +709,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
-  bool _shouldDisplayAvatar(String type) {
-    return type == 'ticket_purchase' ||
-        type == 'refund' ||
-        type == 'contact_accepted' ||
-        type == 'invitation_created' ||
-        type == 'event_review' ||
-        type == 'booking_completed' ||
-        type == 'booking_request' ||
-        type == 'booking_confirmed' ||
-        type == 'booking_declined' ||
-        type == 'service_review' ||
-        type == 'video_submission' ||
-        type == 'video_approved' ||
-        type == 'video_declined';
-  }
-
-  Widget _buildAvatarContent(String type, Map<String, dynamic> notifData) {
-    String? userIdToFetch;
-
-    if (type == 'ticket_purchase' || type == 'refund') {
-      userIdToFetch = notifData['buyer_id'] as String?;
-    } else if (type == 'contact_accepted') {
-      userIdToFetch = notifData['accepter_id'] as String?;
-    } else if (type == 'invitation_created') {
-      userIdToFetch = notifData['invited_by'] as String?;
-    } else if (type == 'event_review' ||
-        type == 'video_approved' ||
-        type == 'video_declined') {
-      userIdToFetch = notifData['organizer_id'] as String?;
-    } else if (type == 'booking_request' || type == 'booking_completed') {
-      userIdToFetch = notifData['organizer_id'] as String?;
-    } else if (type == 'booking_confirmed' || type == 'booking_declined') {
-      userIdToFetch = notifData['vendor_id'] as String?;
-    } else if (type == 'service_review') {
-      userIdToFetch = notifData['vendor_id'] as String?;
-    } else if (type == 'video_submission') {
-      userIdToFetch = notifData['submitter_id'] as String?;
-    }
-
-    if (userIdToFetch != null) {
-      return FutureBuilder<DocumentSnapshot>(
-        future: FirebaseFirestore.instance
-            .collection('users')
-            .doc(userIdToFetch)
-            .get(),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData || !snapshot.data!.exists) {
-            return AvatarWidget(
-              avatarUrl: '',
-              name: '?',
-              radius: 22,
-            );
-          }
-          final userData = snapshot.data!.data() as Map<String, dynamic>;
-          final avatarUrl = userData['avatar_url'] as String? ?? '';
-          final firstName = userData['first_name'] as String? ?? 'U';
-
-          return AvatarWidget(
-            avatarUrl: avatarUrl,
-            name: firstName,
-            radius: 22,
-          );
-        },
-      );
-    }
-
-    return AvatarWidget(
-      avatarUrl: '',
-      name: '?',
-      radius: 22,
-    );
-  }
-
-  Widget _buildIconOrAvatarContent(String type, Map<String, dynamic> notifData) {
-    // Use app logo for payment and cancellation notifications
-    if (type == 'booking_payout' || type == 'event_cancelled') {
-      return Padding(
-        padding: const EdgeInsets.all(8),
-        child: SvgPicture.asset(
-          'assets/images/spectra.svg',
-          fit: BoxFit.contain,
-        ),
-      );
-    }
-
+  Widget _buildIconContent(String type, Map<String, dynamic> notifData) {
     final message = notifData['message'] as String? ?? '';
 
-    // Use app logo for refund-related messages
-    if (message.toLowerCase().contains('refund') &&
-        message.toLowerCase().contains('successfully')) {
-      return Padding(
-        padding: const EdgeInsets.all(8),
-        child: SvgPicture.asset(
-          'assets/images/spectra.svg',
-          fit: BoxFit.contain,
-        ),
-      );
-    }
-
-    // Default icon-based notifications
+    // Return icon-based notifications
     return Center(
       child: Icon(
         _iconForType(type) ?? _iconForMessage(message),
