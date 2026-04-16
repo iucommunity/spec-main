@@ -135,6 +135,11 @@ const createVideo = onCall(
           }
 
           result = await muxClient.video.liveStreams.create(liveStreamConfig);
+          console.log("✅ Mux liveStreams.create SUCCESS");
+          console.log("📦 Mux Response Keys:", Object.keys(result));
+          console.log("🔑 stream_key:", result.stream_key);
+          console.log("🔑 stream_keys:", result.stream_keys);
+          console.log("📋 Full Mux Response:", JSON.stringify(result, null, 2));
         } else {
           result = await muxClient.video.uploads.create({
             new_asset_settings: {
@@ -274,8 +279,16 @@ const createVideo = onCall(
         const streamKey = result.stream_key || result.data?.stream_key;
         const srtPassphrase = result.srt_passphrase || result.data?.srt_passphrase;
 
+        console.log("🎬 Returning live stream response:");
+        console.log("   streamKey:", streamKey);
+        console.log("   srtPassphrase:", srtPassphrase);
+        console.log("   videoDocId:", videoDoc.id);
+
         if (!streamKey) {
-          console.error("Missing stream_key in Mux response:", result);
+          console.error("❌ Missing stream_key in Mux response!");
+          console.error("   result.stream_key:", result.stream_key);
+          console.error("   result.data?.stream_key:", result.data?.stream_key);
+          console.error("   Full result:", JSON.stringify(result));
           throw new HttpsError("internal", "Failed to get streaming credentials from Mux");
         }
 
