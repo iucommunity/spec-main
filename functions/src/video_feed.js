@@ -270,10 +270,19 @@ const createVideo = onCall(
         );
       }
       if (isLive) {
+        // Extract stream key and passphrase from Mux response
+        const streamKey = result.stream_key || result.data?.stream_key;
+        const srtPassphrase = result.srt_passphrase || result.data?.srt_passphrase;
+
+        if (!streamKey) {
+          console.error("Missing stream_key in Mux response:", result);
+          throw new HttpsError("internal", "Failed to get streaming credentials from Mux");
+        }
+
         return {
-          stream_key: result.stream_key,
+          stream_key: streamKey,
           docId: videoDoc.id,
-          srt_passphrase: result.srt_passphrase,
+          srt_passphrase: srtPassphrase || null,
         };
       } else {
         return {

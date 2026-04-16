@@ -602,9 +602,15 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
           allowedUsers: widget.setting['allowedUsers'],
           eventId: widget.setting['eventId'],
           isLive: true);
+
+      if (result['stream_key'] == null) {
+        throw Exception('Failed to get streaming credentials');
+      }
+
       videoId = result['docId'];
       await startVideoStreaming(
-          result['stream_key'], result['srt_passphrase']);
+          result['stream_key'] as String,
+          (result['srt_passphrase'] as String?) ?? '');
       if (mounted) {
         setState(() {});
         _startDurationTimer();
