@@ -31,7 +31,6 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
   bool get isControllerInitialized => controller?.value.isInitialized ?? false;
   bool get isStreamingVideoRtmp =>
       controller?.value.isStreamingVideoRtmp ?? false;
-  bool get isStreamingPaused => controller?.value.isStreamingPaused ?? false;
   int currentCameraIndex = -1;
 
   String? videoId;
@@ -379,37 +378,8 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
                           ),
                         ),
                       ),
-                    // Control buttons
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // Pause/Resume - hide when streaming
-                        if (!isStreaming)
-                          _buildControlButton(
-                            icon: isStreamingPaused
-                                ? Icons.play_arrow_rounded
-                                : Icons.pause_rounded,
-                            size: 48,
-                            onTap: isStreaming
-                                ? (isStreamingPaused
-                                    ? _onResume
-                                    : _onPause)
-                                : null,
-                            bgColor: Colors.black.withValues(alpha: 0.4),
-                          ),
-
-                        if (!isStreaming) const SizedBox(width: 20),
-
-                        // Main record/stop button
-                        _buildMainButton(),
-
-                        if (!isStreaming) const SizedBox(width: 20),
-
-                        // Placeholder for symmetry (hide when streaming)
-                        if (!isStreaming)
-                          const SizedBox(width: 48),
-                      ],
-                    ),
+                    // Main record/stop button
+                    _buildMainButton(),
                   ],
                 ),
               ),
@@ -532,30 +502,6 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
     );
   }
 
-  Widget _buildControlButton({
-    required IconData icon,
-    required double size,
-    VoidCallback? onTap,
-    Color? bgColor,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedOpacity(
-        opacity: onTap != null ? 1.0 : 0.3,
-        duration: AppDurations.fast,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: bgColor ?? Colors.black.withValues(alpha: 0.4),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, color: Colors.white, size: size * 0.5),
-        ),
-      ),
-    );
-  }
-
   void _flipCamera() {
     controller = null;
     currentCameraIndex = (currentCameraIndex + 1) % cameras.length;
@@ -572,17 +518,6 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
     isStarting = false;
     isStopping = true;
     onStopStreamingButtonPressed();
-  }
-  void _onPause() {
-    pauseVideoStreaming().then((_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  void _onResume() {
-    resumeVideoStreaming().then((_) {
-      if (mounted) setState(() {});
-    });
   }
 
   // ── Camera & Streaming Logic ──
