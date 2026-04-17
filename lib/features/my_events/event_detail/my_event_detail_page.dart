@@ -413,18 +413,25 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
       stream: FirebaseFirestore.instance
           .collection('videos')
           .where('event_id', isEqualTo: event.id)
-          .where('is_live', isEqualTo: false)
-          .where(Filter.or(
-            Filter('who_can_see', isEqualTo: 'everyone'),
-            Filter('user.id', isEqualTo: me),
-            Filter('allowed_users', arrayContains: me),
+          .where(Filter.and(
+            Filter('is_live', isEqualTo: false),
+            Filter.or(
+              Filter('who_can_see', isEqualTo: 'everyone'),
+              Filter('user.id', isEqualTo: me),
+              Filter('allowed_users', arrayContains: me),
+            ),
           ))
           .snapshots(),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
         final allVideos = docs
-            .map((doc) =>
-                VideoModel.fromJson(doc.data() as Map<String, dynamic>, doc.id))
+            .map((doc) {
+              final data = doc.data() as Map<String, dynamic>;
+              // Double-check: skip if is_live is true (live streams should never appear here)
+              if (data['is_live'] == true) return null;
+              return VideoModel.fromJson(data, doc.id);
+            })
+            .whereType<VideoModel>()
             .toList();
 
         // Split: ad videos (organizer's) vs attendee feeds
