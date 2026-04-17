@@ -334,12 +334,11 @@ const stopLiveStreaming = onCall(
         const eventDoc = await db.collection("events").doc(eventId).get();
         if (eventDoc.exists) {
           const eventData = eventDoc.data();
-          const currentTime = Math.floor(Date.now() / 1000);
 
           // Update event to finished status
           await db.collection("events").doc(eventId).update({
             status: "finished",
-            end: currentTime,
+            end: FieldValue.serverTimestamp(),
           });
 
           // Collect all attendees who joined the event

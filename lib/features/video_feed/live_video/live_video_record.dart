@@ -25,6 +25,8 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
 
   bool get isStreaming => controller?.value.isStreamingVideoRtmp ?? false;
   bool isVisible = true;
+  bool isStarting = false;
+  bool isStopping = false;
 
   bool get isControllerInitialized => controller?.value.isInitialized ?? false;
   bool get isStreamingVideoRtmp =>
@@ -425,8 +427,8 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
                     const CircularProgressIndicator(color: AppColors.primary),
                     const SizedBox(height: 16),
                     Text(
-                      isStreaming
-                          ? 'Ending stream...'
+                      isStopping
+                          ? 'Finishing stream...'
                           : 'Starting stream...',
                       style: const TextStyle(
                         fontSize: 16,
@@ -560,8 +562,17 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
     onNewCameraSelected(cameras[currentCameraIndex]);
   }
 
-  void _onStartStreaming() => onVideoStreamingButtonPressed();
-  void _onStopStreaming() => onStopStreamingButtonPressed();
+  void _onStartStreaming() {
+    isStarting = true;
+    isStopping = false;
+    onVideoStreamingButtonPressed();
+  }
+
+  void _onStopStreaming() {
+    isStarting = false;
+    isStopping = true;
+    onStopStreamingButtonPressed();
+  }
   void _onPause() {
     pauseVideoStreaming().then((_) {
       if (mounted) setState(() {});
@@ -654,7 +665,12 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
             content: 'Failed to start live streaming. Please try again.');
       }
     } finally {
-      if (mounted) setState(() => isStartingOrEnding = false);
+      if (mounted) {
+        setState(() {
+          isStartingOrEnding = false;
+          isStarting = false;
+        });
+      }
     }
   }
 
@@ -671,7 +687,12 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
     } catch (e) {
       debugPrint('Stop streaming error: $e');
     } finally {
-      if (mounted) setState(() => isStartingOrEnding = false);
+      if (mounted) {
+        setState(() {
+          isStartingOrEnding = false;
+          isStopping = false;
+        });
+      }
     }
   }
 
