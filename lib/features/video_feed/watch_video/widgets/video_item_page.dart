@@ -25,6 +25,8 @@ enum VideoDisplayMode {
   avatarHeartComment,
   /// Heart + comment only — organizer viewing own ad video.
   heartCommentOnly,
+  /// No buttons at all — immersive live event viewing.
+  liveEventOnly,
 }
 
 class VideoItemPage extends StatefulWidget {
@@ -69,6 +71,9 @@ class _VideoItemPageState extends State<VideoItemPage> {
       widget.displayMode == VideoDisplayMode.heartCommentOnly;
 
   bool get _showEvent => widget.displayMode == VideoDisplayMode.full;
+
+  // For live event immersive mode - hide all buttons
+  bool get _hideAllButtons => widget.displayMode == VideoDisplayMode.liveEventOnly;
 
   void _onTabActiveChanged() {
     if (mounted) {
@@ -274,107 +279,108 @@ class _VideoItemPageState extends State<VideoItemPage> {
           ),
         ),
 
-        // Right-side action column
-        Positioned(
-          right: 12,
-          bottom: bottomPad + 24,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Camera button
-              if (_showCamera) ...[
-                _buildActionButton(
-                  icon: IconlyBold.camera,
-                  label: '',
-                  color: Colors.white,
-                  glowColor: AppColors.primary,
-                  onTap: _onTapCamera,
-                ),
-                const SizedBox(height: 18),
-              ],
+        // Right-side action column (hidden for live event immersive mode)
+        if (!_hideAllButtons)
+          Positioned(
+            right: 12,
+            bottom: bottomPad + 24,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Camera button
+                if (_showCamera) ...[
+                  _buildActionButton(
+                    icon: IconlyBold.camera,
+                    label: '',
+                    color: Colors.white,
+                    glowColor: AppColors.primary,
+                    onTap: _onTapCamera,
+                  ),
+                  const SizedBox(height: 18),
+                ],
 
-              // Like button
-              if (_showHeart) ...[
-                _buildActionButton(
-                  icon: like ? IconlyBold.heart : IconlyLight.heart,
-                  label: _formatCount(widget.video.totalLikes),
-                  color: like ? AppColors.error : Colors.white,
-                  glowColor: like ? AppColors.error : null,
-                  onTap: onLike,
-                ),
-                const SizedBox(height: 18),
-              ],
+                // Like button
+                if (_showHeart) ...[
+                  _buildActionButton(
+                    icon: like ? IconlyBold.heart : IconlyLight.heart,
+                    label: _formatCount(widget.video.totalLikes),
+                    color: like ? AppColors.error : Colors.white,
+                    glowColor: like ? AppColors.error : null,
+                    onTap: onLike,
+                  ),
+                  const SizedBox(height: 18),
+                ],
 
-              // Comment button
-              if (_showComment) ...[
-                _buildActionButton(
-                  icon: IconlyLight.chat,
-                  label: !widget.video.allowComments ||
-                          widget.video.totalComments == -1
-                      ? '-'
-                      : _formatCount(widget.video.totalComments ?? 0),
-                  color: Colors.white,
-                  onTap: onSeeComments,
-                ),
-              ],
+                // Comment button
+                if (_showComment) ...[
+                  _buildActionButton(
+                    icon: IconlyLight.chat,
+                    label: !widget.video.allowComments ||
+                            widget.video.totalComments == -1
+                        ? '-'
+                        : _formatCount(widget.video.totalComments ?? 0),
+                    color: Colors.white,
+                    onTap: onSeeComments,
+                  ),
+                ],
 
-              // Mapped event shortcut
-              if (_showEvent && widget.video.eventId.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                _buildActionButton(
-                  icon: IconlyBold.location,
-                  label: 'Event',
-                  color: Colors.white,
-                  onTap: () =>
-                      context.push('/explore_events/${widget.video.eventId}'),
-                ),
-              ],
+                // Mapped event shortcut
+                if (_showEvent && widget.video.eventId.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  _buildActionButton(
+                    icon: IconlyBold.location,
+                    label: 'Event',
+                    color: Colors.white,
+                    onTap: () =>
+                        context.push('/explore_events/${widget.video.eventId}'),
+                  ),
+                ],
 
-              // Profile avatar with follow badge — at the bottom
-              if (_showAvatar) ...[
-                const SizedBox(height: 18),
-                GestureDetector(
-                  onTap: () =>
-                      context.push('/browse_profile/${widget.video.user.id}'),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      AvatarWidget(
-                        avatarUrl: widget.video.user.avatarUrl,
-                        name: widget.video.user.firstName,
-                        radius: 24,
-                      ),
-                      if (widget.video.user.id != AuthService.me!.uid &&
-                          !following)
-                        Positioned(
-                          bottom: -7,
-                          left: 0,
-                          right: 0,
-                          child: GestureDetector(
-                            onTap: onFollow,
-                            child: Center(
-                              child: Container(
-                                width: 22,
-                                height: 22,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: AppGradients.primary,
-                                  border: Border.all(
-                                      color: Colors.black, width: 1.5),
+                // Profile avatar with follow badge — at the bottom
+                if (_showAvatar) ...[
+                  const SizedBox(height: 18),
+                  GestureDetector(
+                    onTap: () =>
+                        context.push('/browse_profile/${widget.video.user.id}'),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        AvatarWidget(
+                          avatarUrl: widget.video.user.avatarUrl,
+                          name: widget.video.user.firstName,
+                          radius: 24,
+                        ),
+                        if (widget.video.user.id != AuthService.me!.uid &&
+                            !following)
+                          Positioned(
+                            bottom: -7,
+                            left: 0,
+                            right: 0,
+                            child: GestureDetector(
+                              onTap: onFollow,
+                              child: Center(
+                                child: Container(
+                                  width: 22,
+                                  height: 22,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: AppGradients.primary,
+                                    border: Border.all(
+                                        color: Colors.black, width: 1.5),
+                                  ),
+                                  child: const Icon(Icons.add_rounded,
+                                      color: Colors.white, size: 14),
                                 ),
-                                child: const Icon(Icons.add_rounded,
-                                    color: Colors.white, size: 14),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
       ]),
     );
   }

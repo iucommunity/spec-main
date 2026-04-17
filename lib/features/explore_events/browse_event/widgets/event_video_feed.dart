@@ -45,8 +45,23 @@ class _EventVideoFeedState extends State<EventVideoFeed> {
           .snapshots(),
       builder: (context, snapshot) {
         final allVideos = (snapshot.data?.docs ?? [])
-            .map((doc) => VideoModel.fromJson(
-                doc.data() as Map<String, dynamic>, doc.id))
+            .map((doc) {
+              final data = doc.data() as Map<String, dynamic>;
+              // CRITICAL: Exclude live streams from event videos widget
+              // Live streams should only be accessible via the dedicated "Join Event" button
+              // Check for any video marked as live, regardless of status
+              final isLive = data['is_live'] == true;
+              final videoStatus = data['video_status'] as String?;
+              final isLiveStatus = videoStatus != null &&
+                  (videoStatus.contains('live') || videoStatus.contains('processing'));
+
+              if (isLive || isLiveStatus) {
+                debugPrint('Filtered out live stream video: ${data['id']} - isLive: $isLive, status: $videoStatus');
+                return null;
+              }
+              return VideoModel.fromJson(data, doc.id);
+            })
+            .whereType<VideoModel>()
             .where((v) =>
                 (v.publishStatus == 'approved') ||
                 (v.publishStatus != 'approved' && v.user.id == _me))

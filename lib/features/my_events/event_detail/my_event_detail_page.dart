@@ -423,8 +423,12 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
               final data = doc.data() as Map<String, dynamic>;
 
               // CRITICAL: Skip ALL live streams - they should NEVER appear in ad videos
-              if (data['is_live'] == true) return null;
-              if (data['video_status'] == 'live_active') return null;
+              final isLive = data['is_live'] == true;
+              final videoStatus = data['video_status'] as String?;
+              final isLiveStatus = videoStatus != null &&
+                  (videoStatus.contains('live') || videoStatus.contains('processing'));
+
+              if (isLive || isLiveStatus) return null;
 
               // Only include videos user has permission to see
               final whoCanSee = data['who_can_see'];

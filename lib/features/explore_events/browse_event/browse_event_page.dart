@@ -482,14 +482,36 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
     // For online events, check actual streaming status, not just scheduled time
     final eventStarted = event.status == 'live';
 
-    // Private: check if in recentAttendees
+    // Private: check if invited (user accepted invitation)
     if (event.visibility == 'private') {
-      final isInvited = event.recentAttendees.any((a) => a.id == uid);
-      return {
-        'canAttend': isInvited && eventStarted,
-        'eventStarted': eventStarted,
-        'hasPaidTicket': isInvited,
-      };
+      try {
+        // Check if user has accepted invitation
+        final invitationSnap = await FirebaseFirestore.instance
+            .collection('events')
+            .doc(event.id)
+            .collection('invitations')
+            .where('contact_id', isEqualTo: uid)
+            .where('status', isEqualTo: 'accepted')
+            .limit(1)
+            .get();
+
+        // User can access if they accepted invitation OR already in recent attendees
+        final isInvited = invitationSnap.docs.isNotEmpty ||
+                         event.recentAttendees.any((a) => a.id == uid);
+
+        return {
+          'canAttend': isInvited && eventStarted,
+          'eventStarted': eventStarted,
+          'hasPaidTicket': isInvited,
+        };
+      } catch (e) {
+        debugPrint('Error checking invitation: $e');
+        return {
+          'canAttend': false,
+          'eventStarted': eventStarted,
+          'hasPaidTicket': false,
+        };
+      }
     }
 
     // Public free: check if under 100 attendees

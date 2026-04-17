@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
-import 'package:spectraven/design/widgets/app_scaffold.dart';
-import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
 
@@ -166,6 +164,7 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
           video: video,
           play: true,
           showLive: true,
+          displayMode: VideoDisplayMode.liveEventOnly,
         );
       },
     );
@@ -173,8 +172,8 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      appBar: const GlassAppBar(title: "Live Event"),
+    return Scaffold(
+      backgroundColor: Colors.black,
       body: StreamBuilder<DocumentSnapshot>(
         stream: FirebaseFirestore.instance
             .collection('events')

@@ -57,7 +57,18 @@ class _AttachedVideosState extends State<AttachedVideos> {
         .get();
 
     return snapshot.docs
-        .map((doc) => VideoModel.fromJson(doc.data(), doc.id))
+        .map((doc) {
+          final data = doc.data();
+          // CRITICAL: Exclude live streams from event videos
+          final isLive = data['is_live'] == true;
+          final videoStatus = data['video_status'] as String?;
+          final isLiveStatus = videoStatus != null &&
+              (videoStatus.contains('live') || videoStatus.contains('processing'));
+
+          if (isLive || isLiveStatus) return null;
+          return VideoModel.fromJson(data, doc.id);
+        })
+        .whereType<VideoModel>()
         .where((v) =>
             // Exclude ad videos (organizer's)
             (_organizerId == null || v.user.id != _organizerId) &&

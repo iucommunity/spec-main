@@ -48,7 +48,18 @@ class _EventVideoFeedPageState extends State<EventVideoFeedPage> {
           .get();
 
       final videos = snapshot.docs
-          .map((doc) => VideoModel.fromJson(doc.data(), doc.id))
+          .map((doc) {
+            final data = doc.data();
+            // CRITICAL: Exclude live streams from event videos widget
+            final isLive = data['is_live'] == true;
+            final videoStatus = data['video_status'] as String?;
+            final isLiveStatus = videoStatus != null &&
+                (videoStatus.contains('live') || videoStatus.contains('processing'));
+
+            if (isLive || isLiveStatus) return null;
+            return VideoModel.fromJson(data, doc.id);
+          })
+          .whereType<VideoModel>()
           .where((v) =>
               v.user.id != widget.organizerId &&
               v.playbackId != null &&
