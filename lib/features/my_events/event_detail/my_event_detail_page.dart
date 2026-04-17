@@ -413,6 +413,7 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
       stream: FirebaseFirestore.instance
           .collection('videos')
           .where('event_id', isEqualTo: event.id)
+          .where('is_live', isEqualTo: false)
           .where(Filter.or(
             Filter('who_can_see', isEqualTo: 'everyone'),
             Filter('user.id', isEqualTo: me),

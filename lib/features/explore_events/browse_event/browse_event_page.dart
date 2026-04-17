@@ -479,7 +479,8 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
 
   Future<Map<String, dynamic>> _canAttendOnline(EventModel event) async {
     final uid = AuthService.me!.uid;
-    final eventStarted = event.start.isBefore(DateTime.now());
+    // For online events, check actual streaming status, not just scheduled time
+    final eventStarted = event.status == 'live';
 
     // Private: check if in recentAttendees
     if (event.visibility == 'private') {
@@ -487,18 +488,18 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
       return {
         'canAttend': isInvited && eventStarted,
         'eventStarted': eventStarted,
-        'hasPaidTicket': isInvited, // Show Join button for invited users even before event starts
+        'hasPaidTicket': isInvited,
       };
     }
 
     // Public free: check if under 100 attendees
     if (event.payType == 'Free') {
       final canAttendNow = event.attendeeCount < 100 && eventStarted;
-      final hasFreeTicket = event.attendeeCount < 100; // Can join when event starts
+      final hasFreeTicket = event.attendeeCount < 100;
       return {
         'canAttend': canAttendNow,
         'eventStarted': eventStarted,
-        'hasPaidTicket': hasFreeTicket, // Use this to show Join button even before start
+        'hasPaidTicket': hasFreeTicket,
       };
     }
 

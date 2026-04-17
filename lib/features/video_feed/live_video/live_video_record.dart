@@ -236,7 +236,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
                               color: Colors.white, size: 22),
                         ),
                       ),
-                    const Spacer(),
+                    if (!isStreaming) const Spacer(),
 
                     // Badges layout when streaming
                     if (isStreaming)
@@ -503,18 +503,20 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
           ),
         ),
         padding: const EdgeInsets.all(2),
-        child: AnimatedContainer(
-          duration: AppDurations.fast,
-          decoration: BoxDecoration(
-            color: isDisabledStop
-                ? Colors.grey.withValues(alpha: 0.5)
-                : AppColors.error,
-            shape: isStreaming ? BoxShape.rectangle : BoxShape.circle,
-            borderRadius:
-                isStreaming ? BorderRadius.circular(6) : null,
+        child: Center(
+          child: AnimatedContainer(
+            duration: AppDurations.fast,
+            decoration: BoxDecoration(
+              color: isDisabledStop
+                  ? Colors.grey.withValues(alpha: 0.5)
+                  : AppColors.error,
+              shape: isStreaming ? BoxShape.rectangle : BoxShape.circle,
+              borderRadius:
+                  isStreaming ? BorderRadius.circular(6) : null,
+            ),
+            width: isStreaming ? 24 : 60,
+            height: isStreaming ? 24 : 60,
           ),
-          width: isStreaming ? 24 : 60,
-          height: isStreaming ? 24 : 60,
         ),
       ),
     );
@@ -695,7 +697,8 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
     try {
       await controller!.stopVideoStreaming();
       if (videoId != null) {
-        await VideoService.stopLiveStreaming(videoId!);
+        final eventId = widget.setting['eventId'] as String?;
+        await VideoService.stopLiveStreaming(videoId!, eventId: eventId);
       }
     } on CameraException catch (e) {
       debugPrint('Stop streaming error: ${e.code} - ${e.description}');

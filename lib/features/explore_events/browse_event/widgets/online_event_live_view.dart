@@ -1,87 +1,208 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
 
-class OnlineEventLiveView extends StatelessWidget {
+class OnlineEventLiveView extends StatefulWidget {
   final String eventId;
   const OnlineEventLiveView({required this.eventId, super.key});
+
+  @override
+  State<OnlineEventLiveView> createState() => _OnlineEventLiveViewState();
+}
+
+class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
+  bool _hasShownFinishedAlert = false;
+
+  Future<bool> _checkAttendeePermission(Map<String, dynamic> eventData) async {
+    final uid = AuthService.me!.uid;
+    final visibility = eventData['visibility'] as String?;
+    final payType = eventData['pay_type'] as String?;
+    final recentAttendees = (eventData['recent_attendees'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+
+    // If organizer is viewing, always allow
+    if (eventData['user_id'] == uid) return true;
+
+    // Private events: only invited attendees can view
+    if (visibility == 'private') {
+      return recentAttendees.any((a) => a['id'] == uid);
+    }
+
+    // Public paid events: verify ticket purchase
+    if (payType != 'Free') {
+      try {
+        final snap = await FirebaseFirestore.instance
+            .collectionGroup('tickets')
+            .where('event.id', isEqualTo: widget.eventId)
+            .where('user_id', isEqualTo: uid)
+            .limit(1)
+            .get();
+        return snap.docs.isNotEmpty;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // Public free events: allowed
+    return true;
+  }
+
+  Widget _buildVideoStream(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('videos')
+          .where('event_id', isEqualTo: widget.eventId)
+          .where('video_status', isEqualTo: 'live_active')
+          .limit(1)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingOverlay();
+        }
+
+        if (!snapshot.hasData ||
+            snapshot.data!.docs.isEmpty ||
+            snapshot.hasError) {
+          return Center(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.videocam_off_rounded,
+                    size: 48,
+                    color: AppColors.textMuted,
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    "Event hasn't started yet",
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "Check back when the organizer goes live",
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textMuted,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation(AppColors.primary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final videoDoc = snapshot.data!.docs.first;
+        final videoData = videoDoc.data() as Map<String, dynamic>;
+        final video = VideoModel.fromJson(videoData, videoDoc.id);
+
+        return VideoItemPage(
+          video: video,
+          play: true,
+          showLive: true,
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
       appBar: const GlassAppBar(title: "Live Event"),
-      body: StreamBuilder<QuerySnapshot>(
+      body: StreamBuilder<DocumentSnapshot>(
         stream: FirebaseFirestore.instance
-            .collection('videos')
-            .where('event_id', isEqualTo: eventId)
-            .where('video_status', isEqualTo: 'live_active')
-            .limit(1)
+            .collection('events')
+            .doc(widget.eventId)
             .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+        builder: (context, eventSnapshot) {
+          if (!eventSnapshot.hasData || !eventSnapshot.data!.exists) {
             return const LoadingOverlay();
           }
 
-          if (!snapshot.hasData ||
-              snapshot.data!.docs.isEmpty ||
-              snapshot.hasError) {
-            return Center(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.videocam_off_rounded,
-                      size: 48,
-                      color: AppColors.textMuted,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      "Event hasn't started yet",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      "Check back when the organizer goes live",
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.textMuted,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    const SizedBox(
-                      width: 32,
-                      height: 32,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation(AppColors.primary),
-                      ),
+          final eventData = eventSnapshot.data!.data() as Map<String, dynamic>;
+          final eventStatus = eventData['status'] as String?;
+
+          // Check if event is finished
+          if (eventStatus == 'finished' && !_hasShownFinishedAlert) {
+            _hasShownFinishedAlert = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (ctx) => AlertDialog(
+                  backgroundColor: Colors.grey[900],
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  title: const Text(
+                    'Event Finished',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  content: const Text(
+                    'The event has ended.',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        Navigator.of(context).pop();
+                      },
+                      child: const Text('OK'),
                     ),
                   ],
                 ),
-              ),
-            );
+              );
+            });
           }
 
-          final videoDoc = snapshot.data!.docs.first;
-          final videoData = videoDoc.data() as Map<String, dynamic>;
-          final video = VideoModel.fromJson(videoData, videoDoc.id);
+          // Check permissions asynchronously
+          return FutureBuilder<bool>(
+            future: _checkAttendeePermission(eventData),
+            builder: (ctx, permSnapshot) {
+              if (permSnapshot.connectionState == ConnectionState.waiting) {
+                return const LoadingOverlay();
+              }
 
-          return VideoItemPage(
-            video: video,
-            play: true,
-            showLive: true,
+              // No permission
+              if (!(permSnapshot.data ?? false)) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('You do not have permission to view this event'),
+                    ),
+                  );
+                });
+                return const SizedBox.shrink();
+              }
+
+              // Has permission - show video stream
+              return _buildVideoStream(context);
+            },
           );
         },
       ),

@@ -50,6 +50,10 @@ async function handleCreateEvent({
           ABI,
           relayerWallet,
       );
+
+      // For online events, max_tickets_per_user should be 1
+      const maxTicketsPerUser = event.is_online ? 1 : (event.max_tickets_per_user || 1);
+
       const tx = await contract.createEvent(
           walletAddress,
           event.start,
@@ -58,7 +62,7 @@ async function handleCreateEvent({
             Math.floor(t.price * 1000000),
           ),
           event.tickets.map((t) => t.quantity),
-          event.max_tickets_per_user,
+          maxTicketsPerUser,
       );
       const receipt = await tx.wait();
       const log = receipt.logs.find(

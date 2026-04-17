@@ -234,6 +234,13 @@ const createVideo = onCall(
         }
         transaction.create(videoDoc, data);
 
+        // If this is a live stream for an online event and organizer is starting, update event status to 'live'
+        if (isLive && eventId && organizerId === req.auth.uid) {
+          transaction.update(db.collection("events").doc(eventId), {
+            status: "live",
+          });
+        }
+
         // Notify organizer when attendee submits a video
         if (publishStatus === "pending_approval" && organizerId) {
           const notifRef = db
@@ -309,7 +316,7 @@ const createVideo = onCall(
 const stopLiveStreaming = onCall(
     {/* enforceAppCheck: true */},
     withAuth(async (req) => {
-      const {videoId} = req.data;
+      const {videoId, eventId} = req.data;
       const muxClient = new Mux({
         tokenId: process.env.MUX_TOKEN_ID,
         tokenSecret: process.env.MUX_TOKEN_SECRET,
@@ -318,7 +325,79 @@ const stopLiveStreaming = onCall(
       const videoDoc = await db.collection("videos").doc(videoId).get();
       if (!videoDoc.exists) throw new HttpsError("not-found");
       if (videoDoc.data().user.id != req.auth.uid) throw new PermissionDenied();
+
+      // Stop the Mux live stream
       await muxClient.video.liveStreams.complete(videoDoc.data().live_stream_id);
+
+      // Update event status and end time
+      if (eventId) {
+        const eventDoc = await db.collection("events").doc(eventId).get();
+        if (eventDoc.exists) {
+          const eventData = eventDoc.data();
+          const currentTime = Math.floor(Date.now() / 1000);
+
+          // Update event to finished status
+          await db.collection("events").doc(eventId).update({
+            status: "finished",
+            end: currentTime,
+          });
+
+          // Collect all attendees who joined the event
+          const attendeeIds = eventData.recent_attendees?.map((a) => a.id) || [];
+
+          // Send notifications to all attendees
+          const batch = db.batch();
+          for (const attendeeId of attendeeIds) {
+            const notifRef = db
+                .collection("users")
+                .doc(attendeeId)
+                .collection("notifications")
+                .doc(`event_finished_${eventId}`);
+            batch.set(notifRef, {
+              created_at: FieldValue.serverTimestamp(),
+              read: false,
+              type: "event_finished",
+              message: `The event '${eventData.name}' has ended.`,
+              data: {
+                event_id: eventId,
+                event_name: eventData.name,
+              },
+            });
+
+            // Create feedback rating notification
+            const feedbackRef = db
+                .collection("users")
+                .doc(attendeeId)
+                .collection("notifications")
+                .doc(`event_feedback_${eventId}`);
+            batch.set(feedbackRef, {
+              created_at: FieldValue.serverTimestamp(),
+              read: false,
+              type: "event_feedback",
+              message: `Please rate your experience for '${eventData.name}'`,
+              data: {
+                event_id: eventId,
+                event_name: eventData.name,
+              },
+            });
+          }
+          await batch.commit();
+
+          // Send FCM notifications to attendees
+          for (const attendeeId of attendeeIds) {
+            await sendFCMNotification(
+                attendeeId,
+                "Event Ended",
+                `The event '${eventData.name}' has ended.`,
+                {
+                  type: "event_finished",
+                  event_id: eventId,
+                  event_name: eventData.name,
+                },
+            );
+          }
+        }
+      }
     }),
 );
 

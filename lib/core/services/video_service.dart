@@ -16,10 +16,10 @@ class VideoService {
         .data;
   }
 
-  static stopLiveStreaming(String videoId) async {
+  static stopLiveStreaming(String videoId, {String? eventId}) async {
     await FirebaseFunctions.instance
         .httpsCallable('stopLiveStreaming')
-        .call({'videoId': videoId});
+        .call({'videoId': videoId, if (eventId != null) 'eventId': eventId});
   }
 
   static addComment(String videoId, String comment) async {
