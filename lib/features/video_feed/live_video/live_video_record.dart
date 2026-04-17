@@ -176,7 +176,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
       SnackBar(
         content: Text(message),
         duration: const Duration(seconds: 3),
-        backgroundColor: Colors.orange,
+        backgroundColor: AppColors.primary,
       ),
     );
   }
@@ -208,7 +208,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
           // Camera preview (full screen)
           _buildCameraPreview(),
 
-          // Top overlay — back button + live badge + timer
+          // Top overlay — back button + badges when streaming
           Positioned(
             top: 0,
             left: 0,
@@ -219,125 +219,133 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Back button
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          shape: BoxShape.circle,
+                    // Back button - hide when streaming
+                    if (!isStreaming)
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.arrow_back_rounded,
+                              color: Colors.white, size: 22),
                         ),
-                        child: const Icon(Icons.arrow_back_rounded,
-                            color: Colors.white, size: 22),
                       ),
-                    ),
                     const Spacer(),
 
-                    // Live badge + timer + attendee count
-                    if (isStreaming) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFF3050), Color(0xFFFF6B6B)],
-                          ),
-                          borderRadius: BorderRadius.circular(AppRadii.pill),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            const Text(
-                              'LIVE',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: 1,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
+                    // Badges layout when streaming
+                    if (isStreaming)
                       Column(
-                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Live badge at top
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
+                                horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.5),
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFFF3050), Color(0xFFFF6B6B)],
+                              ),
                               borderRadius: BorderRadius.circular(AppRadii.pill),
                             ),
-                            child: Text(
-                              _durationText,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Text(
+                                  'LIVE',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    letterSpacing: 1,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          if (eventEndTime != null && _timeRemainingText.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Container(
+                          const SizedBox(height: 8),
+                          // Other 3 badges in horizontal row
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 8,
+                            children: [
+                              // Streaming duration badge
+                              Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 4),
+                                    horizontal: 10, vertical: 6),
                                 decoration: BoxDecoration(
                                   color: Colors.black.withValues(alpha: 0.5),
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadii.pill),
+                                  borderRadius: BorderRadius.circular(AppRadii.pill),
                                 ),
                                 child: Text(
-                                  'Ends in: $_timeRemainingText',
+                                  _durationText,
                                   style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.white70,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
                                     fontFeatures: [FontFeature.tabularFigures()],
                                   ),
                                 ),
                               ),
-                            ),
+                              // Ends in badge
+                              if (eventEndTime != null && _timeRemainingText.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.5),
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadii.pill),
+                                  ),
+                                  child: Text(
+                                    'Ends in: $_timeRemainingText',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: Colors.white,
+                                      fontFeatures: [FontFeature.tabularFigures()],
+                                    ),
+                                  ),
+                                ),
+                              // Attendee count badge
+                              if (widget.setting['eventId'] != null)
+                                _buildAttendeeCountBadge(),
+                            ],
+                          ),
                         ],
                       ),
-                      if (widget.setting['eventId'] != null)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 10),
-                          child: _buildAttendeeCountBadge(),
-                        ),
-                    ],
 
-                    // Flip camera button
-                    const SizedBox(width: 10),
-                    GestureDetector(
-                      onTap: controller != null ? _flipCamera : null,
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          shape: BoxShape.circle,
+                    // Flip camera button - hide when streaming
+                    if (!isStreaming) ...[
+                      const SizedBox(width: 10),
+                      GestureDetector(
+                        onTap: controller != null ? _flipCamera : null,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.flip_camera_ios_rounded,
+                              color: Colors.white, size: 22),
                         ),
-                        child: const Icon(Icons.flip_camera_ios_rounded,
-                            color: Colors.white, size: 22),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -371,27 +379,33 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
                       ),
                     // Control buttons
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // Pause/Resume
-                        _buildControlButton(
-                          icon: isStreamingPaused
-                              ? Icons.play_arrow_rounded
-                              : Icons.pause_rounded,
-                          size: 48,
-                          onTap: isStreaming
-                              ? (isStreamingPaused
-                                  ? _onResume
-                                  : _onPause)
-                              : null,
-                          bgColor: Colors.black.withValues(alpha: 0.4),
-                        ),
+                        // Pause/Resume - hide when streaming
+                        if (!isStreaming)
+                          _buildControlButton(
+                            icon: isStreamingPaused
+                                ? Icons.play_arrow_rounded
+                                : Icons.pause_rounded,
+                            size: 48,
+                            onTap: isStreaming
+                                ? (isStreamingPaused
+                                    ? _onResume
+                                    : _onPause)
+                                : null,
+                            bgColor: Colors.black.withValues(alpha: 0.4),
+                          ),
+
+                        if (!isStreaming) const SizedBox(width: 20),
 
                         // Main record/stop button
                         _buildMainButton(),
 
-                        // Placeholder for symmetry
-                        const SizedBox(width: 48),
+                        if (!isStreaming) const SizedBox(width: 20),
+
+                        // Placeholder for symmetry (hide when streaming)
+                        if (!isStreaming)
+                          const SizedBox(width: 48),
                       ],
                     ),
                   ],
@@ -488,7 +502,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
             width: 4,
           ),
         ),
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(2),
         child: AnimatedContainer(
           duration: AppDurations.fast,
           decoration: BoxDecoration(
@@ -497,10 +511,10 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
                 : AppColors.error,
             shape: isStreaming ? BoxShape.rectangle : BoxShape.circle,
             borderRadius:
-                isStreaming ? BorderRadius.circular(8) : null,
+                isStreaming ? BorderRadius.circular(6) : null,
           ),
-          width: isStreaming ? 28 : 60,
-          height: isStreaming ? 28 : 60,
+          width: isStreaming ? 24 : 60,
+          height: isStreaming ? 24 : 60,
         ),
       ),
     );
