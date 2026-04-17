@@ -342,6 +342,8 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
         setting: {
           'description': event.name,
           'allowComments': true,
+          'whoCanSee': event.visibility == 'private' ? 'private' : 'everyone',
+          'allowedUsers': event.recentAttendees.map((a) => a.id).toList(),
           'eventId': event.id,
         },
       ),
