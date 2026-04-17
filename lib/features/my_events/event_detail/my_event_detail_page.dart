@@ -342,7 +342,9 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
         setting: {
           'description': event.name,
           'allowComments': true,
-          'whoCanSee': event.visibility == 'private' ? 'private' : 'everyone',
+          // For online events, always use 'private' and rely on allowed_users for access control
+          // This ensures paid/private events don't allow public access
+          'whoCanSee': event.isOnline ? 'private' : (event.visibility == 'private' ? 'private' : 'everyone'),
           'allowedUsers': event.recentAttendees.map((a) => a.id).toList(),
           'eventId': event.id,
         },
@@ -413,13 +415,17 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
       stream: FirebaseFirestore.instance
           .collection('videos')
           .where('event_id', isEqualTo: event.id)
-          .where('is_live', isEqualTo: false)
           .snapshots(),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
         final allVideos = docs
             .map((doc) {
               final data = doc.data() as Map<String, dynamic>;
+
+              // CRITICAL: Skip ALL live streams - they should NEVER appear in ad videos
+              if (data['is_live'] == true) return null;
+              if (data['video_status'] == 'live_active') return null;
+
               // Only include videos user has permission to see
               final whoCanSee = data['who_can_see'];
               final userId = data['user']?['id'];
@@ -430,7 +436,6 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                   allowedUsers.contains(me);
 
               if (!hasPermission) return null;
-              if (data['is_live'] == true) return null;
 
               return VideoModel.fromJson(data, doc.id);
             })
