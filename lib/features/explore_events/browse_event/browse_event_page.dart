@@ -503,13 +503,15 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
       };
     }
 
-    // Public paid: check if has a ticket using collectionGroup (same as ticket badge)
+    // Public paid: check if has a ticket
     if (event.payType != 'Free') {
       try {
+        // Query user's tickets directly instead of collectionGroup (avoids composite index requirement)
         final snap = await FirebaseFirestore.instance
-            .collectionGroup('tickets')
+            .collection('users')
+            .doc(uid)
+            .collection('tickets')
             .where('event.id', isEqualTo: event.id)
-            .where('user_id', isEqualTo: uid)
             .limit(1)
             .get();
         final hasTicket = snap.docs.isNotEmpty;
@@ -519,6 +521,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
           'hasPaidTicket': hasTicket,
         };
       } catch (e) {
+        debugPrint('Error checking ticket: $e');
         return {
           'canAttend': false,
           'eventStarted': eventStarted,
