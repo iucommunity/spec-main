@@ -205,6 +205,15 @@ const createVideo = onCall(
             if (!finalAllowedUsers.includes(organizerId)) {
               finalAllowedUsers.push(organizerId);
             }
+
+            // For live streams of online events, add all current attendees so they can view
+            if (isLive && eventData.is_online && eventData.recent_attendees) {
+              for (const attendee of eventData.recent_attendees) {
+                if (!finalAllowedUsers.includes(attendee.id)) {
+                  finalAllowedUsers.push(attendee.id);
+                }
+              }
+            }
           }
         }
 
