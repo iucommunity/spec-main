@@ -685,39 +685,14 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
     final eventId = widget.setting['eventId'] as String?;
     if (eventId == null) return const SizedBox.shrink();
 
-    return StreamBuilder<DocumentSnapshot>(
+    return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('events')
           .doc(eventId)
+          .collection('active_viewers')
           .snapshots(),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(AppRadii.pill),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.people_outline, color: Colors.white, size: 14),
-                SizedBox(width: 4),
-                Text(
-                  '0',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        final eventData = snapshot.data!.data() as Map<String, dynamic>;
-        final attendeeCount = eventData['attendee_count'] ?? 0;
+        final activeViewerCount = snapshot.data?.docs.length ?? 0;
 
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -731,7 +706,7 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
               const Icon(Icons.people_outline, color: Colors.white, size: 14),
               const SizedBox(width: 4),
               Text(
-                attendeeCount.toString(),
+                activeViewerCount.toString(),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,

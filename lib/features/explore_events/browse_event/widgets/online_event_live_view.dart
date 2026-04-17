@@ -19,6 +19,51 @@ class OnlineEventLiveView extends StatefulWidget {
 class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
   bool _hasShownFinishedAlert = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // Add current user to active viewers when entering
+    _addActiveViewer();
+  }
+
+  @override
+  void dispose() {
+    // Remove current user from active viewers when leaving
+    _removeActiveViewer();
+    super.dispose();
+  }
+
+  Future<void> _addActiveViewer() async {
+    try {
+      final uid = AuthService.me!.uid;
+      await FirebaseFirestore.instance
+          .collection('events')
+          .doc(widget.eventId)
+          .collection('active_viewers')
+          .doc(uid)
+          .set({
+            'user_id': uid,
+            'joined_at': FieldValue.serverTimestamp(),
+          });
+    } catch (e) {
+      debugPrint('Error adding active viewer: $e');
+    }
+  }
+
+  Future<void> _removeActiveViewer() async {
+    try {
+      final uid = AuthService.me!.uid;
+      await FirebaseFirestore.instance
+          .collection('events')
+          .doc(widget.eventId)
+          .collection('active_viewers')
+          .doc(uid)
+          .delete();
+    } catch (e) {
+      debugPrint('Error removing active viewer: $e');
+    }
+  }
+
   Future<bool> _checkAttendeePermission(Map<String, dynamic> eventData) async {
     final uid = AuthService.me!.uid;
     final visibility = eventData['visibility'] as String?;
