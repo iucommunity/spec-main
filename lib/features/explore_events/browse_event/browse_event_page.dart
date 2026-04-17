@@ -564,6 +564,24 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
             }
           ]),
         });
+
+        // If there's an active live stream, add user to its allowed_users
+        try {
+          final liveVideoSnap = await FirebaseFirestore.instance
+              .collection('videos')
+              .where('event_id', isEqualTo: event.id)
+              .where('is_live', isEqualTo: true)
+              .limit(1)
+              .get();
+
+          if (liveVideoSnap.docs.isNotEmpty) {
+            await liveVideoSnap.docs.first.reference.update({
+              'allowed_users': FieldValue.arrayUnion([uid]),
+            });
+          }
+        } catch (e) {
+          debugPrint('Failed to update live stream allowed_users: $e');
+        }
       } catch (e) {
         if (!mounted) return;
         AppHelper.showAlert(
