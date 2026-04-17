@@ -504,20 +504,16 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
     }
 
     // Public paid: check if has a ticket (only for online events)
+    // Uses same pattern as discover_event_item ticket badge
     if (event.payType != 'Free' && event.isOnline) {
       try {
-        // Query user's tickets - check all tickets and filter by event ID on client
         final snap = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
-            .collection('tickets')
+            .collectionGroup('tickets')
+            .where('event.id', isEqualTo: event.id)
+            .where('user_id', isEqualTo: uid)
+            .limit(1)
             .get();
-
-        final hasTicket = snap.docs.any((doc) {
-          final data = doc.data();
-          return data['event']?['id'] == event.id;
-        });
-
+        final hasTicket = snap.docs.isNotEmpty;
         return {
           'canAttend': hasTicket && eventStarted,
           'eventStarted': eventStarted,
