@@ -413,22 +413,25 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
       stream: FirebaseFirestore.instance
           .collection('videos')
           .where('event_id', isEqualTo: event.id)
-          .where(Filter.and(
-            Filter('is_live', isEqualTo: false),
-            Filter.or(
-              Filter('who_can_see', isEqualTo: 'everyone'),
-              Filter('user.id', isEqualTo: me),
-              Filter('allowed_users', arrayContains: me),
-            ),
-          ))
+          .where('is_live', isEqualTo: false)
           .snapshots(),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
         final allVideos = docs
             .map((doc) {
               final data = doc.data() as Map<String, dynamic>;
-              // Double-check: skip if is_live is true (live streams should never appear here)
+              // Only include videos user has permission to see
+              final whoCanSee = data['who_can_see'];
+              final userId = data['user']?['id'];
+              final allowedUsers = (data['allowed_users'] as List<dynamic>?)?.cast<String>() ?? [];
+
+              final hasPermission = whoCanSee == 'everyone' ||
+                  userId == me ||
+                  allowedUsers.contains(me);
+
+              if (!hasPermission) return null;
               if (data['is_live'] == true) return null;
+
               return VideoModel.fromJson(data, doc.id);
             })
             .whereType<VideoModel>()

@@ -346,10 +346,10 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                     ),
                   ),
                   // Bottom action: Purchase Tickets (offline) or Start Event / Attend Event (online)
-                  if (event.status == 'editable')
+                  if (event.status == 'editable' || event.status == 'live')
                     if (isOnline)
                       _buildOnlineEventAction(event, isOrganizer, isAttendee)
-                    else if (event.payType != 'Free')
+                    else if (event.payType != 'Free' && event.status == 'editable')
                       _buildOfflineEventAction(event),
                 ],
               );

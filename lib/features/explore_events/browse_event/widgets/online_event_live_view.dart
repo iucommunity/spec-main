@@ -188,15 +188,15 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
           final eventData = eventSnapshot.data!.data() as Map<String, dynamic>;
           final eventStatus = eventData['status'] as String?;
 
-          // Check if event is finished
+          // Check if event is finished - show alert and navigate back
           if (eventStatus == 'finished' && !_hasShownFinishedAlert) {
             _hasShownFinishedAlert = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
+            Future.delayed(const Duration(milliseconds: 100), () {
               if (!mounted) return;
               showDialog(
                 context: context,
                 barrierDismissible: false,
-                builder: (ctx) => AlertDialog(
+                builder: (dialogContext) => AlertDialog(
                   backgroundColor: Colors.grey[900],
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -212,8 +212,10 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
                   actions: [
                     TextButton(
                       onPressed: () {
-                        Navigator.pop(ctx);
-                        Navigator.of(context).pop();
+                        Navigator.pop(dialogContext); // Close dialog
+                        if (mounted) {
+                          Navigator.pop(context); // Return to event detail/discover
+                        }
                       },
                       child: const Text('OK'),
                     ),
