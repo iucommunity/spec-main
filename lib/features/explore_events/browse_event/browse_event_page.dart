@@ -503,18 +503,21 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
       };
     }
 
-    // Public paid: check if has a ticket
-    if (event.payType != 'Free') {
+    // Public paid: check if has a ticket (only for online events)
+    if (event.payType != 'Free' && event.isOnline) {
       try {
-        // Query user's tickets directly instead of collectionGroup (avoids composite index requirement)
+        // Query user's tickets - check all tickets and filter by event ID on client
         final snap = await FirebaseFirestore.instance
             .collection('users')
             .doc(uid)
             .collection('tickets')
-            .where('event.id', isEqualTo: event.id)
-            .limit(1)
             .get();
-        final hasTicket = snap.docs.isNotEmpty;
+
+        final hasTicket = snap.docs.any((doc) {
+          final data = doc.data();
+          return data['event']?['id'] == event.id;
+        });
+
         return {
           'canAttend': hasTicket && eventStarted,
           'eventStarted': eventStarted,
