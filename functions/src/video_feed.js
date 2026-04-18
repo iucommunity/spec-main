@@ -166,15 +166,6 @@ const uploadVideo = onCall(
             if (!finalAllowedUsers.includes(organizerId)) {
               finalAllowedUsers.push(organizerId);
             }
-
-            // For live streams of online events, add all current attendees so they can view
-            if (isLive && eventData.is_online && eventData.recent_attendees) {
-              for (const attendee of eventData.recent_attendees) {
-                if (!finalAllowedUsers.includes(attendee.id)) {
-                  finalAllowedUsers.push(attendee.id);
-                }
-              }
-            }
           }
         }
 
@@ -341,7 +332,6 @@ const createLiveStream = onCall(
         const userDoc = await transaction.get(db.collection("users").doc(req.auth.uid));
         if (!userDoc.exists) throw new UserNotFound();
 
-        const userData = userDoc.data();
         const streamData = {
           id: streamDoc.id,
           event_id: eventId,
