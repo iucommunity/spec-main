@@ -499,13 +499,16 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
         final isInvited = invitationSnap.docs.isNotEmpty ||
                          event.recentAttendees.any((a) => a.id == uid);
 
+        // For private invited events: show button when:
+        // - Event is live (eventStarted = true) OR
+        // - User is invited/accepted (show button with "not started" alert)
         return {
           'canAttend': isInvited && eventStarted,
           'eventStarted': eventStarted,
-          'hasPaidTicket': isInvited,
+          'hasPaidTicket': isInvited,  // ← This allows showing button with alert before event starts
         };
       } catch (e) {
-        debugPrint('Error checking invitation: $e');
+        debugPrint('Error checking private event invitation: $e');
         return {
           'canAttend': false,
           'eventStarted': eventStarted,
