@@ -136,13 +136,14 @@ const inviteGuest = onCall(
           event: {
             id: eventId,
             name: eventData.name,
-            description: eventData.description,
+            description: eventData.description ?? "",
             venue_id: eventData.venue_id ?? "",
             venue_title: eventData.venue_title ?? "",
             start: eventData.start,
             end: eventData.end,
             status: eventData.status,
             image_url: eventData.image_urls?.[0] ?? "",
+            is_online: eventData.is_online ?? false,
           },
           created_at: admin.firestore.FieldValue.serverTimestamp(),
         });
