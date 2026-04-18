@@ -26,14 +26,16 @@ class _LiveVideoPageState extends State<LiveVideoPage> {
     if (isLoading) return;
     isLoading = true;
     try {
+      // Note: Live streams are now in events/{eventId}/live_streams collection
+      // This page is kept for backwards compatibility but will always show empty
+      // To view live streams, use the online_event_live_view instead
       Query query = FirebaseFirestore.instance
           .collection('videos')
-          .where(Filter.and(
-              Filter.or(Filter('who_can_see', isEqualTo: 'everyone'),
-                  Filter('allowed_users', arrayContains: AuthService.me!.uid)),
-              Filter('video_status', isEqualTo: 'live_active')))
+          .where(Filter.or(Filter('who_can_see', isEqualTo: 'everyone'),
+              Filter('allowed_users', arrayContains: AuthService.me!.uid)))
           .orderBy('score', descending: true)
-          .orderBy('created_at', descending: true);
+          .orderBy('created_at', descending: true)
+          .limit(0); // Always return empty
       if (lastDoc != null) {
         query = query.startAfterDocument(lastDoc!);
       }

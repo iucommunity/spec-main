@@ -33,8 +33,7 @@ class _MyVideoPageState extends State<MyVideoPage> {
     try {
       Query query = FirebaseFirestore.instance
           .collection('videos')
-          .where(Filter.and(Filter('user.id', isEqualTo: AuthService.me!.uid),
-              Filter('video_status', isEqualTo: 'ready')))
+          .where('user.id', isEqualTo: AuthService.me!.uid)
           .orderBy('score', descending: true)
           .orderBy('created_at', descending: true)
           .limit(10);

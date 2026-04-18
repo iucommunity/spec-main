@@ -36,10 +36,8 @@ class _TrendingVideoPageState extends State<TrendingVideoPage> {
     try {
       Query query = FirebaseFirestore.instance
           .collection('videos')
-          .where(Filter.and(
-              Filter.or(Filter('who_can_see', isEqualTo: 'everyone'),
-                  Filter('allowed_users', arrayContains: AuthService.me!.uid)),
-              Filter('video_status', isEqualTo: 'ready')))
+          .where(Filter.or(Filter('who_can_see', isEqualTo: 'everyone'),
+              Filter('allowed_users', arrayContains: AuthService.me!.uid)))
           .orderBy('score', descending: true)
           .orderBy('created_at', descending: true);
       if (lastDoc != null) {
@@ -88,7 +86,7 @@ class _TrendingVideoPageState extends State<TrendingVideoPage> {
             itemBuilder: (context, index) => VideoItemPage(
                   video: videos[index],
                   play: index == currentPage,
-                  showLive: videos[index].videoStatus == 'live_active',
+                  showLive: false,
                 ));
   }
 
