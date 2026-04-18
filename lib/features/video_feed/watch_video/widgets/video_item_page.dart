@@ -123,10 +123,6 @@ class _VideoItemPageState extends State<VideoItemPage> {
   }
 
   bool get _isReady {
-    if (widget.showLive) {
-      return widget.video.livePlaybackId != null &&
-          widget.video.livePlaybackId!.isNotEmpty;
-    }
     return widget.video.playbackId != null &&
         widget.video.playbackId!.isNotEmpty;
   }
@@ -199,9 +195,7 @@ class _VideoItemPageState extends State<VideoItemPage> {
               }
             },
             child: VideoViewer(
-              playbackId: widget.showLive
-                  ? widget.video.livePlaybackId!
-                  : widget.video.playbackId!,
+              playbackId: widget.video.playbackId!,
               videoId: widget.video.id,
               showLive: widget.showLive,
               shouldPlay: (isHidden || !_isTabActive) ? false : widget.play,

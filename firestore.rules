@@ -1,0 +1,258 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function canReadData() {
+    	return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Public collections with authentication required and email verification
+    match /caterings/{document} {
+      allow read: if canReadData();
+    }
+    match /venues/{document} {
+      allow read: if canReadData();
+    }
+    match /decorations/{document} {
+      allow read: if canReadData();
+    }
+    match /custom_venues/{document} {
+      allow read: if canReadData();
+    }
+    match /talents/{talent} {
+      allow read: if canReadData();
+    }
+
+    // Chatrooms access
+    match /chatrooms/{roomId} {
+      allow read: if canReadData() && request.auth.uid in resource.data.users;
+      allow update: if canReadData() && request.auth.uid in resource.data.users;
+      match /messages/{document} {
+        allow read: if canReadData() &&
+          request.auth.uid in get(/databases/$(database)/documents/chatrooms/$(roomId)).data.users;
+        allow create: if canReadData() &&
+          request.auth.uid in get(/databases/$(database)/documents/chatrooms/$(roomId)).data.users &&
+          request.auth.uid == request.resource.data.sentBy &&
+          request.resource.data.created_at == request.time;
+        allow update: if canReadData() &&
+          request.auth.uid in get(/databases/$(database)/documents/chatrooms/$(roomId)).data.users &&
+          ( request.auth.uid == resource.data.sentBy ||
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reaction'])
+          )
+      }
+    }
+
+    // Invitations — invited user or event owner can read
+    match /{path=**}/invitations/{invId} {
+      allow read: if canReadData() && (
+        resource.data.contact_id == request.auth.uid
+      );
+      allow update: if canReadData() && resource.data.contact_id == request.auth.uid;
+    }
+
+    match /{path=**}/tickets/{ticket} {
+       allow read: if resource == null || (canReadData() &&
+          (resource.data.user_id == request.auth.uid ||
+           request.auth.uid == get(/databases/$(database)/documents/events/$(resource.data.event.id)).data.user_id
+          )
+        );
+    }
+
+    match /yebo_state/{userId} {
+      allow update: if canReadData() && userId == request.auth.uid;
+      match /chats/{chatId} {
+        allow read: if canReadData() && userId == request.auth.uid;
+        allow delete: if canReadData() && userId == request.auth.uid;
+      }
+    }
+
+    // Events collection with conditional access
+    match /events/{eventId} {
+      allow read: if (
+        canReadData() &&
+        (
+          resource.data.user_id == request.auth.uid ||
+          resource.data.visibility == 'public' ||
+          exists(/databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid)))
+        );
+
+      // ✅ ADDED: Allow attendees to join online events (free and paid)
+      // Only allows updating attendee_count and recent_attendees
+      allow update: if request.auth != null &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendee_count', 'recent_attendees']);
+
+      // Organizer can edit event details (name, description, dates, etc.)
+      allow update: if canReadData() &&
+        request.auth.uid == resource.data.user_id &&
+        resource.data.status == 'editable' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tasks',
+          'expenses', 'collaborators', 'catering_id', 'catering_index','decoration_id','decoration_pack_index',
+          'name', 'description', 'category', 'image_urls']);
+
+      match /reviews/{doc} {
+        allow read: if canReadData() && request.auth.uid == get(/databases/$(database)/documents/events/$(eventId)).data.user_id;
+        allow create: if canReadData() &&
+          request.auth.uid != get(/databases/$(database)/documents/events/$(eventId)).data.user_id &&
+          request.resource.data.user_id == request.auth.uid;
+      }
+
+      match /invitations/{invId} {
+        allow read: if canReadData() && (
+          resource.data.contact_id == request.auth.uid ||
+          get(/databases/$(database)/documents/events/$(eventId)).data.user_id == request.auth.uid
+        );
+        allow create: if canReadData() &&
+          get(/databases/$(database)/documents/events/$(eventId)).data.user_id == request.auth.uid;
+        allow update: if canReadData() && resource.data.contact_id == request.auth.uid;
+      }
+
+      // Active viewers tracking for live streams
+      match /active_viewers/{userId} {
+        allow create, delete: if canReadData() && request.auth.uid == userId;
+        allow read: if canReadData();
+      }
+
+      // Live streams — only organizer can create, allowed users can read
+      match /live_streams/{streamId} {
+        function isOrganizer() {
+          return request.auth.uid == resource.data.organizer_id;
+        }
+
+        function canViewLiveStream() {
+          let eventData = get(/databases/$(database)/documents/events/$(eventId)).data;
+          let isPublicEvent = eventData.visibility == 'public';
+          let isPaidEvent = eventData.type == 'paid_online';
+          let isFreeEvent = eventData.type == 'free_online';
+          let hasTicket = exists(/databases/$(database)/documents/users/$(request.auth.uid)/tickets/$(eventData.id));
+          let invitationDoc = get(/databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid));
+          let isAttending = invitationDoc.exists && invitationDoc.data.attending_status == 'Attending';
+
+          return canReadData() && (
+            request.auth.uid == resource.data.organizer_id ||
+            (isPublicEvent && isFreeEvent) ||
+            (isPublicEvent && isPaidEvent && hasTicket) ||
+            (eventData.visibility == 'private' && isAttending)
+          );
+        }
+
+        allow read: if canViewLiveStream();
+        allow create: if canReadData() && request.auth.uid == get(/databases/$(database)/documents/events/$(eventId)).data.user_id;
+        allow update: if canReadData() && request.auth.uid == resource.data.organizer_id && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'livePlaybackId', 'endedAt']);
+        allow delete: if canReadData() && request.auth.uid == resource.data.organizer_id;
+      }
+    }
+
+
+    // Realtime data — owner has full access, others can only touch unread_count
+    match /realtime_data/{user_id} {
+      allow read: if canReadData();
+      allow create: if canReadData();
+      allow update: if canReadData() && (
+        request.auth.uid == user_id ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread_count'])
+      );
+    }
+
+    // Contact requests — fix operator precedence
+    match /contact_requests/{doc} {
+      allow read: if canReadData() && (request.auth.uid == resource.data.from_id || request.auth.uid == resource.data.to_id);
+    }
+
+    // Following — public read, auth required for write
+    match /following/{fId} {
+      allow read: if canReadData();
+      allow create: if canReadData() && request.auth.uid == request.resource.data.follower_id && request.auth.uid != request.resource.data.following_id;
+      allow delete: if canReadData() && request.auth.uid == resource.data.follower_id;
+    }
+
+    // Users — require auth
+    match /users/{userId} {
+      allow read: if canReadData();
+      allow update: if canReadData() && request.auth.uid == userId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcm_token', 'platform']);
+
+      match /transactions/{document} {
+        allow read: if canReadData() && userId == request.auth.uid;
+      }
+      // Notifications — only owner can read/update/delete
+      match /notifications/{document} {
+        allow read: if canReadData() && request.auth.uid == userId;
+        allow update: if canReadData() && request.auth.uid == userId;
+        allow delete: if canReadData() && request.auth.uid == userId;
+      }
+      match /contacts/{contactId} {
+        allow read: if canReadData() && userId == request.auth.uid;
+        allow write: if canReadData() && userId == request.auth.uid;
+      }
+      match /feeds/{fId} {
+        allow read: if canReadData() && request.auth.uid == userId;
+      }
+      match /services/{serviceId} {
+        allow read: if canReadData() && request.auth.uid == userId;
+      }
+      match /vendor_profile/{doc} {
+        allow read: if canReadData();
+      }
+      match /tickets/{ticket} {
+        allow read: if canReadData() && userId == request.auth.uid;
+      }
+    }
+
+    // Bookings — validate customer_id on create
+    match /bookings/{bookId} {
+       allow read: if canReadData() && (
+         resource.data.vendor_id == request.auth.uid ||
+         resource.data.customer_id == request.auth.uid
+       );
+       allow create: if canReadData() &&
+         request.resource.data.customer_id == request.auth.uid &&
+         request.resource.data.customer_id != request.resource.data.vendor_id;
+    }
+
+    match /videos/{videoId} {
+      function isFollower(userId, followerId) {
+        return exists(/databases/$(database)/documents/users/$(userId)/followers/$(followerId));
+      }
+
+      function canReadData() {
+        let data = resource.data;
+        return data.who_can_see == 'everyone' ||
+          data.user.id == request.auth.uid ||
+          request.auth.uid in data.allowed_users ||
+          isFollower(data.user.id, request.auth.uid);
+      }
+
+      function canManageEventVideo() {
+        let eventId = resource.data.event_id;
+        return eventId != null &&
+          get(/databases/$(database)/documents/events/$(eventId)).data.user_id == request.auth.uid;
+      }
+
+      // ✅ FIXED: Now organizers can see pending videos in their events
+      allow list, read: if canReadData() || canManageEventVideo();
+
+      allow create: if request.auth != null &&
+        request.resource.data.user.id == request.auth.uid &&
+        request.resource.data.who_can_see in ['everyone', 'followers', 'private'];
+
+      allow update: if request.auth != null && (
+        (canManageEventVideo() &&
+          request.resource.data.publish_status in ['approved', 'rejected']) ||
+        (resource.data.user.id == request.auth.uid)
+      );
+
+      allow delete: if request.auth != null && (
+        resource.data.user.id == request.auth.uid ||
+        canManageEventVideo()
+      );
+
+      match /comments/{commentId} {
+        allow read: if canReadData();
+      }
+
+      match /likes/{userId} {
+        allow read: if canReadData() && request.auth.uid == userId;
+      }
+    }
+  }
+}

@@ -1,25 +1,37 @@
 import 'package:cloud_functions/cloud_functions.dart';
 
 class VideoService {
-  static createVideo(String description, bool allowComments, String whoCanSee,
-      {List<String> allowedUsers = const [],
-      String? eventId,
-      bool isLive = false}) async {
-    return (await FirebaseFunctions.instance.httpsCallable('createVideo').call({
+  // For uploaded videos (promotional/feed content)
+  static uploadVideo(String description, bool allowComments, String whoCanSee,
+      {List<String> allowedUsers = const [], String? eventId, required String type}) async {
+    return (await FirebaseFunctions.instance.httpsCallable('uploadVideo').call({
       'eventId': eventId ?? "",
       'description': description,
       'allowComments': allowComments,
       'whoCanSee': whoCanSee,
       'allowedUsers': allowedUsers,
-      'isLive': isLive
+      'type': type // 'promotional' or 'feed'
     }))
         .data;
   }
 
-  static stopLiveStreaming(String videoId, {String? eventId}) async {
+  // For live streams (real-time event broadcasts)
+  static createLiveStream(String description, bool allowComments, String whoCanSee,
+      {List<String> allowedUsers = const [], required String eventId}) async {
+    return (await FirebaseFunctions.instance.httpsCallable('createLiveStream').call({
+      'eventId': eventId,
+      'description': description,
+      'allowComments': allowComments,
+      'whoCanSee': whoCanSee,
+      'allowedUsers': allowedUsers,
+    }))
+        .data;
+  }
+
+  static stopLiveStreaming(String streamId, {required String eventId}) async {
     await FirebaseFunctions.instance
         .httpsCallable('stopLiveStreaming')
-        .call({'videoId': videoId, if (eventId != null) 'eventId': eventId});
+        .call({'streamId': streamId, 'eventId': eventId});
   }
 
   static addComment(String videoId, String comment) async {

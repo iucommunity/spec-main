@@ -1,10 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
+import 'package:spectraven/core/models/live_stream_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
-import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 import 'package:spectraven/features/video_feed/watch_video/video_model.dart';
+import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_page.dart';
 
 class OnlineEventLiveView extends StatefulWidget {
   final String eventId;
@@ -116,9 +117,10 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
   Widget _buildVideoStream(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
-          .collection('videos')
-          .where('event_id', isEqualTo: widget.eventId)
-          .where('video_status', isEqualTo: 'live_active')
+          .collection('events')
+          .doc(widget.eventId)
+          .collection('live_streams')
+          .where('status', isEqualTo: 'live')
           .limit(1)
           .snapshots(),
       builder: (context, snapshot) {
@@ -173,9 +175,32 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
           );
         }
 
-        final videoDoc = snapshot.data!.docs.first;
-        final videoData = videoDoc.data() as Map<String, dynamic>;
-        final video = VideoModel.fromJson(videoData, videoDoc.id);
+        final streamDoc = snapshot.data!.docs.first;
+        final streamData = streamDoc.data() as Map<String, dynamic>;
+        final liveStream = LiveStreamModel.fromJson(streamData, streamDoc.id);
+
+        // Create a VideoModel-compatible object for display
+        final video = VideoModel(
+          id: liveStream.id,
+          description: streamData['description'] ?? '',
+          eventId: liveStream.eventId,
+          playbackId: liveStream.playbackId,
+          whoCanSee: streamData['who_can_see'] ?? 'everyone',
+          assetId: null,
+          allowComments: streamData['allow_comments'] ?? false,
+          createdAt: liveStream.createdAt,
+          allowedUsers: liveStream.allowedUsers,
+          user: VideoUserModel(
+            id: liveStream.organizerId,
+            firstName: '',
+            lastName: '',
+            avatarUrl: '',
+          ),
+          totalLikes: 0,
+          score: 0.0,
+          type: 'live',
+          thumbUrl: null,
+        );
 
         return VideoItemPage(
           video: video,

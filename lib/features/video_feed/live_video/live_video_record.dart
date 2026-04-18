@@ -557,13 +557,17 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
     if (isStartingOrEnding) return;
     setState(() => isStartingOrEnding = true);
     try {
-      final result = await VideoService.createVideo(
+      final eventId = widget.setting['eventId'] as String?;
+      if (eventId == null) {
+        throw Exception('Event ID is required for live streaming');
+      }
+
+      final result = await VideoService.createLiveStream(
           widget.setting['description'],
           widget.setting['allowComments'],
           widget.setting['whoCanSee'],
           allowedUsers: widget.setting['allowedUsers'],
-          eventId: widget.setting['eventId'],
-          isLive: true);
+          eventId: eventId);
 
       if (result['stream_key'] == null) {
         throw Exception('Failed to get streaming credentials');
@@ -581,7 +585,6 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
       WakelockPlus.enable();
 
       // Notify attendees that live stream has started (for online events)
-      final eventId = widget.setting['eventId'];
       if (eventId != null) {
         try {
           await FirebaseFunctions.instance
@@ -654,7 +657,9 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
       await controller!.stopVideoStreaming();
       if (videoId != null) {
         final eventId = widget.setting['eventId'] as String?;
-        await VideoService.stopLiveStreaming(videoId!, eventId: eventId);
+        if (eventId != null) {
+          await VideoService.stopLiveStreaming(videoId!, eventId: eventId);
+        }
       }
     } on CameraException catch (e) {
       debugPrint('Stop streaming error: ${e.code} - ${e.description}');

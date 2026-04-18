@@ -5,6 +5,7 @@ const {
   InvalidArgumentError,
   UserNotFound,
   PermissionDenied,
+  EventNotFound,
 } = require("./common/errors");
 const {db, admin} = require("./common/firebase");
 const {Mux} = require("@mux/mux-node");
@@ -63,7 +64,8 @@ async function sendFCMNotification(userId, notificationTitle, notificationBody, 
   }
 }
 
-const createVideo = onCall(
+// ✅ Upload video (promotional or feed content)
+const uploadVideo = onCall(
     {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const {
@@ -72,15 +74,15 @@ const createVideo = onCall(
         allowComments,
         allowedUsers,
         whoCanSee,
-        isLive,
+        type,
       } = req.data;
       const schema = z.object({
-        eventId: z.string(),
+        eventId: z.string().optional(),
         description: z.string().nonempty(),
         allowComments: z.boolean(),
         allowedUsers: z.array(z.string().nonempty()),
         whoCanSee: z.enum(["everyone", "private", "followers"]),
-        isLive: z.boolean(),
+        type: z.enum(["promotional", "feed"]),
       });
       try {
         schema.parse(req.data);
@@ -89,7 +91,6 @@ const createVideo = onCall(
       }
 
       const videoDoc = db.collection("videos").doc();
-      let isEventOnline = false;
 
       if (!process.env.MUX_TOKEN_ID || !process.env.MUX_TOKEN_SECRET) {
         throw new HttpsError("failed-precondition", "Video streaming service is not configured");
@@ -100,61 +101,21 @@ const createVideo = onCall(
         tokenSecret: process.env.MUX_TOKEN_SECRET,
       });
 
-      // Check if event is online before creating Mux stream
-      if (eventId) {
-        const eventDoc = await db.collection("events").doc(eventId).get();
-        if (eventDoc.exists) {
-          isEventOnline = eventDoc.data().is_online === true;
-        }
-      }
-
       let result;
       try {
-        if (isLive) {
-          // For online events, use normal latency mode (no low latency)
-          // For offline events, use low latency mode with reconnect window
-          const liveStreamConfig = {
+        result = await muxClient.video.uploads.create({
+          new_asset_settings: {
             playback_policy: ["public"],
-            new_asset_settings: {
-              playback_policy: ["public"],
-              meta: {
-                title: "live",
-                creator_id: req.auth.uid,
-                external_id: videoDoc.id,
-              },
+            meta: {
+              title: "ondemand",
+              creator_id: req.auth.uid,
+              external_id: videoDoc.id,
             },
             passthrough: whoCanSee,
-          };
-
-          // Add low latency settings only for non-online events
-          if (!isEventOnline) {
-            liveStreamConfig.latency_mode = "low";
-            liveStreamConfig.reconnect_window = 60;
-            liveStreamConfig.reconnect_slate_url =
-              "https://firebasestorage.googleapis.com/v0/b/endless-matter-433118-b3.appspot.com/o/system%2Fslate.png?alt=media&token=c9eb2899-0460-46cf-9461-a30e6330b4e5";
-          }
-
-          result = await muxClient.video.liveStreams.create(liveStreamConfig);
-          console.log("✅ Mux liveStreams.create SUCCESS");
-          console.log("📦 Mux Response Keys:", Object.keys(result));
-          console.log("🔑 stream_key:", result.stream_key);
-          console.log("🔑 stream_keys:", result.stream_keys);
-          console.log("📋 Full Mux Response:", JSON.stringify(result, null, 2));
-        } else {
-          result = await muxClient.video.uploads.create({
-            new_asset_settings: {
-              playback_policy: ["public"],
-              meta: {
-                title: "ondemand",
-                creator_id: req.auth.uid,
-                external_id: videoDoc.id,
-              },
-              passthrough: whoCanSee,
-            },
-            cors_origin: "*",
-            timeout: 3600,
-          });
-        }
+          },
+          cors_origin: "*",
+          timeout: 3600,
+        });
       } catch (muxError) {
         console.error("Mux API error:", muxError);
         throw new HttpsError(
@@ -218,7 +179,7 @@ const createVideo = onCall(
         }
 
         const data = {
-          event_id: eventId,
+          event_id: eventId ?? "",
           user: {
             id: req.auth.uid,
             first_name: userData.data().first_name,
@@ -226,7 +187,7 @@ const createVideo = onCall(
             avatar_url: userData.data().avatar_url,
           },
           created_at: FieldValue.serverTimestamp(),
-          is_live: isLive,
+          type: type,
           description,
           total_comments: 0,
           total_likes: 0,
@@ -234,21 +195,9 @@ const createVideo = onCall(
           allow_comments: allowComments,
           allowed_users: finalAllowedUsers,
           who_can_see: whoCanSee,
-          video_status: isLive ? "idle" : "pending",
           publish_status: publishStatus,
         };
-        if (isLive) {
-          data["live_playback_id"] = result.playback_ids[0].id;
-          data["live_stream_id"] = result.id;
-        }
         transaction.create(videoDoc, data);
-
-        // If this is a live stream for an online event and organizer is starting, update event status to 'live'
-        if (isLive && eventId && organizerId === req.auth.uid) {
-          transaction.update(db.collection("events").doc(eventId), {
-            status: "live",
-          });
-        }
 
         // Notify organizer when attendee submits a video
         if (publishStatus === "pending_approval" && organizerId) {
@@ -290,121 +239,243 @@ const createVideo = onCall(
             },
         );
       }
-      if (isLive) {
-        // Extract stream key and passphrase from Mux response
-        const streamKey = result.stream_key || result.data?.stream_key;
-        const srtPassphrase = result.srt_passphrase || result.data?.srt_passphrase;
 
-        console.log("🎬 Returning live stream response:");
-        console.log("   streamKey:", streamKey);
-        console.log("   srtPassphrase:", srtPassphrase);
-        console.log("   videoDocId:", videoDoc.id);
+      return {
+        uploadUrl: result.url,
+        docId: videoDoc.id,
+      };
+    }),
+);
 
-        if (!streamKey) {
-          console.error("❌ Missing stream_key in Mux response!");
-          console.error("   result.stream_key:", result.stream_key);
-          console.error("   result.data?.stream_key:", result.data?.stream_key);
-          console.error("   Full result:", JSON.stringify(result));
-          throw new HttpsError("internal", "Failed to get streaming credentials from Mux");
-        }
-
-        return {
-          stream_key: streamKey,
-          docId: videoDoc.id,
-          srt_passphrase: srtPassphrase || null,
-        };
-      } else {
-        return {
-          uploadUrl: result.url,
-          docId: videoDoc.id,
-        };
+// ✅ Create live stream (real-time event broadcast)
+const createLiveStream = onCall(
+    {/* enforceAppCheck: true */},
+    withAuth(async (req) => {
+      const {
+        eventId,
+        description,
+        allowComments,
+        allowedUsers,
+        whoCanSee,
+      } = req.data;
+      const schema = z.object({
+        eventId: z.string().nonempty(),
+        description: z.string().nonempty(),
+        allowComments: z.boolean(),
+        allowedUsers: z.array(z.string().nonempty()),
+        whoCanSee: z.enum(["everyone", "private", "followers"]),
+      });
+      try {
+        schema.parse(req.data);
+      } catch (e) {
+        throw new InvalidArgumentError();
       }
+
+      // Verify organizer permission
+      const eventDoc = await db.collection("events").doc(eventId).get();
+      if (!eventDoc.exists) throw new EventNotFound();
+
+      const eventData = eventDoc.data();
+      if (eventData.user_id !== req.auth.uid) {
+        throw new PermissionDenied("Only the event organizer can create a live stream");
+      }
+
+      if (!eventData.is_online) {
+        throw new HttpsError("failed-precondition", "Live streaming is only available for online events");
+      }
+
+      if (!process.env.MUX_TOKEN_ID || !process.env.MUX_TOKEN_SECRET) {
+        throw new HttpsError("failed-precondition", "Video streaming service is not configured");
+      }
+
+      const muxClient = new Mux({
+        tokenId: process.env.MUX_TOKEN_ID,
+        tokenSecret: process.env.MUX_TOKEN_SECRET,
+      });
+
+      let result;
+      try {
+        const liveStreamConfig = {
+          playback_policy: ["public"],
+          new_asset_settings: {
+            playback_policy: ["public"],
+            meta: {
+              title: "live",
+              creator_id: req.auth.uid,
+              event_id: eventId,
+            },
+          },
+          passthrough: whoCanSee,
+        };
+
+        result = await muxClient.video.liveStreams.create(liveStreamConfig);
+        console.log("✅ Mux liveStreams.create SUCCESS");
+        console.log("📦 Mux Response Keys:", Object.keys(result));
+        console.log("🔑 stream_key:", result.stream_key);
+      } catch (muxError) {
+        console.error("Mux API error:", muxError);
+        throw new HttpsError(
+            "unavailable",
+            "Failed to initialize live streaming. Please try again.",
+        );
+      }
+
+      // Add organizer and attendees to allowed users
+      const finalAllowedUsers = [...allowedUsers];
+      if (!finalAllowedUsers.includes(req.auth.uid)) {
+        finalAllowedUsers.push(req.auth.uid);
+      }
+
+      // Add current attendees for online events
+      if (eventData.recent_attendees) {
+        for (const attendee of eventData.recent_attendees) {
+          if (!finalAllowedUsers.includes(attendee.id)) {
+            finalAllowedUsers.push(attendee.id);
+          }
+        }
+      }
+
+      const streamDoc = db.collection("events").doc(eventId).collection("live_streams").doc();
+
+      await db.runTransaction(async (transaction) => {
+        const userDoc = await transaction.get(db.collection("users").doc(req.auth.uid));
+        if (!userDoc.exists) throw new UserNotFound();
+
+        const userData = userDoc.data();
+        const streamData = {
+          id: streamDoc.id,
+          event_id: eventId,
+          organizer_id: req.auth.uid,
+          status: "live",
+          playback_id: result.playback_ids[0].id,
+          livePlaybackId: result.playback_ids[0].id,
+          live_stream_id: result.id,
+          allowed_users: finalAllowedUsers,
+          created_at: FieldValue.serverTimestamp(),
+          ended_at: null,
+          description: description,
+          allow_comments: allowComments,
+          who_can_see: whoCanSee,
+        };
+
+        transaction.create(streamDoc, streamData);
+
+        // Update event status to 'live'
+        transaction.update(db.collection("events").doc(eventId), {
+          status: "live",
+        });
+      });
+
+      const streamKey = result.stream_key || result.data?.stream_key;
+      const srtPassphrase = result.srt_passphrase || result.data?.srt_passphrase;
+
+      if (!streamKey) {
+        console.error("❌ Missing stream_key in Mux response!");
+        throw new HttpsError("internal", "Failed to get streaming credentials from Mux");
+      }
+
+      return {
+        stream_key: streamKey,
+        docId: streamDoc.id,
+        srt_passphrase: srtPassphrase || null,
+      };
     }),
 );
 
 const stopLiveStreaming = onCall(
     {/* enforceAppCheck: true */},
     withAuth(async (req) => {
-      const {videoId, eventId} = req.data;
+      const {streamId, eventId} = req.data;
       const muxClient = new Mux({
         tokenId: process.env.MUX_TOKEN_ID,
         tokenSecret: process.env.MUX_TOKEN_SECRET,
         webhookSecret: process.env.MUX_WEBHOOK_SECRET,
       });
-      const videoDoc = await db.collection("videos").doc(videoId).get();
-      if (!videoDoc.exists) throw new HttpsError("not-found");
-      if (videoDoc.data().user.id != req.auth.uid) throw new PermissionDenied();
+
+      if (!eventId) throw new HttpsError("invalid-argument", "eventId is required");
+
+      const streamDoc = await db.collection("events").doc(eventId).collection("live_streams").doc(streamId).get();
+      if (!streamDoc.exists) throw new HttpsError("not-found");
+
+      const streamData = streamDoc.data();
+      if (streamData.organizer_id !== req.auth.uid) throw new PermissionDenied();
 
       // Stop the Mux live stream
-      await muxClient.video.liveStreams.complete(videoDoc.data().live_stream_id);
+      await muxClient.video.liveStreams.complete(streamData.live_stream_id);
 
       // Update event status and end time
-      if (eventId) {
-        const eventDoc = await db.collection("events").doc(eventId).get();
-        if (eventDoc.exists) {
-          const eventData = eventDoc.data();
+      const eventDoc = await db.collection("events").doc(eventId).get();
+      if (!eventDoc.exists) throw new EventNotFound();
 
-          // Update event to finished status
-          await db.collection("events").doc(eventId).update({
-            status: "finished",
-            end: FieldValue.serverTimestamp(),
-          });
+      const eventData = eventDoc.data();
 
-          // Collect all attendees who joined the event
-          const attendeeIds = eventData.recent_attendees?.map((a) => a.id) || [];
+      await db.runTransaction(async (transaction) => {
+        // Update live stream status
+        transaction.update(streamDoc.ref, {
+          status: "finished",
+          ended_at: FieldValue.serverTimestamp(),
+        });
 
-          // Send notifications to all attendees
-          const batch = db.batch();
-          for (const attendeeId of attendeeIds) {
-            const notifRef = db
-                .collection("users")
-                .doc(attendeeId)
-                .collection("notifications")
-                .doc(`event_finished_${eventId}`);
-            batch.set(notifRef, {
-              created_at: FieldValue.serverTimestamp(),
-              read: false,
+        // Update event to finished status
+        transaction.update(db.collection("events").doc(eventId), {
+          status: "finished",
+          end: FieldValue.serverTimestamp(),
+        });
+      });
+
+      // Collect all attendees who joined the event
+      const attendeeIds = eventData.recent_attendees?.map((a) => a.id) || [];
+
+      // Send notifications to all attendees
+      const batch = db.batch();
+      for (const attendeeId of attendeeIds) {
+        const notifRef = db
+            .collection("users")
+            .doc(attendeeId)
+            .collection("notifications")
+            .doc(`event_finished_${eventId}`);
+        batch.set(notifRef, {
+          created_at: FieldValue.serverTimestamp(),
+          read: false,
+          type: "event_finished",
+          message: `The event '${eventData.name}' has ended.`,
+          data: {
+            event_id: eventId,
+            event_name: eventData.name,
+          },
+        });
+
+        // Create feedback rating notification
+        const feedbackRef = db
+            .collection("users")
+            .doc(attendeeId)
+            .collection("notifications")
+            .doc(`event_feedback_${eventId}`);
+        batch.set(feedbackRef, {
+          created_at: FieldValue.serverTimestamp(),
+          read: false,
+          type: "event_feedback",
+          message: `Please rate your experience for '${eventData.name}'`,
+          data: {
+            event_id: eventId,
+            event_name: eventData.name,
+          },
+        });
+      }
+      await batch.commit();
+
+      // Send FCM notifications to attendees
+      for (const attendeeId of attendeeIds) {
+        await sendFCMNotification(
+            attendeeId,
+            "Event Ended",
+            `The event '${eventData.name}' has ended.`,
+            {
               type: "event_finished",
-              message: `The event '${eventData.name}' has ended.`,
-              data: {
-                event_id: eventId,
-                event_name: eventData.name,
-              },
-            });
-
-            // Create feedback rating notification
-            const feedbackRef = db
-                .collection("users")
-                .doc(attendeeId)
-                .collection("notifications")
-                .doc(`event_feedback_${eventId}`);
-            batch.set(feedbackRef, {
-              created_at: FieldValue.serverTimestamp(),
-              read: false,
-              type: "event_feedback",
-              message: `Please rate your experience for '${eventData.name}'`,
-              data: {
-                event_id: eventId,
-                event_name: eventData.name,
-              },
-            });
-          }
-          await batch.commit();
-
-          // Send FCM notifications to attendees
-          for (const attendeeId of attendeeIds) {
-            await sendFCMNotification(
-                attendeeId,
-                "Event Ended",
-                `The event '${eventData.name}' has ended.`,
-                {
-                  type: "event_finished",
-                  event_id: eventId,
-                  event_name: eventData.name,
-                },
-            );
-          }
-        }
+              event_id: eventId,
+              event_name: eventData.name,
+            },
+        );
       }
     }),
 );
@@ -723,7 +794,8 @@ const rejectVideo = onCall(
 );
 
 module.exports = {
-  createVideo,
+  uploadVideo,
+  createLiveStream,
   stopLiveStreaming,
   addComment,
   likeVideo,

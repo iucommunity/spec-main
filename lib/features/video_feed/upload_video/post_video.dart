@@ -269,14 +269,15 @@ class PostVideoState extends State<PostVideo> {
       AppHelper.setShowLoading(true);
       try {
         final temp = ["everyone", "followers", "private"];
-        final result = await VideoService.createVideo(
-            eventId: attachedEvent?.id,
+        final result = await VideoService.uploadVideo(
             descriptionController.text,
             allowComments,
             temp[setting['privacyOption']],
             allowedUsers: List<ContactModel>.from(setting['allowedUsers'])
                 .map((contact) => contact.id)
-                .toList());
+                .toList(),
+            eventId: attachedEvent?.id,
+            type: attachedEvent != null ? 'feed' : 'promotional');
         AppHelper.setShowLoading(false);
         setState(() {
           showUploadProgress = true;

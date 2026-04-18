@@ -266,13 +266,44 @@ class PrivateEventDetailPage extends StatelessWidget {
                     builder: (context, snapshot) {
                       final currentStatus = snapshot.data ?? status;
                       final hasAccepted = currentStatus == 'Attending';
+                      final eventHasStarted = eventStatus == 'live';
 
                       if (hasAccepted) {
                         return Padding(
                           padding: const EdgeInsets.only(top: 24),
                           child: MyButton(
                             onPressed: () {
-                              context.push('/online_event_live/$eventId');
+                              if (eventHasStarted) {
+                                // Event is live - join directly
+                                context.push('/online_event_live/$eventId');
+                              } else {
+                                // Event hasn't started - show alert
+                                showDialog(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    backgroundColor: AppColors.surface,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    title: const Text('Event Not Started'),
+                                    content: Text(
+                                      'This event will start on ${formatDateTimeRange(start, end)}. '
+                                      'You can join once the event starts.',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(context),
+                                        child: const Text(
+                                          'OK',
+                                          style: TextStyle(
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }
                             },
                             buttonText: 'Join Event',
                           ),
