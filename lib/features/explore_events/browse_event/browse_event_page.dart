@@ -491,7 +491,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
             .doc(event.id)
             .collection('invitations')
             .where('contact_id', isEqualTo: uid)
-            .where('status', isEqualTo: 'accepted')
+            .where('attending_status', isEqualTo: 'Attending')
             .limit(1)
             .get();
 

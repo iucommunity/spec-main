@@ -72,9 +72,26 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
     // If organizer is viewing, always allow
     if (eventData['user_id'] == uid) return true;
 
-    // Private events: only invited attendees can view
+    // Private events: check if user accepted invitation or is in recent attendees
     if (visibility == 'private') {
-      return recentAttendees.any((a) => a['id'] == uid);
+      try {
+        // Check if user has accepted invitation
+        final invitationSnap = await FirebaseFirestore.instance
+            .collection('events')
+            .doc(widget.eventId)
+            .collection('invitations')
+            .where('contact_id', isEqualTo: uid)
+            .where('attending_status', isEqualTo: 'Attending')
+            .limit(1)
+            .get();
+
+        final isInvited = invitationSnap.docs.isNotEmpty ||
+                         recentAttendees.any((a) => a['id'] == uid);
+        return isInvited;
+      } catch (e) {
+        debugPrint('Error checking private event invitation: $e');
+        return recentAttendees.any((a) => a['id'] == uid);
+      }
     }
 
     // Public paid events: verify ticket purchase
