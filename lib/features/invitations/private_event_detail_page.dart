@@ -7,6 +7,7 @@ import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/widgets/avatar_widget.dart';
 import 'package:spectraven/core/models/user_model.dart';
+import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
@@ -22,6 +23,30 @@ class PrivateEventDetailPage extends StatelessWidget {
     super.key,
   });
 
+  Future<String> _fetchCurrentStatus() async {
+    try {
+      final eventId = eventData['id'] as String? ?? '';
+      final uid = AuthService.me?.uid;
+
+      if (eventId.isEmpty || uid == null) return status;
+
+      final invDoc = await FirebaseFirestore.instance
+          .collection('events')
+          .doc(eventId)
+          .collection('invitations')
+          .doc(uid)
+          .get();
+
+      if (invDoc.exists) {
+        return invDoc.data()?['attending_status'] as String? ?? status;
+      }
+      return status;
+    } catch (e) {
+      debugPrint('Error fetching invitation status: $e');
+      return status;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = eventData['name'] as String? ?? '';
@@ -34,7 +59,6 @@ class PrivateEventDetailPage extends StatelessWidget {
     final end = (eventData['end'] as Timestamp?)?.toDate() ?? DateTime.now();
     final isOnline = eventData['is_online'] as bool? ?? false;
     final eventId = eventData['id'] as String? ?? '';
-    final hasAccepted = status == 'Attending';
     final eventEnded = end.isBefore(DateTime.now());
 
     return AppScaffold(
@@ -235,15 +259,27 @@ class PrivateEventDetailPage extends StatelessWidget {
                     ],
                   ),
                 // Join Event button for online events when accepted
-                if (isOnline && hasAccepted && !eventEnded && !isCancelled)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 24),
-                    child: MyButton(
-                      onPressed: () {
-                        context.push('/online_event_live/$eventId');
-                      },
-                      buttonText: 'Join Event',
-                    ),
+                // Fetch the latest status from Firestore to ensure it's up to date
+                if (isOnline && !eventEnded && !isCancelled)
+                  FutureBuilder<String>(
+                    future: _fetchCurrentStatus(),
+                    builder: (context, snapshot) {
+                      final currentStatus = snapshot.data ?? status;
+                      final hasAccepted = currentStatus == 'Attending';
+
+                      if (hasAccepted) {
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 24),
+                          child: MyButton(
+                            onPressed: () {
+                              context.push('/online_event_live/$eventId');
+                            },
+                            buttonText: 'Join Event',
+                          ),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
                   ),
               ],
             ),

@@ -396,42 +396,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
         final canAttendData = snapshot.data ?? {'canAttend': false, 'eventStarted': false};
         final canAttend = canAttendData['canAttend'] as bool? ?? false;
         final eventStarted = canAttendData['eventStarted'] as bool? ?? false;
-        final hasPaidTicket = canAttendData['hasPaidTicket'] as bool? ?? false;
-
-        // ✅ PRIVATE EVENTS: User accepted invitation
-        if (event.visibility == 'private' && hasPaidTicket) {
-          if (eventStarted) {
-            // Event is live - show Join Event button
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: MyButton(
-                      buttonText: "Join Event",
-                      onPressed: () => _onAttendOnline(event),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          } else {
-            // Event hasn't started yet - show Join Event with alert
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: MyButton(
-                      buttonText: "Join Event",
-                      onPressed: () => _showEventNotStartedAlert(event),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-        }
+        final hasAccess = canAttendData['hasPaidTicket'] as bool? ?? false;  // For private: invitation accepted, for paid: has ticket, for free: under limit
 
         // ✅ PAID PUBLIC EVENTS: User has ticket and event started
         if (canAttend && eventStarted) {
@@ -451,7 +416,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
         }
 
         // ✅ PAID PUBLIC EVENTS: User has ticket but event hasn't started
-        if (hasPaidTicket && !eventStarted && event.visibility == 'public') {
+        if (hasAccess && !eventStarted && event.visibility == 'public') {
           return Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -468,7 +433,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
         }
 
         // ✅ FREE PUBLIC EVENTS: Show Join button if attending
-        if (event.visibility == 'public' && event.payType == 'Free' && hasPaidTicket) {
+        if (event.visibility == 'public' && event.payType == 'Free' && hasAccess) {
           if (eventStarted) {
             return Padding(
               padding: const EdgeInsets.all(16),
@@ -536,40 +501,8 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
     // For online events, check actual streaming status, not just scheduled time
     final eventStarted = event.status == 'live';
 
-    // Private: check if invited (user accepted invitation)
-    if (event.visibility == 'private') {
-      try {
-        // Check if user has accepted invitation
-        final invitationSnap = await FirebaseFirestore.instance
-            .collection('events')
-            .doc(event.id)
-            .collection('invitations')
-            .where('contact_id', isEqualTo: uid)
-            .where('attending_status', isEqualTo: 'Attending')
-            .limit(1)
-            .get();
-
-        // User can access if they accepted invitation OR already in recent attendees
-        final isInvited = invitationSnap.docs.isNotEmpty ||
-                         event.recentAttendees.any((a) => a.id == uid);
-
-        // For private invited events: show button when:
-        // - Event is live (eventStarted = true) OR
-        // - User is invited/accepted (show button with "not started" alert)
-        return {
-          'canAttend': isInvited && eventStarted,
-          'eventStarted': eventStarted,
-          'hasPaidTicket': isInvited,  // ← This allows showing button with alert before event starts
-        };
-      } catch (e) {
-        debugPrint('Error checking private event invitation: $e');
-        return {
-          'canAttend': false,
-          'eventStarted': eventStarted,
-          'hasPaidTicket': false,
-        };
-      }
-    }
+    // Note: Private events are accessed through the invitations page only,
+    // not through the discover/browse event page
 
     // Public free: check if under 100 attendees
     if (event.payType == 'Free') {
@@ -578,7 +511,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
       return {
         'canAttend': canAttendNow,
         'eventStarted': eventStarted,
-        'hasPaidTicket': hasFreeTicket,
+        'hasAccess': hasFreeTicket,
       };
     }
 
@@ -596,14 +529,14 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
         return {
           'canAttend': hasTicket && eventStarted,
           'eventStarted': eventStarted,
-          'hasPaidTicket': hasTicket,
+          'hasAccess': hasTicket,
         };
       } catch (e) {
         debugPrint('Error checking ticket: $e');
         return {
           'canAttend': false,
           'eventStarted': eventStarted,
-          'hasPaidTicket': false,
+          'hasAccess': false,
         };
       }
     }
@@ -611,7 +544,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
     return {
       'canAttend': false,
       'eventStarted': eventStarted,
-      'hasPaidTicket': false,
+      'hasAccess': false,
     };
   }
 
