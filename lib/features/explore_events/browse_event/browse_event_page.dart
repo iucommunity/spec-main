@@ -398,7 +398,42 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
         final eventStarted = canAttendData['eventStarted'] as bool? ?? false;
         final hasPaidTicket = canAttendData['hasPaidTicket'] as bool? ?? false;
 
-        // User has ticket (paid or free) and event started
+        // ✅ PRIVATE EVENTS: User accepted invitation
+        if (event.visibility == 'private' && hasPaidTicket) {
+          if (eventStarted) {
+            // Event is live - show Join Event button
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: MyButton(
+                      buttonText: "Join Event",
+                      onPressed: () => _onAttendOnline(event),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          } else {
+            // Event hasn't started yet - show Join Event with alert
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: MyButton(
+                      buttonText: "Join Event",
+                      onPressed: () => _showEventNotStartedAlert(event),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+        }
+
+        // ✅ PAID PUBLIC EVENTS: User has ticket and event started
         if (canAttend && eventStarted) {
           return Padding(
             padding: const EdgeInsets.all(16),
@@ -415,8 +450,8 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
           );
         }
 
-        // User has paid ticket but event hasn't started yet
-        if (hasPaidTicket && !eventStarted) {
+        // ✅ PAID PUBLIC EVENTS: User has ticket but event hasn't started
+        if (hasPaidTicket && !eventStarted && event.visibility == 'public') {
           return Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -430,6 +465,25 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
               ],
             ),
           );
+        }
+
+        // ✅ FREE PUBLIC EVENTS: Show Join button if attending
+        if (event.visibility == 'public' && event.payType == 'Free' && hasPaidTicket) {
+          if (eventStarted) {
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: MyButton(
+                      buttonText: "Join Event",
+                      onPressed: () => _onAttendOnline(event),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
         }
 
         // For paid public events, show Purchase button if no ticket yet
