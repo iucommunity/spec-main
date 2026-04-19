@@ -248,6 +248,7 @@ const onTicketCreated = onDocumentCreated(
 
       // Only increment attendee count for new unique attendees
       const currentAttendees = eventData.recent_attendees || [];
+      const currentAttendeeIds = eventData.attendee_ids || [];
       const eventUpdates = {};
       if (isNewAttendee) {
         eventUpdates.attendee_count = FieldValue.increment(1);
@@ -258,6 +259,10 @@ const onTicketCreated = onDocumentCreated(
             avatar_url: buyerData.avatar_url || "",
             first_name: buyerData.first_name || "",
           });
+        }
+        // Add to attendee_ids if not already present
+        if (!currentAttendeeIds.includes(buyerId)) {
+          eventUpdates.attendee_ids = FieldValue.arrayUnion(buyerId);
         }
       }
       if (Object.keys(eventUpdates).length > 0) {
@@ -328,6 +333,7 @@ const onTicketDeleted = onDocumentDeleted(
           const eventDoc = await eventRef.get();
           const eventData = eventDoc.data();
           const currentAttendees = eventData.recent_attendees || [];
+          const currentAttendeeIds = eventData.attendee_ids || [];
 
           const updates = {
             attendee_count: FieldValue.increment(-1),
@@ -337,6 +343,11 @@ const onTicketDeleted = onDocumentDeleted(
           const attendeeEntry = currentAttendees.find((a) => a.id === userId);
           if (attendeeEntry) {
             updates.recent_attendees = FieldValue.arrayRemove(attendeeEntry);
+          }
+
+          // Remove user from attendee_ids if present
+          if (currentAttendeeIds.includes(userId)) {
+            updates.attendee_ids = FieldValue.arrayRemove(userId);
           }
 
           await eventRef.update(updates);
