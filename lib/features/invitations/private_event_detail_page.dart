@@ -287,7 +287,7 @@ class PrivateEventDetailPage extends StatelessWidget {
                     builder: (context, snapshot) {
                       final currentStatus = snapshot.data ?? status;
                       final hasAccepted = currentStatus == 'Attending';
-                      final liveStreamExists = eventStatus == 'live' || eventStatus == 'editable';
+                      final eventHasStarted = eventStatus == 'live';
 
                       if (hasAccepted) {
                         return Padding(
@@ -300,11 +300,11 @@ class PrivateEventDetailPage extends StatelessWidget {
                               debugPrint('Invitation Contact ID: $invitedBy');
                               debugPrint('Event ID: $eventId');
                               debugPrint('Event Status: $eventStatus');
-                              debugPrint('Live Stream Exists: $liveStreamExists');
+                              debugPrint('Event Has Started: $eventHasStarted');
                               debugPrint('User Current Status: $currentStatus');
                               debugPrint('=========================================');
 
-                              if (liveStreamExists) {
+                              if (eventHasStarted) {
                                 // Event is live - join directly
                                 context.push('/online_event_live/$eventId');
                               } else {

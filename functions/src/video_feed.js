@@ -367,6 +367,11 @@ const createLiveStream = onCall(
         };
 
         transaction.create(streamDoc, streamData);
+
+        // Update event status to 'live'
+        transaction.update(db.collection("events").doc(eventId), {
+          status: "live",
+        });
       });
 
       const streamKey = result.stream_key || result.data?.stream_key;

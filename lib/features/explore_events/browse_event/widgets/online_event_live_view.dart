@@ -68,8 +68,15 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
     final visibility = eventData['visibility'] as String?;
     final payType = eventData['pay_type'] as String?;
 
+    debugPrint('===== DEBUG: _checkAttendeePermission =====');
+    debugPrint('User UID: $uid');
+    debugPrint('Event visibility: $visibility');
+    debugPrint('Event organizer (user_id): ${eventData['user_id']}');
+
     // If organizer is viewing, always allow
-    if (eventData['user_id'] == uid) return true;
+    final isOrganizer = eventData['user_id'] == uid;
+    debugPrint('Is Organizer: $isOrganizer');
+    if (isOrganizer) return true;
 
     // Private events: check if user has accepted invitation
     if (visibility == 'private') {
@@ -82,11 +89,19 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
             .doc(uid)
             .get();
 
+        debugPrint('Invitation Document Exists: ${invitationDoc.exists}');
         if (invitationDoc.exists) {
           final invData = invitationDoc.data() as Map<String, dynamic>;
           final attendingStatus = invData['attending_status'] as String?;
+          final contactId = invData['contact_id'] as String?;
+          final invitedBy = invData['invited_by'] as String?;
+          debugPrint('Invitation contact_id: $contactId');
+          debugPrint('Invitation invited_by: $invitedBy');
+          debugPrint('Invitation attending_status: $attendingStatus');
+          debugPrint('Has Accepted Invitation: ${attendingStatus == 'Attending'}');
           return attendingStatus == 'Attending';
         }
+        debugPrint('Has Accepted Invitation: false');
         return false;
       } catch (e) {
         debugPrint('Error checking private event invitation: $e');
@@ -103,13 +118,18 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
             .where('user_id', isEqualTo: uid)
             .limit(1)
             .get();
-        return snap.docs.isNotEmpty;
+        final hasPaidTicket = snap.docs.isNotEmpty;
+        debugPrint('Has Paid Ticket: $hasPaidTicket');
+        return hasPaidTicket;
       } catch (e) {
+        debugPrint('Error checking ticket: $e');
         return false;
       }
     }
 
     // Public free events: allowed
+    debugPrint('Public Free Event - Allowed');
+    debugPrint('=========================================');
     return true;
   }
 
