@@ -127,8 +127,23 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
       }
     }
 
-    // Public free events: allowed
-    debugPrint('Public Free Event - Allowed');
+    // Public free events: check attendee count (first 100 only)
+    if (visibility == 'public' && payType == 'Free') {
+      final attendeeCount = (eventData['attendee_count'] as int?) ?? 0;
+      final isIn100Attendees = attendeeCount < 100;
+      debugPrint('Public Free Event - Attendee Count: $attendeeCount');
+      debugPrint('Is In First 100 Attendees: $isIn100Attendees');
+      if (!isIn100Attendees) {
+        debugPrint('Over 100th attendee - Not allowed');
+        return false;
+      }
+      debugPrint('Public Free Event - Allowed');
+      debugPrint('=========================================');
+      return true;
+    }
+
+    // Public events (other types) - allowed
+    debugPrint('Public Event - Allowed');
     debugPrint('=========================================');
     return true;
   }
@@ -306,10 +321,42 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
               if (!(permSnapshot.data ?? false)) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
+
+                  final visibility = eventData['visibility'] as String?;
+                  final payType = eventData['pay_type'] as String?;
+                  final attendeeCount = (eventData['attendee_count'] as int?) ?? 0;
+
+                  // Check if it's a public free event and attendee is over 100th
+                  final isPublicFreeEvent = visibility == 'public' && payType == 'Free';
+                  final isOver100thAttendee = attendeeCount >= 100;
+
+                  String message = 'You do not have permission to view this event';
+                  if (isPublicFreeEvent && isOver100thAttendee) {
+                    message = 'This live stream is limited to the first 100 attendees. You are the ${attendeeCount + 1}th attendee.';
+                  }
+
                   Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('You do not have permission to view this event'),
+                  showDialog(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      backgroundColor: Colors.grey[900],
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      title: const Text(
+                        'Cannot Join Live Stream',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      content: Text(
+                        message,
+                        style: const TextStyle(color: Colors.grey),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('OK'),
+                        ),
+                      ],
                     ),
                   );
                 });
