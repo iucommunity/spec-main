@@ -67,31 +67,30 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
     final uid = AuthService.me!.uid;
     final visibility = eventData['visibility'] as String?;
     final payType = eventData['pay_type'] as String?;
-    final recentAttendees = (eventData['recent_attendees'] as List<dynamic>? ?? [])
-        .cast<Map<String, dynamic>>();
 
     // If organizer is viewing, always allow
     if (eventData['user_id'] == uid) return true;
 
-    // Private events: check if user accepted invitation or is in recent attendees
+    // Private events: check if user has accepted invitation
     if (visibility == 'private') {
       try {
-        // Check if user has accepted invitation
-        final invitationSnap = await FirebaseFirestore.instance
+        // Check if user has accepted invitation (doc ID is the user's UID)
+        final invitationDoc = await FirebaseFirestore.instance
             .collection('events')
             .doc(widget.eventId)
             .collection('invitations')
-            .where('contact_id', isEqualTo: uid)
-            .where('attending_status', isEqualTo: 'Attending')
-            .limit(1)
+            .doc(uid)
             .get();
 
-        final isInvited = invitationSnap.docs.isNotEmpty ||
-                         recentAttendees.any((a) => a['id'] == uid);
-        return isInvited;
+        if (invitationDoc.exists) {
+          final invData = invitationDoc.data() as Map<String, dynamic>;
+          final attendingStatus = invData['attending_status'] as String?;
+          return attendingStatus == 'Attending';
+        }
+        return false;
       } catch (e) {
         debugPrint('Error checking private event invitation: $e');
-        return recentAttendees.any((a) => a['id'] == uid);
+        return false;
       }
     }
 
