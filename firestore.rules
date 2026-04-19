@@ -122,10 +122,20 @@ service cloud.firestore {
 
           let eventData = get(/databases/$(database)/documents/events/$(eventId)).data;
           let isPublicFreeEvent = eventData.visibility == 'public' && eventData.pay_type == 'Free';
-          let attendeeCount = eventData.attendee_count ?? 0;
+          let isPublicPaidEvent = eventData.visibility == 'public' && eventData.pay_type != 'Free';
+
+          let attendeeCount = eventData.attendee_count != null ? eventData.attendee_count : 0;
           let isIn100Attendees = attendeeCount < 100;
 
-          return canReadData() && (isOrganizer || hasInvitation || (isPublicFreeEvent && isIn100Attendees));
+          let attendeeIds = eventData.attendee_ids != null ? eventData.attendee_ids : [];
+          let isInAttendeeIds = request.auth.uid in attendeeIds;
+
+          return canReadData() && (
+            isOrganizer ||
+            hasInvitation ||
+            (isPublicFreeEvent && isIn100Attendees) ||
+            (isPublicPaidEvent && isInAttendeeIds)
+          );
         }
 
         allow read: if canViewLiveStream();

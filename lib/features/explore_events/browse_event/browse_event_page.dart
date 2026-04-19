@@ -451,23 +451,50 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
           }
         }
 
-        // For paid public events, show Purchase button if no ticket yet
+        // For paid public events, check if user already purchased (in recent_attendees)
         if (event.visibility == 'public' && event.payType != 'Free') {
-          return Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: MyButton(
-                    buttonText: "Purchase Ticket",
-                    onPressed: () {
-                      _showTicketModal(event);
-                    },
+          final uid = AuthService.me?.uid ?? '';
+          final isInRecentAttendees = event.recentAttendees.any((a) => a.id == uid);
+
+          if (event.isOnline && isInRecentAttendees) {
+            // User purchased - show Join Event button
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: MyButton(
+                      buttonText: "Join Event",
+                      onPressed: () {
+                        if (event.status == 'live') {
+                          context.push('/online_event_live/${event.id}');
+                        } else {
+                          _showEventNotStartedAlert(event);
+                        }
+                      },
+                    ),
                   ),
-                ),
-              ],
-            ),
-          );
+                ],
+              ),
+            );
+          } else {
+            // User hasn't purchased - show Purchase Ticket button
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: MyButton(
+                      buttonText: "Purchase Ticket",
+                      onPressed: () {
+                        _showTicketModal(event);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
         }
 
         return const SizedBox.shrink();
@@ -575,6 +602,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
               'first_name': AuthService.meDetail?.firstName ?? '',
             }
           ]),
+          'attendee_ids': FieldValue.arrayUnion([uid]),
         });
 
         // If there's an active live stream, add user to its allowed_users

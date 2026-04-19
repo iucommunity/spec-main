@@ -109,20 +109,18 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
       }
     }
 
-    // Public paid events: verify ticket purchase
-    if (payType != 'Free') {
+    // Public paid events: check if user is in recent_attendees
+    if (visibility == 'public' && payType != 'Free') {
       try {
-        final snap = await FirebaseFirestore.instance
-            .collectionGroup('tickets')
-            .where('event.id', isEqualTo: widget.eventId)
-            .where('user_id', isEqualTo: uid)
-            .limit(1)
-            .get();
-        final hasPaidTicket = snap.docs.isNotEmpty;
-        debugPrint('Has Paid Ticket: $hasPaidTicket');
-        return hasPaidTicket;
+        final recentAttendees = (eventData['recent_attendees'] as List<dynamic>? ?? [])
+            .cast<Map<String, dynamic>>();
+        final isInRecentAttendees = recentAttendees.any((a) => a['id'] == uid);
+
+        debugPrint('Public Paid Event - Recent Attendees Count: ${recentAttendees.length}');
+        debugPrint('Is In Recent Attendees: $isInRecentAttendees');
+        return isInRecentAttendees;
       } catch (e) {
-        debugPrint('Error checking ticket: $e');
+        debugPrint('Error checking recent attendees: $e');
         return false;
       }
     }
