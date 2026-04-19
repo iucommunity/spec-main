@@ -49,17 +49,35 @@ class PrivateEventDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = eventData['name'] as String? ?? '';
-    final description = eventData['description'] as String? ?? '';
-    final venueTitle = eventData['venue_title'] as String? ?? '';
-    final imageUrl = eventData['image_url'] as String? ?? '';
-    final eventStatus = eventData['status'] as String? ?? '';
-    final isCancelled = eventStatus == 'cancelled';
-    final start = (eventData['start'] as Timestamp?)?.toDate() ?? DateTime.now();
-    final end = (eventData['end'] as Timestamp?)?.toDate() ?? DateTime.now();
-    final isOnline = eventData['is_online'] as bool? ?? false;
-    final eventId = eventData['id'] as String? ?? '';
-    final eventEnded = end.isBefore(DateTime.now());
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('events')
+          .doc(eventData['id'] as String? ?? '')
+          .snapshots(),
+      builder: (context, eventSnapshot) {
+        final currentEventData = eventSnapshot.data?.data() as Map<String, dynamic>? ?? eventData;
+
+        final name = currentEventData['name'] as String? ?? '';
+        final description = currentEventData['description'] as String? ?? '';
+        final venueTitle = currentEventData['venue_title'] as String? ?? '';
+        final imageUrl = currentEventData['image_url'] as String? ?? '';
+        final eventStatus = currentEventData['status'] as String? ?? '';
+        final isCancelled = eventStatus == 'cancelled';
+        final start = (currentEventData['start'] as Timestamp?)?.toDate() ?? DateTime.now();
+        final end = (currentEventData['end'] as Timestamp?)?.toDate() ?? DateTime.now();
+        final isOnline = currentEventData['is_online'] as bool? ?? false;
+        final eventId = currentEventData['id'] as String? ?? '';
+        final eventEnded = end.isBefore(DateTime.now());
+
+        return _buildEventDetails(name, description, venueTitle, imageUrl, eventStatus,
+            isCancelled, start, end, isOnline, eventId, eventEnded);
+      },
+    );
+  }
+
+  Widget _buildEventDetails(String name, String description, String venueTitle,
+      String imageUrl, String eventStatus, bool isCancelled, DateTime start,
+      DateTime end, bool isOnline, String eventId, bool eventEnded) {
 
     return AppScaffold(
         appBar: const GlassAppBar(title: "Event Details"),
@@ -124,8 +142,8 @@ class PrivateEventDetailPage extends StatelessWidget {
                     ),
                   ),
                 // Total invitations (hidden if cancelled)
-                if (!isCancelled && eventData['id'] != null)
-                  _buildInvitationCount(eventData['id'] as String),
+                if (!isCancelled && eventId.isNotEmpty)
+                  _buildInvitationCount(eventId),
                 // Date/time and venue
                 Column(
                   spacing: 8,
@@ -259,7 +277,6 @@ class PrivateEventDetailPage extends StatelessWidget {
                     ],
                   ),
                 // Join Event button for online events when accepted
-                // Fetch the latest status from Firestore to ensure it's up to date
                 if (isOnline && !eventEnded && !isCancelled)
                   FutureBuilder<String>(
                     future: _fetchCurrentStatus(),

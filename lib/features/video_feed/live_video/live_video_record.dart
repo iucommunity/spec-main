@@ -134,6 +134,13 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
       final difference = eventEndTime!.difference(now);
       final remainingSeconds = difference.inSeconds;
 
+      // ✅ Auto-stop stream when event end time is reached
+      if (remainingSeconds <= 0 && isStreaming) {
+        debugPrint('Event end time reached - automatically stopping stream');
+        onStopStreamingButtonPressed();
+        return;
+      }
+
       // Check if we can stop (15 minutes = 900 seconds before end)
       final canStop = remainingSeconds <= 900;
       if (canStop != canStopStream) {
@@ -150,9 +157,9 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
         _showTimeNotification(remainingMinutes);
       }
 
-      // Update remaining time display
-      final mins = (remainingSeconds ~/ 60);
-      final secs = remainingSeconds % 60;
+      // Update remaining time display (show 00:00 instead of negative when ended)
+      final mins = remainingSeconds <= 0 ? 0 : (remainingSeconds ~/ 60);
+      final secs = remainingSeconds <= 0 ? 0 : (remainingSeconds % 60);
       setState(() {
         _timeRemainingText =
             '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
