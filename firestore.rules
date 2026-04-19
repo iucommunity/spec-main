@@ -68,13 +68,11 @@ service cloud.firestore {
 
     // Events collection with conditional access
     match /events/{eventId} {
-      allow read: if (
-        canReadData() &&
-        (
-          resource.data.user_id == request.auth.uid ||
-          resource.data.visibility == 'public' ||
-          exists(/databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid)))
-        );
+      allow read: if canReadData() && (
+        resource.data.user_id == request.auth.uid ||
+        resource.data.visibility == 'public' ||
+        exists(/databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid))
+      );
 
       // ✅ ADDED: Allow attendees to join online events (free and paid)
       // Only allows updating attendee_count and recent_attendees
@@ -119,20 +117,31 @@ service cloud.firestore {
         }
 
         function canViewLiveStream() {
-          let eventData = get(/databases/$(database)/documents/events/$(eventId)).data;
-          let isPublicEvent = eventData.visibility == 'public';
-          let isPaidEvent = eventData.type == 'paid_online';
-          let isFreeEvent = eventData.type == 'free_online';
-          let hasTicket = exists(/databases/$(database)/documents/users/$(request.auth.uid)/tickets/$(eventData.id));
-          let invitationDoc = get(/databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid));
-          let isAttending = invitationDoc.exists && invitationDoc.data.attending_status == 'Attending';
+          let eventDoc = get(/databases/$(database)/documents/events/$(eventId));
+          let eventData = eventDoc.data;
+          let isOrganizerViewing = request.auth.uid == resource.data.organizer_id;
 
-          return canReadData() && (
-            request.auth.uid == resource.data.organizer_id ||
-            (isPublicEvent && isFreeEvent) ||
-            (isPublicEvent && isPaidEvent && hasTicket) ||
-            (eventData.visibility == 'private' && isAttending)
-          );
+          // Organizer can always view
+          if (isOrganizerViewing) return canReadData();
+
+          // Public free events - anyone can view
+          if (eventData.visibility == 'public' && eventData.type == 'free_online') {
+            return canReadData();
+          }
+
+          // Public paid events - need ticket
+          if (eventData.visibility == 'public' && eventData.type == 'paid_online') {
+            let hasTicket = exists(/databases/$(database)/documents/users/$(request.auth.uid)/tickets/$(eventId));
+            return canReadData() && hasTicket;
+          }
+
+          // Private events - check invitation with exact document ID match
+          if (eventData.visibility == 'private') {
+            let invDoc = get(/databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid));
+            return canReadData() && invDoc.exists && invDoc.data.attending_status == 'Attending';
+          }
+
+          return false;
         }
 
         allow read: if canViewLiveStream();

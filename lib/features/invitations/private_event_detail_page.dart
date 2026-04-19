@@ -294,6 +294,16 @@ class PrivateEventDetailPage extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 24),
                           child: MyButton(
                             onPressed: () {
+                              // Debug: Check user UID and invitation contact_id
+                              debugPrint('===== DEBUG: Join Event Button Pressed =====');
+                              debugPrint('Current User UID: ${AuthService.me?.uid}');
+                              debugPrint('Invitation Contact ID: $invitedBy');
+                              debugPrint('Event ID: $eventId');
+                              debugPrint('Event Status: $eventStatus');
+                              debugPrint('Event Has Started: $eventHasStarted');
+                              debugPrint('User Current Status: $currentStatus');
+                              debugPrint('=========================================');
+
                               if (eventHasStarted) {
                                 // Event is live - join directly
                                 context.push('/online_event_live/$eventId');

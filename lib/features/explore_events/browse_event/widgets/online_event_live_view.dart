@@ -115,6 +115,11 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
   }
 
   Widget _buildVideoStream(BuildContext context) {
+    debugPrint('===== DEBUG: _buildVideoStream =====');
+    debugPrint('Current User UID: ${AuthService.me?.uid}');
+    debugPrint('Event ID: ${widget.eventId}');
+    debugPrint('=====================================');
+
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('events')
@@ -124,6 +129,10 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
           .limit(1)
           .snapshots(),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          debugPrint('❌ Stream Error: ${snapshot.error}');
+        }
+
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const LoadingOverlay();
         }
