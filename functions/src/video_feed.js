@@ -311,7 +311,7 @@ const createLiveStream = onCall(
         );
       }
 
-      // Add organizer and attendees to allowed users
+      // Initialize organizer in allowed users
       const finalAllowedUsers = [...allowedUsers];
       if (!finalAllowedUsers.includes(req.auth.uid)) {
         finalAllowedUsers.push(req.auth.uid);
@@ -331,6 +331,24 @@ const createLiveStream = onCall(
       await db.runTransaction(async (transaction) => {
         const userDoc = await transaction.get(db.collection("users").doc(req.auth.uid));
         if (!userDoc.exists) throw new UserNotFound();
+
+        // For private events, add users with accepted invitations (inside transaction for atomicity)
+        if (eventData.visibility === 'private') {
+          const invitationsSnap = await db
+              .collection('events')
+              .doc(eventId)
+              .collection('invitations')
+              .where('attending_status', '==', 'Attending')
+              .get();
+
+          for (const invDoc of invitationsSnap.docs) {
+            const invData = invDoc.data();
+            const contactId = invData.contact_id;
+            if (!finalAllowedUsers.includes(contactId)) {
+              finalAllowedUsers.push(contactId);
+            }
+          }
+        }
 
         const streamData = {
           id: streamDoc.id,
