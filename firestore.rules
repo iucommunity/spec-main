@@ -117,31 +117,21 @@ service cloud.firestore {
         }
 
         function canViewLiveStream() {
-          let eventDoc = get(/databases/$(database)/documents/events/$(eventId));
-          let eventData = eventDoc.data;
-          let isOrganizerViewing = request.auth.uid == resource.data.organizer_id;
+          let eventData = get(/databases/$(database)/documents/events/$(eventId)).data;
+          let isOrganizer = request.auth.uid == resource.data.organizer_id;
+          let isPaid = eventData.visibility == 'public' && eventData.type == 'paid_online';
+          let isFree = eventData.visibility == 'public' && eventData.type == 'free_online';
+          let isPrivate = eventData.visibility == 'private';
+          let hasTicket = exists(/databases/$(database)/documents/users/$(request.auth.uid)/tickets/$(eventId));
+          let invDoc = get(/databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid));
+          let isAttending = invDoc.exists && invDoc.data.attending_status == 'Attending';
 
-          // Organizer can always view
-          if (isOrganizerViewing) return canReadData();
-
-          // Public free events - anyone can view
-          if (eventData.visibility == 'public' && eventData.type == 'free_online') {
-            return canReadData();
-          }
-
-          // Public paid events - need ticket
-          if (eventData.visibility == 'public' && eventData.type == 'paid_online') {
-            let hasTicket = exists(/databases/$(database)/documents/users/$(request.auth.uid)/tickets/$(eventId));
-            return canReadData() && hasTicket;
-          }
-
-          // Private events - check invitation with exact document ID match
-          if (eventData.visibility == 'private') {
-            let invDoc = get(/databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid));
-            return canReadData() && invDoc.exists && invDoc.data.attending_status == 'Attending';
-          }
-
-          return false;
+          return canReadData() && (
+            isOrganizer ||
+            isFree ||
+            (isPaid && hasTicket) ||
+            (isPrivate && isAttending)
+          );
         }
 
         allow read: if canViewLiveStream();
