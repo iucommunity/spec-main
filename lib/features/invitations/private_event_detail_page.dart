@@ -49,13 +49,18 @@ class PrivateEventDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final initialEventId = eventData['id'] as String? ?? '';
+
     return StreamBuilder<DocumentSnapshot>(
       stream: FirebaseFirestore.instance
           .collection('events')
-          .doc(eventData['id'] as String? ?? '')
+          .doc(initialEventId)
           .snapshots(),
       builder: (context, eventSnapshot) {
         final currentEventData = eventSnapshot.data?.data() as Map<String, dynamic>? ?? eventData;
+
+        // Use document ID from snapshot, fallback to initial eventId
+        final eventId = eventSnapshot.data?.id ?? initialEventId;
 
         final name = currentEventData['name'] as String? ?? '';
         final description = currentEventData['description'] as String? ?? '';
@@ -66,7 +71,6 @@ class PrivateEventDetailPage extends StatelessWidget {
         final start = (currentEventData['start'] as Timestamp?)?.toDate() ?? DateTime.now();
         final end = (currentEventData['end'] as Timestamp?)?.toDate() ?? DateTime.now();
         final isOnline = currentEventData['is_online'] as bool? ?? false;
-        final eventId = currentEventData['id'] as String? ?? '';
         final eventEnded = end.isBefore(DateTime.now());
 
         return _buildEventDetails(name, description, venueTitle, imageUrl, eventStatus,
