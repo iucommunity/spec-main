@@ -38,8 +38,26 @@ class PrivateEventDetailPage extends StatelessWidget {
           .get();
 
       if (invDoc.exists) {
-        return invDoc.data()?['attending_status'] as String? ?? status;
+        final invData = invDoc.data() as Map<String, dynamic>?;
+        final contactId = invData?['contact_id'] as String?;
+        final attendingStatus = invData?['attending_status'] as String?;
+        final invitedBy = invData?['invited_by'] as String?;
+
+        final uidEqualsContactId = uid == contactId;
+
+        debugPrint('===== Fetched Invitation =====');
+        debugPrint('Current User UID: $uid');
+        debugPrint('Invitation contact_id: $contactId');
+        debugPrint('UID == contact_id: $uidEqualsContactId');
+        debugPrint('attending_status: $attendingStatus');
+        debugPrint('invited_by (Organizer): $invitedBy');
+        debugPrint('===============================');
+        return attendingStatus ?? status;
       }
+      debugPrint('===== Fetched Invitation =====');
+      debugPrint('Current User UID: $uid');
+      debugPrint('Invitation Document NOT FOUND');
+      debugPrint('===============================');
       return status;
     } catch (e) {
       debugPrint('Error fetching invitation status: $e');
@@ -297,7 +315,7 @@ class PrivateEventDetailPage extends StatelessWidget {
                               // Debug: Check user UID and invitation contact_id
                               debugPrint('===== DEBUG: Join Event Button Pressed =====');
                               debugPrint('Current User UID: ${AuthService.me?.uid}');
-                              debugPrint('Invitation Contact ID: $invitedBy');
+                              debugPrint('Invitation invited_by (Organizer): $invitedBy');
                               debugPrint('Event ID: $eventId');
                               debugPrint('Event Status: $eventStatus');
                               debugPrint('Event Has Started: $eventHasStarted');
