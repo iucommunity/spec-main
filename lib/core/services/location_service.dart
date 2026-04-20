@@ -29,14 +29,17 @@ class LocationService {
 
         for (var component in addressComponents) {
           final types = List<String>.from(component['types']);
-          final longName = component['long_name'];
+          final longName = component['long_name'] ?? '';
+          final shortName = component['short_name'] ?? '';
 
-          if (types.contains('street_number') || types.contains('route')) {
-            // Combine street number and route for full street address
-            if (streetAddress.isEmpty) {
-              streetAddress = longName;
+          // Collect street number and route in order
+          if (types.contains('street_number')) {
+            streetAddress += longName;
+          } else if (types.contains('route')) {
+            if (streetAddress.isNotEmpty) {
+              streetAddress += ' $longName';
             } else {
-              streetAddress = '$streetAddress $longName';
+              streetAddress = longName;
             }
           }
 
@@ -45,7 +48,7 @@ class LocationService {
           }
 
           if (types.contains('administrative_area_level_1')) {
-            state = component['short_name']; // Use short form (e.g., "CA" not "California")
+            state = shortName.isNotEmpty ? shortName : longName;
           }
 
           if (types.contains('postal_code')) {
@@ -57,10 +60,10 @@ class LocationService {
           'latitude': location['lat'],
           'longitude': location['lng'],
           'full_address': fullAddress,
-          'address': streetAddress,
-          'city': city,
-          'state': state,
-          'zip_code': zipCode,
+          'address': streetAddress.trim(),
+          'city': city.trim(),
+          'state': state.trim(),
+          'zip_code': zipCode.trim(),
         };
       } else {
         return null;

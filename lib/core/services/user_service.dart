@@ -80,19 +80,25 @@ class UserService {
     }
     try {
       // Use validated address components from Google's Geocoding API
-      final validatedAddress = coordinates['address'] as String;
-      final validatedCity = coordinates['city'] as String;
-      final validatedState = coordinates['state'] as String;
-      final validatedZipCode = coordinates['zip_code'] as String;
+      final validatedAddress = (coordinates['address'] as String? ?? '').trim();
+      final validatedCity = (coordinates['city'] as String? ?? '').trim();
+      final validatedState = (coordinates['state'] as String? ?? '').trim();
+      final validatedZipCode = (coordinates['zip_code'] as String? ?? '').trim();
+
+      // Use validated values if available, otherwise use original values
+      final finalAddress = validatedAddress.isNotEmpty ? validatedAddress : address;
+      final finalCity = validatedCity.isNotEmpty ? validatedCity : (city ?? '');
+      final finalState = validatedState.isNotEmpty ? validatedState : state;
+      final finalZipCode = validatedZipCode.isNotEmpty ? validatedZipCode : zipCode;
 
       await FirebaseFunctions.instance.httpsCallable('updateProfile').call({
         'first_name': firstName,
         'last_name': lastName,
-        'address': validatedAddress.isNotEmpty ? validatedAddress : address,
+        'address': finalAddress,
         'address1': address1,
-        'city': validatedCity.isNotEmpty ? validatedCity : (city ?? ''),
-        'state': validatedState.isNotEmpty ? validatedState : state,
-        'zip_code': validatedZipCode.isNotEmpty ? validatedZipCode : zipCode,
+        'city': finalCity,
+        'state': finalState,
+        'zip_code': finalZipCode,
         'full_address': coordinates['full_address'] as String,
         'latitude': coordinates['latitude'] as double,
         'longitude': coordinates['longitude'] as double,
@@ -100,11 +106,11 @@ class UserService {
       });
       AuthService.meDetail?.firstName = firstName;
       AuthService.meDetail?.lastName = lastName;
-      AuthService.meDetail?.address = validatedAddress.isNotEmpty ? validatedAddress : address;
+      AuthService.meDetail?.address = finalAddress;
       AuthService.meDetail?.address1 = address1;
-      AuthService.meDetail?.city = validatedCity.isNotEmpty ? validatedCity : city;
-      AuthService.meDetail?.state = validatedState.isNotEmpty ? validatedState : state;
-      AuthService.meDetail?.zipCode = validatedZipCode.isNotEmpty ? validatedZipCode : zipCode;
+      AuthService.meDetail?.city = finalCity;
+      AuthService.meDetail?.state = finalState;
+      AuthService.meDetail?.zipCode = finalZipCode;
       AuthService.meDetail?.avatarUrl = avatarUrl;
 
       AuthService.meDetail?.latitude = coordinates['latitude'] as double;

@@ -113,24 +113,37 @@ mixin DetailMixin on State<ProfileCompletePage> {
       await AuthService.me?.getIdToken(true);
 
       // Use validated address components from Google's Geocoding API
-      final validatedAddress = coordinates['address'] as String;
-      final validatedCity = coordinates['city'] as String;
-      final validatedState = coordinates['state'] as String;
-      final validatedZipCode = coordinates['zip_code'] as String;
+      final validatedAddress = (coordinates['address'] as String? ?? '').trim();
+      final validatedCity = (coordinates['city'] as String? ?? '').trim();
+      final validatedState = (coordinates['state'] as String? ?? '').trim();
+      final validatedZipCode = (coordinates['zip_code'] as String? ?? '').trim();
 
       // address1 (apt/suite) remains user-entered as Google doesn't parse it separately
       final address1 = address1Controller.text;
+
+      // Use validated values if available, otherwise use user-entered values
+      final finalAddress = validatedAddress.isNotEmpty ? validatedAddress : addressController.text;
+      final finalCity = validatedCity.isNotEmpty ? validatedCity : selectedCity!.name;
+      final finalState = validatedState.isNotEmpty ? validatedState : selectedState!.isoCode;
+      final finalZipCode = validatedZipCode.isNotEmpty ? validatedZipCode : zipcodeController.text;
+
+      debugPrint('Final profile data:');
+      debugPrint('  address: $finalAddress');
+      debugPrint('  address1: $address1');
+      debugPrint('  city: $finalCity');
+      debugPrint('  state: $finalState');
+      debugPrint('  zip_code: $finalZipCode');
 
       await UserService.createProfile(
         firstNameController.text,
         lastNameController.text,
         phoneNumber.completeNumber,
-        validatedAddress,
+        finalAddress,
         address1,
-        validatedCity.isNotEmpty ? validatedCity : selectedCity!.name,
-        validatedState.isNotEmpty ? validatedState : selectedState!.isoCode,
+        finalCity,
+        finalState,
         selectedCountryCode!,
-        validatedZipCode.isNotEmpty ? validatedZipCode : zipcodeController.text,
+        finalZipCode,
         coordinates['full_address'] as String,
         coordinates['latitude'] as double,
         coordinates['longitude'] as double,
