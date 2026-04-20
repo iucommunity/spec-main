@@ -187,20 +187,57 @@ const joinOnlineEvent = onCall(
         }
         const userData = userDoc.data();
 
-        // Validate and sanitize user data (ensure they're strings, not arrays)
-        const avatarUrl = typeof userData.avatar_url === 'string' ? userData.avatar_url : "";
-        const firstName = typeof userData.first_name === 'string' ? userData.first_name : "";
+        logger.info(`📋 User data retrieved for ${userId}:`, {
+          avatar_url_type: typeof userData.avatar_url,
+          avatar_url_value: userData.avatar_url,
+          first_name_type: typeof userData.first_name,
+          first_name_value: userData.first_name,
+          all_fields: Object.keys(userData),
+        });
+
+        // Validate and sanitize user data (ensure they're strings, not arrays or objects)
+        let avatarUrl = "";
+        let firstName = "";
+
+        if (typeof userData.avatar_url === 'string') {
+          avatarUrl = userData.avatar_url;
+        } else if (userData.avatar_url && typeof userData.avatar_url === 'object') {
+          logger.warn(`⚠️ avatar_url is an object/array, skipping:`, userData.avatar_url);
+          avatarUrl = "";
+        }
+
+        if (typeof userData.first_name === 'string') {
+          firstName = userData.first_name;
+        } else if (userData.first_name && typeof userData.first_name === 'object') {
+          logger.warn(`⚠️ first_name is an object/array, skipping:`, userData.first_name);
+          firstName = "";
+        }
+
+        logger.info(`✅ Sanitized attendee data:`, {
+          id: userId,
+          avatar_url: avatarUrl,
+          first_name: firstName,
+        });
+
+        const attendeeObject = {
+          id: userId,
+          avatar_url: avatarUrl,
+          first_name: firstName,
+        };
+
+        logger.info(`🔄 About to update event with:`, {
+          attendeeObject: attendeeObject,
+          attendeeIds: [userId],
+        });
 
         // Add user to event attendees
         await eventDoc.ref.update({
           attendee_count: FieldValue.increment(1),
-          recent_attendees: FieldValue.arrayUnion([{
-            id: userId,
-            avatar_url: avatarUrl,
-            first_name: firstName,
-          }]),
+          recent_attendees: FieldValue.arrayUnion([attendeeObject]),
           attendee_ids: FieldValue.arrayUnion([userId]),
         });
+
+        logger.info(`✨ Successfully updated event document`);
 
         // Add user to live stream allowed_users if stream is active
         try {
@@ -224,7 +261,12 @@ const joinOnlineEvent = onCall(
         logger.info(`User ${userId} joined online event ${eventId}`);
         return {success: true, message: "Successfully joined event"};
       } catch (err) {
-        logger.error(`Error joining online event: ${err.message}`);
+        logger.error(`❌ Error joining online event:`, {
+          message: err.message,
+          code: err.code,
+          stack: err.stack,
+          toString: err.toString(),
+        });
         if (err instanceof HttpsError) throw err;
         throw new HttpsError("internal", "Failed to join event");
       }
