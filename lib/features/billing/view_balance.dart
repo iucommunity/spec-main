@@ -9,9 +9,29 @@ import 'package:spectraven/core/services/firebase_service.dart';
 import 'package:spectraven/features/billing/usdc_balance_widget.dart';
 import 'package:reown_appkit/reown_appkit.dart';
 
-class BillingPage extends StatelessWidget {
+class BillingPage extends StatefulWidget {
   const BillingPage({super.key});
-  final double balance = 0;
+
+  @override
+  State<BillingPage> createState() => _BillingPageState();
+}
+
+class _BillingPageState extends State<BillingPage> {
+  late bool _hasStripeAccount;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkStripeAccount();
+  }
+
+  Future<void> _checkStripeAccount() async {
+    final hasAccount = await FirebaseService.checkAccountCreated();
+    setState(() {
+      _hasStripeAccount = hasAccount;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
@@ -163,6 +183,8 @@ class BillingPage extends StatelessWidget {
 
                             if (action == "OK") {
                               AppHelper.showAccountOnboardingPage(context);
+                              // Refresh the button state after account creation
+                              await _checkStripeAccount();
                             }
 
                             return;
@@ -178,14 +200,14 @@ class BillingPage extends StatelessWidget {
                             borderRadius: BorderRadius.circular(AppRadii.md),
                             boxShadow: AppEffects.glowShadow,
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(IconlyLight.wallet, color: Colors.white, size: 20),
-                              SizedBox(width: 10),
+                              const SizedBox(width: 10),
                               Text(
-                                'View Stripe Account',
-                                style: TextStyle(
+                                _hasStripeAccount ? 'View Stripe Account' : 'Connect Stripe Account',
+                                style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.white,
