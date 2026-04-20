@@ -552,8 +552,7 @@ const onEventUpdate = onDocumentUpdated(
         const fcmUsers = [];
 
         // Sync event dates to related bookings & notify stakeholders
-        // Skip notifications for online events (they have different lifecycle)
-        if (datesChanged && !after.is_online) {
+        if (datesChanged) {
           const bookingDocs = await db
               .collection("bookings")
               .where("event_id", "==", eventId)
@@ -565,63 +564,51 @@ const onEventUpdate = onDocumentUpdated(
             batch.update(doc.ref, updates);
           });
 
-          // Format date info for notifications
+          // Format date info for notifications (needed for both online and offline)
           const formatTs = (ts) => ts ? new Date(ts.seconds * 1000).toLocaleString("en-US", {
             month: "short", day: "numeric", year: "numeric",
             hour: "numeric", minute: "2-digit",
           }) : "N/A";
           const newStart = formatTs(after.start);
           const newEnd = formatTs(after.end);
-
-          // Unique suffix so each date change creates a NEW notification
           const ts = Date.now();
 
-          // Notify ticket buyers or invited attendees — reuse already-fetched docs
-          const notifiedIds = new Set();
-          if (after.visibility === "private") {
-            docs.forEach((doc) => {
-              const guestId = doc.data().contact_id || doc.data().user_id;
-              if (guestId && guestId !== after.user_id) notifiedIds.add(guestId);
-            });
-          } else {
-            docs.forEach((doc) => {
-              const buyerId = doc.ref.parent.parent.id;
-              if (buyerId && buyerId !== after.user_id) notifiedIds.add(buyerId);
-            });
+          // Skip attendee notifications for online events (they have different lifecycle)
+          if (!after.is_online) {
+            // Notify ticket buyers or invited attendees — reuse already-fetched docs
+            const notifiedIds = new Set();
+            if (after.visibility === "private") {
+              docs.forEach((doc) => {
+                const guestId = doc.data().contact_id || doc.data().user_id;
+                if (guestId && guestId !== after.user_id) notifiedIds.add(guestId);
+              });
+            } else {
+              docs.forEach((doc) => {
+                const buyerId = doc.ref.parent.parent.id;
+                if (buyerId && buyerId !== after.user_id) notifiedIds.add(buyerId);
+              });
+            }
+
+            for (const userId of notifiedIds) {
+              const notifRef = db.collection("users").doc(userId)
+                  .collection("notifications").doc(`event_date_changed_${eventId}_${ts}`);
+              batch.set(notifRef, {
+                created_at: FieldValue.serverTimestamp(),
+                read: false,
+                type: "event_date_changed",
+                message: `'${after.name}' has new dates: ${newStart} – ${newEnd}`,
+                data: {
+                  event_id: eventId,
+                  event_name: after.name,
+                  new_start: after.start,
+                  new_end: after.end,
+                },
+              });
+              fcmUsers.push({userId, type: "attendee"});
+            }
           }
 
-          for (const userId of notifiedIds) {
-            const notifRef = db.collection("users").doc(userId)
-                .collection("notifications").doc(`event_date_changed_${eventId}_${ts}`);
-            batch.set(notifRef, {
-              created_at: FieldValue.serverTimestamp(),
-              read: false,
-              type: "event_date_changed",
-              message: `'${after.name}' has new dates: ${newStart} – ${newEnd}`,
-              data: {
-                event_id: eventId,
-                event_name: after.name,
-                new_start: after.start,
-                new_end: after.end,
-              },
-            });
-            fcmUsers.push({userId, type: "attendee"});
-          }
-        } else if (datesChanged && after.is_online) {
-          // For online events, still update bookings but skip date change notifications
-          const bookingDocs = await db
-              .collection("bookings")
-              .where("event_id", "==", eventId)
-              .get();
-          bookingDocs.forEach((doc) => {
-            const updates = {};
-            if (after.start) updates.event_date = after.start;
-            if (after.end) updates.event_end_date = after.end;
-            batch.update(doc.ref, updates);
-          });
-        }
-
-          // Notify vendors of booked services about date change
+          // Notify vendors of booked services about date change (for all event types)
           const notifiedVendors = new Set();
           bookingDocs.forEach((doc) => {
             const vendorId = doc.data().vendor_id;
