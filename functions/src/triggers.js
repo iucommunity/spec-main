@@ -552,7 +552,8 @@ const onEventUpdate = onDocumentUpdated(
         const fcmUsers = [];
 
         // Sync event dates to related bookings & notify stakeholders
-        if (datesChanged) {
+        // Skip notifications for online events (they have different lifecycle)
+        if (datesChanged && !after.is_online) {
           const bookingDocs = await db
               .collection("bookings")
               .where("event_id", "==", eventId)
@@ -606,6 +607,19 @@ const onEventUpdate = onDocumentUpdated(
             });
             fcmUsers.push({userId, type: "attendee"});
           }
+        } else if (datesChanged && after.is_online) {
+          // For online events, still update bookings but skip date change notifications
+          const bookingDocs = await db
+              .collection("bookings")
+              .where("event_id", "==", eventId)
+              .get();
+          bookingDocs.forEach((doc) => {
+            const updates = {};
+            if (after.start) updates.event_date = after.start;
+            if (after.end) updates.event_end_date = after.end;
+            batch.update(doc.ref, updates);
+          });
+        }
 
           // Notify vendors of booked services about date change
           const notifiedVendors = new Set();

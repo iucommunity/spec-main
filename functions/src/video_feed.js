@@ -453,20 +453,21 @@ const stopLiveStreaming = onCall(
           },
         });
 
-        // Create feedback rating notification
-        const feedbackRef = db
+        // Create review rating notification (same as offline events)
+        const reviewRef = db
             .collection("users")
             .doc(attendeeId)
             .collection("notifications")
-            .doc(`event_feedback_${eventId}`);
-        batch.set(feedbackRef, {
+            .doc(`event_review_${eventId}_${attendeeId}`);
+        batch.set(reviewRef, {
           created_at: FieldValue.serverTimestamp(),
           read: false,
-          type: "event_feedback",
-          message: `Please rate your experience for '${eventData.name}'`,
+          type: "event_review",
+          message: `How was '${eventData.name}'? Leave a review!`,
           data: {
             event_id: eventId,
             event_name: eventData.name,
+            organizer_id: eventData.user_id,
           },
         });
       }

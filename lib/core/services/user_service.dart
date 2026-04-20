@@ -79,14 +79,20 @@ class UserService {
       avatarUrl = await ref.getDownloadURL();
     }
     try {
+      // Use validated address components from Google's Geocoding API
+      final validatedAddress = coordinates['address'] as String;
+      final validatedCity = coordinates['city'] as String;
+      final validatedState = coordinates['state'] as String;
+      final validatedZipCode = coordinates['zip_code'] as String;
+
       await FirebaseFunctions.instance.httpsCallable('updateProfile').call({
         'first_name': firstName,
         'last_name': lastName,
-        'address': address,
+        'address': validatedAddress.isNotEmpty ? validatedAddress : address,
         'address1': address1,
-        'city': city ?? '',
-        'state': state,
-        'zip_code': zipCode,
+        'city': validatedCity.isNotEmpty ? validatedCity : (city ?? ''),
+        'state': validatedState.isNotEmpty ? validatedState : state,
+        'zip_code': validatedZipCode.isNotEmpty ? validatedZipCode : zipCode,
         'full_address': coordinates['full_address'] as String,
         'latitude': coordinates['latitude'] as double,
         'longitude': coordinates['longitude'] as double,
@@ -94,11 +100,11 @@ class UserService {
       });
       AuthService.meDetail?.firstName = firstName;
       AuthService.meDetail?.lastName = lastName;
-      AuthService.meDetail?.address = address;
+      AuthService.meDetail?.address = validatedAddress.isNotEmpty ? validatedAddress : address;
       AuthService.meDetail?.address1 = address1;
-      AuthService.meDetail?.city = city;
-      AuthService.meDetail?.state = state;
-      AuthService.meDetail?.zipCode = zipCode;
+      AuthService.meDetail?.city = validatedCity.isNotEmpty ? validatedCity : city;
+      AuthService.meDetail?.state = validatedState.isNotEmpty ? validatedState : state;
+      AuthService.meDetail?.zipCode = validatedZipCode.isNotEmpty ? validatedZipCode : zipCode;
       AuthService.meDetail?.avatarUrl = avatarUrl;
 
       AuthService.meDetail?.latitude = coordinates['latitude'] as double;

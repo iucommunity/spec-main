@@ -111,16 +111,26 @@ mixin DetailMixin on State<ProfileCompletePage> {
       // the Cloud Function, which requires it.
       await AuthService.me?.reload();
       await AuthService.me?.getIdToken(true);
+
+      // Use validated address components from Google's Geocoding API
+      final validatedAddress = coordinates['address'] as String;
+      final validatedCity = coordinates['city'] as String;
+      final validatedState = coordinates['state'] as String;
+      final validatedZipCode = coordinates['zip_code'] as String;
+
+      // address1 (apt/suite) remains user-entered as Google doesn't parse it separately
+      final address1 = address1Controller.text;
+
       await UserService.createProfile(
         firstNameController.text,
         lastNameController.text,
         phoneNumber.completeNumber,
-        addressController.text,
-        address1Controller.text,
-        selectedCity!.name,
-        selectedState!.isoCode,
+        validatedAddress,
+        address1,
+        validatedCity.isNotEmpty ? validatedCity : selectedCity!.name,
+        validatedState.isNotEmpty ? validatedState : selectedState!.isoCode,
         selectedCountryCode!,
-        zipcodeController.text,
+        validatedZipCode.isNotEmpty ? validatedZipCode : zipcodeController.text,
         coordinates['full_address'] as String,
         coordinates['latitude'] as double,
         coordinates['longitude'] as double,

@@ -18,10 +18,49 @@ class LocationService {
       if (results.isNotEmpty) {
         final location = results[0]['geometry']['location'];
         final fullAddress = results[0]['formatted_address'];
+        final addressComponents = results[0]['address_components'] as List;
+
+        // Extract validated address components from Google's response
+        // Note: address1 (apartment/suite) is not validated by Google and should remain user-entered
+        String streetAddress = '';
+        String city = '';
+        String state = '';
+        String zipCode = '';
+
+        for (var component in addressComponents) {
+          final types = List<String>.from(component['types']);
+          final longName = component['long_name'];
+
+          if (types.contains('street_number') || types.contains('route')) {
+            // Combine street number and route for full street address
+            if (streetAddress.isEmpty) {
+              streetAddress = longName;
+            } else {
+              streetAddress = '$streetAddress $longName';
+            }
+          }
+
+          if (types.contains('locality')) {
+            city = longName;
+          }
+
+          if (types.contains('administrative_area_level_1')) {
+            state = component['short_name']; // Use short form (e.g., "CA" not "California")
+          }
+
+          if (types.contains('postal_code')) {
+            zipCode = longName;
+          }
+        }
+
         return {
           'latitude': location['lat'],
           'longitude': location['lng'],
           'full_address': fullAddress,
+          'address': streetAddress,
+          'city': city,
+          'state': state,
+          'zip_code': zipCode,
         };
       } else {
         return null;
