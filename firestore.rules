@@ -75,9 +75,9 @@ service cloud.firestore {
       );
 
       // ✅ ADDED: Allow attendees to join online events (free and paid)
-      // Only allows updating attendee_count and recent_attendees
+      // Only allows updating attendee_count, recent_attendees, and attendee_ids
       allow update: if request.auth != null &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendee_count', 'recent_attendees']);
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendee_count', 'recent_attendees', 'attendee_ids']);
 
       // Organizer can edit event details (name, description, dates, etc.)
       allow update: if canReadData() &&
