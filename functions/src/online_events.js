@@ -187,13 +187,17 @@ const joinOnlineEvent = onCall(
         }
         const userData = userDoc.data();
 
+        // Validate and sanitize user data (ensure they're strings, not arrays)
+        const avatarUrl = typeof userData.avatar_url === 'string' ? userData.avatar_url : "";
+        const firstName = typeof userData.first_name === 'string' ? userData.first_name : "";
+
         // Add user to event attendees
         await eventDoc.ref.update({
           attendee_count: FieldValue.increment(1),
           recent_attendees: FieldValue.arrayUnion([{
             id: userId,
-            avatar_url: userData.avatar_url || "",
-            first_name: userData.first_name || "",
+            avatar_url: avatarUrl,
+            first_name: firstName,
           }]),
           attendee_ids: FieldValue.arrayUnion([userId]),
         });
