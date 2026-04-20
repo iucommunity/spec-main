@@ -74,10 +74,9 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid))
       );
 
-      // ✅ ADDED: Allow attendees to join online events (free and paid)
-      // Only allows updating attendee_count, recent_attendees, and attendee_ids
-      allow update: if request.auth != null &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendee_count', 'recent_attendees', 'attendee_ids']);
+      // Attendee updates must go through joinOnlineEvent Cloud Function
+      // Cloud Function has admin privileges and bypasses this rule
+      // This rule intentionally blocks direct client-side writes for security
 
       // Organizer can edit event details (name, description, dates, etc.)
       allow update: if canReadData() &&

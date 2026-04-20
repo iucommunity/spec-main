@@ -121,6 +121,120 @@ async function sendFCMNotificationToMultiple(userIds, notificationTitle, notific
   }
 }
 
+/**
+ * Join online event with server-side validation
+ * Validates: ticket ownership (paid), attendee limit (free), event status, prevents duplicates
+ * Called from: browse_event_page.dart _onAttendOnline()
+ */
+const joinOnlineEvent = onCall(
+    {/* enforceAppCheck: true */},
+    withAuth(async (req) => {
+      const {eventId} = req.data;
+      const userId = req.auth.uid;
+
+      const schema = z.object({
+        eventId: z.string().nonempty(),
+      });
+
+      try {
+        schema.parse(req.data);
+      } catch (e) {
+        throw new InvalidArgumentError();
+      }
+
+      try {
+        const eventDoc = await db.collection("events").doc(eventId).get();
+        if (!eventDoc.exists) {
+          throw new HttpsError("not-found", "Event not found");
+        }
+
+        const eventData = eventDoc.data();
+
+        // Validate: event is online
+        if (!eventData.is_online) {
+          throw new HttpsError("failed-precondition", "This is not an online event");
+        }
+
+        // Validate: event status is 'live' (streaming)
+        if (eventData.status !== 'live') {
+          throw new HttpsError("failed-precondition", "Event has not started yet");
+        }
+
+        // Validate: user not already attending
+        const isAlreadyAttendee = eventData.recent_attendees?.some(a => a.id === userId);
+        if (isAlreadyAttendee) {
+          return {success: true, message: "Already joined"};
+        }
+
+        // PAID EVENT: Verify user has a valid ticket
+        if (eventData.pay_type !== "Free") {
+          const ticketSnap = await db
+              .collectionGroup("tickets")
+              .where("event.id", "==", eventId)
+              .where("user_id", "==", userId)
+              .limit(1)
+              .get();
+
+          if (ticketSnap.empty) {
+            throw new HttpsError("permission-denied", "You do not have a ticket for this event");
+          }
+        }
+
+        // FREE EVENT: Check 100 attendee limit
+        if (eventData.pay_type === "Free" && eventData.attendee_count >= 100) {
+          throw new HttpsError("resource-exhausted", "This event has reached its 100 attendee limit");
+        }
+
+        // Get fresh user data from database (not client-side cache)
+        const userDoc = await db.collection("users").doc(userId).get();
+        if (!userDoc.exists) {
+          throw new HttpsError("not-found", "User not found");
+        }
+        const userData = userDoc.data();
+
+        // Create attendee object with validated data
+        const attendeeObject = {
+          id: userId,
+          avatar_url: userData.avatar_url || "",
+          first_name: userData.first_name || "",
+        };
+
+        // Add user to event attendees
+        await eventDoc.ref.update({
+          attendee_count: FieldValue.increment(1),
+          recent_attendees: FieldValue.arrayUnion([attendeeObject]),
+          attendee_ids: FieldValue.arrayUnion([userId]),
+        });
+
+        logger.info(`User ${userId} joined online event ${eventId}`);
+
+        // Add user to live stream allowed_users if stream is active
+        try {
+          const liveStreamSnap = await db
+              .collection("events")
+              .doc(eventId)
+              .collection("live_streams")
+              .where("status", "==", "live")
+              .limit(1)
+              .get();
+
+          if (!liveStreamSnap.empty) {
+            await liveStreamSnap.docs[0].ref.update({
+              allowed_users: FieldValue.arrayUnion([userId]),
+            });
+          }
+        } catch (e) {
+          logger.warn(`Failed to update live stream allowed_users: ${e.message}`);
+        }
+
+        return {success: true, message: "Successfully joined event"};
+      } catch (err) {
+        logger.error(`Error joining online event:`, err);
+        if (err instanceof HttpsError) throw err;
+        throw new HttpsError("internal", "Failed to join event");
+      }
+    }),
+);
 
 /**
  * Notify organizer when an attendee joins an online event
@@ -360,6 +474,7 @@ const sendEventStartingSoon = onSchedule(
 );
 
 module.exports = {
+  joinOnlineEvent,
   notifyAttendeeJoined,
   notifyLiveStreamStarted,
   sendGoLiveReminder,

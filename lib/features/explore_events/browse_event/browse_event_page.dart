@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
@@ -577,62 +578,55 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
   Future<void> _onAttendOnline(EventModel event) async {
     final uid = AuthService.me!.uid;
 
-    // For all online events, add user to attendees if not already
-    if (!event.recentAttendees.any((a) => a.id == uid)) {
-      // For free events, check 100 attendee limit
-      if (event.payType == 'Free' && event.attendeeCount >= 100) {
-        AppHelper.showAlert(
-          context: context,
-          content: 'This event has reached its 100 attendee limit.',
-        );
-        return;
-      }
+    AppHelper.setShowLoading(true);
 
+    try {
+      // Call joinOnlineEvent Cloud Function with server-side validation
+      await FirebaseFunctions.instance
+          .httpsCallable('joinOnlineEvent')
+          .call({
+        'eventId': event.id,
+      });
+
+      // Notify organizer that attendee joined
       try {
-        await FirebaseFirestore.instance
-            .collection('events')
-            .doc(event.id)
-            .update({
-          'attendee_count': FieldValue.increment(1),
-          'recent_attendees': FieldValue.arrayUnion([
-            {
-              'id': uid,
-              'avatar_url': AuthService.meDetail?.avatarUrl ?? '',
-              'first_name': AuthService.meDetail?.firstName ?? '',
-            }
-          ]),
-          'attendee_ids': FieldValue.arrayUnion([uid]),
+        await FirebaseFunctions.instance
+            .httpsCallable('notifyAttendeeJoined')
+            .call({
+          'eventId': event.id,
+          'attendeeId': uid,
+          'attendeeName': AuthService.meDetail?.firstName ?? 'Guest',
         });
-
-        // If there's an active live stream, add user to its allowed_users
-        try {
-          final liveVideoSnap = await FirebaseFirestore.instance
-              .collection('videos')
-              .where('event_id', isEqualTo: event.id)
-              .where('is_live', isEqualTo: true)
-              .limit(1)
-              .get();
-
-          if (liveVideoSnap.docs.isNotEmpty) {
-            await liveVideoSnap.docs.first.reference.update({
-              'allowed_users': FieldValue.arrayUnion([uid]),
-            });
-          }
-        } catch (e) {
-          debugPrint('⚠️ Failed to update live stream allowed_users: $e');
-        }
-
-        // Navigate to live stream viewer
-        if (!mounted) return;
-        context.push('/online_event_live/${event.id}');
       } catch (e) {
-        if (!mounted) return;
-        AppHelper.showAlert(
-          context: context,
-          content: 'Failed to join event. Please try again.',
-        );
-        debugPrint('Error joining event: $e');
+        debugPrint('⚠️ Failed to send attendee joined notification: $e');
       }
+
+      AppHelper.setShowLoading(false);
+
+      // Navigate to live stream viewer
+      if (!mounted) return;
+      context.push('/online_event_live/${event.id}');
+    } catch (e) {
+      AppHelper.setShowLoading(false);
+
+      if (!mounted) return;
+      String errorMessage = 'Failed to join event';
+
+      if (e.toString().contains('resource-exhausted')) {
+        errorMessage = 'This event has reached its 100 attendee limit.';
+      } else if (e.toString().contains('permission-denied')) {
+        errorMessage = 'You do not have a ticket for this event.';
+      } else if (e.toString().contains('failed-precondition')) {
+        errorMessage = 'Event has not started yet.';
+      } else if (e.toString().contains('not-found')) {
+        errorMessage = 'Event not found.';
+      }
+
+      AppHelper.showAlert(
+        context: context,
+        content: errorMessage,
+      );
+      debugPrint('Error joining event: $e');
     }
   }
 
