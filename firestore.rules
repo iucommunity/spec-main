@@ -117,7 +117,6 @@ service cloud.firestore {
 
         function canViewLiveStream() {
           let isOrganizer = request.auth.uid == resource.data.organizer_id;
-          let hasInvitation = exists(/databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid));
 
           let eventData = get(/databases/$(database)/documents/events/$(eventId)).data;
           let isPublicFreeEvent = eventData.visibility == 'public' && eventData.pay_type == 'Free';
@@ -129,11 +128,23 @@ service cloud.firestore {
           let attendeeIds = eventData.attendee_ids != null ? eventData.attendee_ids : [];
           let isInAttendeeIds = request.auth.uid in attendeeIds;
 
+          // Fallback for backward compatibility: check recent_attendees if attendee_ids missing
+          let recentAttendees = eventData.recent_attendees != null ? eventData.recent_attendees : [];
+          let isInRecentAttendees = recentAttendees.any(a => a.id == request.auth.uid);
+
+          // PRIVATE EVENTS: Check invitation exists AND status is 'Attending'
+          let hasAcceptedInvitation = false;
+          let invitationRef = /databases/$(database)/documents/events/$(eventId)/invitations/$(request.auth.uid);
+          if (exists(invitationRef)) {
+            let invData = get(invitationRef).data;
+            hasAcceptedInvitation = invData.get('attending_status', null) == 'Attending';
+          }
+
           return canReadData() && (
             isOrganizer ||
-            hasInvitation ||
-            (isPublicFreeEvent && isIn100Attendees) ||
-            (isPublicPaidEvent && isInAttendeeIds)
+            hasAcceptedInvitation ||
+            (isPublicFreeEvent && isIn100Attendees && (isInAttendeeIds || isInRecentAttendees)) ||
+            (isPublicPaidEvent && (isInAttendeeIds || isInRecentAttendees))
           );
         }
 

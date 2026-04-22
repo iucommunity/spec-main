@@ -467,7 +467,8 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                       buttonText: "Join Event",
                       onPressed: () {
                         if (event.status == 'live') {
-                          context.push('/online_event_live/${event.id}');
+                          // Call joinOnlineEvent Cloud Function to ensure proper tracking & validation
+                          _onAttendOnline(event);
                         } else {
                           _showEventNotStartedAlert(event);
                         }

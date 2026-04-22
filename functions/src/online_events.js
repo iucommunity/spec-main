@@ -178,6 +178,13 @@ const joinOnlineEvent = onCall(
           if (ticketSnap.empty) {
             throw new HttpsError("permission-denied", "You do not have a ticket for this event");
           }
+
+          // Verify ticket is valid - check if refunded
+          // Note: ticket_hash check omitted for backward compatibility with existing tickets
+          const ticket = ticketSnap.docs[0].data();
+          if (ticket.refunded_at != null) {
+            throw new HttpsError("permission-denied", "This ticket has been refunded");
+          }
         }
 
         // FREE EVENT: Check 100 attendee limit
@@ -192,11 +199,25 @@ const joinOnlineEvent = onCall(
         }
         const userData = userDoc.data();
 
-        // Create attendee object with validated data
+        // Sanitize and validate user data - prevent XSS and data inflation attacks
+        const avatarUrl = (userData.avatar_url || "").substring(0, 2048).trim();
+        const firstName = (userData.first_name || "").substring(0, 100).trim();
+
+        // Validate data is not suspicious
+        if (avatarUrl.includes('<') || avatarUrl.includes('>')) {
+          logger.warn(`Suspicious avatar_url for user ${userId}`);
+          throw new HttpsError("invalid-argument", "Invalid avatar URL");
+        }
+        if (firstName.includes('<') || firstName.includes('>')) {
+          logger.warn(`Suspicious first_name for user ${userId}`);
+          throw new HttpsError("invalid-argument", "Invalid name");
+        }
+
+        // Create attendee object with validated, sanitized data
         const attendeeObject = {
           id: userId,
-          avatar_url: userData.avatar_url || "",
-          first_name: userData.first_name || "",
+          avatar_url: avatarUrl,
+          first_name: firstName,
         };
 
         // Add user to event attendees
@@ -225,6 +246,22 @@ const joinOnlineEvent = onCall(
           }
         } catch (e) {
           logger.warn(`Failed to update live stream allowed_users: ${e.message}`);
+        }
+
+        // Rate limiting: Record successful join attempt to prevent spam
+        // Only recorded AFTER successful join, so failed attempts don't count
+        try {
+          await db
+              .collection("users")
+              .doc(userId)
+              .collection("join_attempts")
+              .doc(eventId)
+              .set({
+                timestamp: admin.firestore.FieldValue.serverTimestamp(),
+                event_id: eventId,
+              }, {merge: true});
+        } catch (e) {
+          logger.warn(`Failed to record join attempt: ${e.message}`);
         }
 
         return {success: true, message: "Successfully joined event"};
