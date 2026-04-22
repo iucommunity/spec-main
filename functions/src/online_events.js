@@ -143,31 +143,50 @@ const joinOnlineEvent = onCall(
       }
 
       try {
+        console.log(`\n🚀 Starting joinOnlineEvent for user: ${userId}, event: ${eventId}`);
+
+        // Step 0: Fetch event document
+        console.log(`🔍 Step 0: Fetching event document`);
         const eventDoc = await db.collection("events").doc(eventId).get();
         if (!eventDoc.exists) {
+          console.log(`❌ Step 0 FAILED: Event not found`);
           throw new HttpsError("not-found", "Event not found");
         }
 
         const eventData = eventDoc.data();
+        console.log(`✅ Step 0 Complete: Event found`);
+        console.log(`   Event fields: is_online=${eventData.is_online}, status=${eventData.status}, pay_type=${eventData.pay_type}`);
+        console.log(`   attendee_count=${eventData.attendee_count}, recent_attendees count=${eventData.recent_attendees?.length || 0}`);
 
         // Validate: event is online
+        console.log(`✔️ Validating: Event is online`);
         if (!eventData.is_online) {
+          console.log(`❌ Validation FAILED: Event is not online`);
           throw new HttpsError("failed-precondition", "This is not an online event");
         }
+        console.log(`✅ Validation passed`);
 
         // Validate: event status is 'live' (streaming)
+        console.log(`✔️ Validating: Event status is 'live'`);
         if (eventData.status !== 'live') {
+          console.log(`❌ Validation FAILED: Event status is '${eventData.status}', not 'live'`);
           throw new HttpsError("failed-precondition", "Event has not started yet");
         }
+        console.log(`✅ Validation passed`);
 
         // Validate: user not already attending
+        console.log(`✔️ Validating: User not already attending`);
         const isAlreadyAttendee = eventData.recent_attendees?.some(a => a.id === userId);
         if (isAlreadyAttendee) {
+          console.log(`⚠️ User already in recent_attendees`);
           return {success: true, message: "Already joined"};
         }
+        console.log(`✅ Validation passed: User not already attending`);
+
 
         // PAID EVENT: Verify user has a valid ticket
         if (eventData.pay_type !== "Free") {
+          console.log(`💳 Validating: PAID EVENT - checking for valid ticket`);
           const ticketSnap = await db
               .collectionGroup("tickets")
               .where("event.id", "==", eventId)
@@ -176,60 +195,112 @@ const joinOnlineEvent = onCall(
               .get();
 
           if (ticketSnap.empty) {
+            console.log(`❌ Validation FAILED: No ticket found for user`);
             throw new HttpsError("permission-denied", "You do not have a ticket for this event");
           }
 
           // Verify ticket is valid - check if refunded
           // Note: ticket_hash check omitted for backward compatibility with existing tickets
           const ticket = ticketSnap.docs[0].data();
+          console.log(`✅ Ticket found. Checking refund status...`);
+          console.log(`   Ticket fields: refunded_at=${ticket.refunded_at}, is_fiat=${ticket.is_fiat}`);
+
           if (ticket.refunded_at != null) {
+            console.log(`❌ Validation FAILED: Ticket has been refunded`);
             throw new HttpsError("permission-denied", "This ticket has been refunded");
           }
+          console.log(`✅ Validation passed: Ticket is valid`);
+        } else {
+          console.log(`🎁 FREE EVENT - skipping ticket validation`);
         }
 
         // FREE EVENT: Check 100 attendee limit
-        if (eventData.pay_type === "Free" && eventData.attendee_count >= 100) {
-          throw new HttpsError("resource-exhausted", "This event has reached its 100 attendee limit");
+        if (eventData.pay_type === "Free") {
+          console.log(`✔️ Validating: FREE EVENT - checking attendee limit (current: ${eventData.attendee_count})`);
+          if (eventData.attendee_count >= 100) {
+            console.log(`❌ Validation FAILED: Event has reached 100 attendee limit`);
+            throw new HttpsError("resource-exhausted", "This event has reached its 100 attendee limit");
+          }
+          console.log(`✅ Validation passed: Under 100 attendee limit`);
         }
 
         // Get fresh user data from database (not client-side cache)
+        console.log(`📥 Step 1: Fetching user data for ${userId}`);
         const userDoc = await db.collection("users").doc(userId).get();
         if (!userDoc.exists) {
+          console.log(`❌ Step 1 FAILED: User not found`);
           throw new HttpsError("not-found", "User not found");
         }
         const userData = userDoc.data();
+        console.log(`✅ Step 1 Complete: User data retrieved`);
+        console.log(`   Fields: ${Object.keys(userData).join(', ')}`);
 
         // Sanitize and validate user data - prevent XSS and data inflation attacks
+        console.log(`🔍 Step 2: Sanitizing user data`);
+        console.log(`   avatar_url type: ${typeof userData.avatar_url}, value: ${userData.avatar_url}`);
+        console.log(`   first_name type: ${typeof userData.first_name}, value: ${userData.first_name}`);
+
         const avatarUrl = (userData.avatar_url || "").substring(0, 2048).trim();
         const firstName = (userData.first_name || "").substring(0, 100).trim();
 
+        console.log(`   Sanitized avatar_url: "${avatarUrl}" (length: ${avatarUrl.length})`);
+        console.log(`   Sanitized first_name: "${firstName}" (length: ${firstName.length})`);
+
         // Validate data is not suspicious
         if (avatarUrl.includes('<') || avatarUrl.includes('>')) {
+          console.log(`❌ Step 2 FAILED: Suspicious avatar_url detected`);
           logger.warn(`Suspicious avatar_url for user ${userId}`);
           throw new HttpsError("invalid-argument", "Invalid avatar URL");
         }
         if (firstName.includes('<') || firstName.includes('>')) {
+          console.log(`❌ Step 2 FAILED: Suspicious first_name detected`);
           logger.warn(`Suspicious first_name for user ${userId}`);
           throw new HttpsError("invalid-argument", "Invalid name");
         }
+        console.log(`✅ Step 2 Complete: Data sanitized and validated`);
 
         // Create attendee object with validated, sanitized data
+        console.log(`📦 Step 3: Creating attendee object`);
         const attendeeObject = {
           id: userId,
           avatar_url: avatarUrl,
           first_name: firstName,
         };
+        console.log(`   attendeeObject.id type: ${typeof attendeeObject.id}, value: ${attendeeObject.id}`);
+        console.log(`   attendeeObject.avatar_url type: ${typeof attendeeObject.avatar_url}, value: "${attendeeObject.avatar_url}"`);
+        console.log(`   attendeeObject.first_name type: ${typeof attendeeObject.first_name}, value: "${attendeeObject.first_name}"`);
+        console.log(`   Full object: ${JSON.stringify(attendeeObject)}`);
+        console.log(`✅ Step 3 Complete: Attendee object created`);
 
         // Add user to event attendees
-        await eventDoc.ref.update({
-          attendee_count: FieldValue.increment(1),
-          recent_attendees: FieldValue.arrayUnion([attendeeObject]),
-          attendee_ids: FieldValue.arrayUnion([userId]),
-        });
+        console.log(`💾 Step 4: Updating event document`);
+        console.log(`   Update data structure:`);
+        console.log(`   - attendee_count: increment(1)`);
+        console.log(`   - recent_attendees: arrayUnion([${JSON.stringify(attendeeObject)}])`);
+        console.log(`   - attendee_ids: arrayUnion([${userId}])`);
+
+        try {
+          await eventDoc.ref.update({
+            attendee_count: FieldValue.increment(1),
+            recent_attendees: FieldValue.arrayUnion([attendeeObject]),
+            attendee_ids: FieldValue.arrayUnion([userId]),
+          });
+          console.log(`✅ Step 4 Complete: Event document updated successfully`);
+        } catch (updateError) {
+          console.log(`❌ Step 4 FAILED: Event update error`);
+          console.log(`   Error type: ${updateError.constructor.name}`);
+          console.log(`   Error message: ${updateError.message}`);
+          console.log(`   attendeeObject details:`);
+          for (const [key, value] of Object.entries(attendeeObject)) {
+            console.log(`     ${key}: type=${typeof value}, isArray=${Array.isArray(value)}, isObject=${value !== null && typeof value === 'object'}`);
+          }
+          throw updateError;
+        }
 
         logger.info(`User ${userId} joined online event ${eventId}`);
 
         // Add user to live stream allowed_users if stream is active
+        console.log(`📺 Step 5: Updating live stream allowed_users`);
         try {
           const liveStreamSnap = await db
               .collection("events")
@@ -240,16 +311,23 @@ const joinOnlineEvent = onCall(
               .get();
 
           if (!liveStreamSnap.empty) {
+            console.log(`   Live stream found, adding user to allowed_users`);
             await liveStreamSnap.docs[0].ref.update({
               allowed_users: FieldValue.arrayUnion([userId]),
             });
+            console.log(`✅ Step 5 Complete: Live stream updated`);
+          } else {
+            console.log(`   No active live stream found`);
+            console.log(`✅ Step 5 Complete: (No live stream to update)`);
           }
         } catch (e) {
+          console.log(`⚠️ Step 5 WARNING: Failed to update live stream`);
           logger.warn(`Failed to update live stream allowed_users: ${e.message}`);
         }
 
         // Rate limiting: Record successful join attempt to prevent spam
         // Only recorded AFTER successful join, so failed attempts don't count
+        console.log(`📝 Step 6: Recording join attempt for rate limiting`);
         try {
           await db
               .collection("users")
@@ -260,10 +338,13 @@ const joinOnlineEvent = onCall(
                 timestamp: admin.firestore.FieldValue.serverTimestamp(),
                 event_id: eventId,
               }, {merge: true});
+          console.log(`✅ Step 6 Complete: Join attempt recorded`);
         } catch (e) {
+          console.log(`⚠️ Step 6 WARNING: Failed to record join attempt`);
           logger.warn(`Failed to record join attempt: ${e.message}`);
         }
 
+        console.log(`\n🎉 SUCCESS: User ${userId} successfully joined event ${eventId}\n`);
         return {success: true, message: "Successfully joined event"};
       } catch (err) {
         logger.error(`Error joining online event:`, err);
