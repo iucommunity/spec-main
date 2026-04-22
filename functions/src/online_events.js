@@ -273,48 +273,68 @@ const joinOnlineEvent = onCall(
         console.log(`✅ Step 3 Complete: Attendee object created`);
 
         // Add user to event attendees
-        console.log(`💾 Step 4: Updating event document`);
+        console.log(`💾 Step 4: Updating event document (one field at a time)`);
 
-        // Initialize fields if they don't exist to prevent Firestore errors
-        const updateData = {};
-
-        // Always set attendee_count (initialize to 0 if undefined, then increment)
-        console.log(`   Checking attendee_count: ${eventData.attendee_count}`);
-        updateData.attendee_count = eventData.attendee_count != null ?
-          FieldValue.increment(1) :
-          1;
-        console.log(`   attendee_count will be set to: ${updateData.attendee_count == 1 ? '1 (initialized)' : 'increment(1)'}`);
-
-        // Always initialize recent_attendees array with the attendee
-        console.log(`   Checking recent_attendees: ${eventData.recent_attendees ? 'exists' : 'does not exist'}`);
-        updateData.recent_attendees = FieldValue.arrayUnion([attendeeObject]);
-
-        // Always initialize attendee_ids array with the userId
-        console.log(`   Checking attendee_ids: ${eventData.attendee_ids ? 'exists' : 'does not exist'}`);
-        updateData.attendee_ids = FieldValue.arrayUnion([userId]);
-
-        console.log(`   Final update data structure:`);
-        console.log(`   - attendee_count: ${typeof updateData.attendee_count}`);
-        console.log(`   - recent_attendees: arrayUnion with object`);
-        console.log(`   - attendee_ids: arrayUnion with userId`);
-
+        // Step 4a: Update attendee_count
         try {
-          await eventDoc.ref.update(updateData);
-          console.log(`✅ Step 4 Complete: Event document updated successfully`);
-        } catch (updateError) {
-          console.log(`❌ Step 4 FAILED: Event update error`);
-          console.log(`   Error type: ${updateError.constructor.name}`);
-          console.log(`   Error message: ${updateError.message}`);
-          console.log(`   attendeeObject details:`);
-          for (const [key, value] of Object.entries(attendeeObject)) {
-            console.log(`     ${key}: type=${typeof value}, isArray=${Array.isArray(value)}, isObject=${value !== null && typeof value === 'object'}`);
+          console.log(`\n   📊 Step 4a: Updating attendee_count`);
+          console.log(`      Current attendee_count: ${eventData.attendee_count}`);
+
+          const countValue = eventData.attendee_count != null ?
+            FieldValue.increment(1) :
+            1;
+
+          if (eventData.attendee_count != null) {
+            console.log(`      Action: Incrementing from ${eventData.attendee_count} to ${eventData.attendee_count + 1}`);
+          } else {
+            console.log(`      Action: Initializing to 1 (field was undefined)`);
           }
-          console.log(`   Event data before update:`);
-          console.log(`     attendee_count: ${eventData.attendee_count}`);
-          console.log(`     recent_attendees type: ${typeof eventData.recent_attendees}, length: ${eventData.recent_attendees?.length}`);
-          console.log(`     attendee_ids type: ${typeof eventData.attendee_ids}, length: ${eventData.attendee_ids?.length}`);
-          throw updateError;
+
+          await eventDoc.ref.update({attendee_count: countValue});
+          console.log(`      ✅ Step 4a Complete: attendee_count updated`);
+        } catch (countError) {
+          console.log(`      ❌ Step 4a FAILED: attendee_count update error`);
+          console.log(`         Error: ${countError.message}`);
+          throw countError;
         }
+
+        // Step 4b: Update recent_attendees
+        try {
+          console.log(`\n   👥 Step 4b: Updating recent_attendees`);
+          console.log(`      Current length: ${eventData.recent_attendees?.length || 0}`);
+          console.log(`      Adding: ${JSON.stringify(attendeeObject)}`);
+
+          await eventDoc.ref.update({
+            recent_attendees: FieldValue.arrayUnion([attendeeObject])
+          });
+          console.log(`      ✅ Step 4b Complete: recent_attendees updated`);
+        } catch (attendeesError) {
+          console.log(`      ❌ Step 4b FAILED: recent_attendees update error`);
+          console.log(`         Error: ${attendeesError.message}`);
+          console.log(`         attendeeObject type check:`);
+          for (const [key, value] of Object.entries(attendeeObject)) {
+            console.log(`           ${key}: ${typeof value} = ${JSON.stringify(value)}`);
+          }
+          throw attendeesError;
+        }
+
+        // Step 4c: Update attendee_ids
+        try {
+          console.log(`\n   🆔 Step 4c: Updating attendee_ids`);
+          console.log(`      Current length: ${eventData.attendee_ids?.length || 0}`);
+          console.log(`      Adding userId: ${userId}`);
+
+          await eventDoc.ref.update({
+            attendee_ids: FieldValue.arrayUnion([userId])
+          });
+          console.log(`      ✅ Step 4c Complete: attendee_ids updated`);
+        } catch (idsError) {
+          console.log(`      ❌ Step 4c FAILED: attendee_ids update error`);
+          console.log(`         Error: ${idsError.message}`);
+          throw idsError;
+        }
+
+        console.log(`\n✅ Step 4 Complete: All event document updates successful`);
 
         logger.info(`User ${userId} joined online event ${eventId}`);
 
