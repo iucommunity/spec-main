@@ -305,7 +305,7 @@ const joinOnlineEvent = onCall(
           console.log(`      Adding: ${JSON.stringify(attendeeObject)}`);
 
           await eventDoc.ref.update({
-            recent_attendees: FieldValue.arrayUnion([attendeeObject])
+            recent_attendees: FieldValue.arrayUnion(attendeeObject)
           });
           console.log(`      ✅ Step 4b Complete: recent_attendees updated`);
         } catch (attendeesError) {
@@ -325,7 +325,7 @@ const joinOnlineEvent = onCall(
           console.log(`      Adding userId: ${userId}`);
 
           await eventDoc.ref.update({
-            attendee_ids: FieldValue.arrayUnion([userId])
+            attendee_ids: FieldValue.arrayUnion(userId)
           });
           console.log(`      ✅ Step 4c Complete: attendee_ids updated`);
         } catch (idsError) {
