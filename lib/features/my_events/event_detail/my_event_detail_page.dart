@@ -212,11 +212,21 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(IconlyLight.location,
-                          size: 20, color: AppColors.textSecondary),
+                      Icon(
+                        event.isOnline ? Icons.camera_alt : IconlyLight.location,
+                        size: 20,
+                        color: AppColors.textSecondary,
+                      ),
                       const SizedBox(width: 8),
-                      Expanded(child: _buildVenue(event,
-                          canEditAll || (isOwner && (event.venueId == null || event.venueId!.isEmpty)))),
+                      Expanded(
+                        child: _buildVenue(
+                          event,
+                          canEditAll ||
+                              (isOwner &&
+                                  (event.venueId == null ||
+                                      event.venueId!.isEmpty)),
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -264,10 +274,6 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                 ],
               ),
             ),
-
-            // ── Booked Services (Catering & Decoration) ──
-            if (canEditAll)
-              _buildBookedServicesSection(event),
 
             // ── Tasks ──
             if (event.status == 'editable')
@@ -688,120 +694,6 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
   }
 
 
-  Widget _buildBookedServicesSection(EventModel event) {
-    return GlassCardLite(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
-        children: [
-          const Text(
-            'Services',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          // Catering
-          _buildServiceRow(
-            icon: Icons.restaurant_rounded,
-            label: 'Catering',
-            isBooked: event.cateringId != null,
-            onBrowse: () => context.push('/marketplace/caterings'),
-            onView: event.cateringId != null
-                ? () => context.push('/marketplace/caterings/${event.cateringId}')
-                : null,
-          ),
-          // Decoration
-          _buildServiceRow(
-            icon: Icons.palette_rounded,
-            label: 'Decoration',
-            isBooked: event.decorationId != null,
-            onBrowse: () => context.push('/marketplace/decorations'),
-            onView: event.decorationId != null
-                ? () => context.push('/marketplace/decorations/${event.decorationId}')
-                : null,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildServiceRow({
-    required IconData icon,
-    required String label,
-    required bool isBooked,
-    required VoidCallback onBrowse,
-    VoidCallback? onView,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.glassFill,
-        borderRadius: BorderRadius.circular(AppRadii.sm),
-        border: Border.all(color: AppColors.glassBorder),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: AppColors.textSecondary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-          if (isBooked) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-              ),
-              child: const Text(
-                'Booked',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.success,
-                ),
-              ),
-            ),
-            if (onView != null) ...[
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: onView,
-                child: const Text(
-                  'View',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-            ],
-          ] else
-            GestureDetector(
-              onTap: onBrowse,
-              child: const Text(
-                'Browse',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildEditButton({required VoidCallback onTap}) {
     return GestureDetector(
         onTap: onTap,
@@ -815,6 +707,15 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
   }
 
   Widget _buildVenue(EventModel event, bool isEditable) {
+    if (event.isOnline) {
+      return const Text(
+        'Online Event',
+        style: TextStyle(
+          fontSize: 14,
+          color: AppColors.textSecondary,
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:omni_datetime_picker/omni_datetime_picker.dart';
 import 'package:reown_appkit/modal/pages/public/appkit_modal_main_wallets_page.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
@@ -314,15 +316,148 @@ class _CreateEventPageState extends State<CreateEventPage>
                         .map((type) => MapEntry(type, type))
                         .toList(),
                   ),
-                  DateTimeRangeSelector(
-                    label: 'Date & Time',
-                    onChange: (s, e) {
-                      setState(() {
-                        start = s;
-                        end = e;
-                      });
-                    },
-                  ),
+                  if (isOnline)
+                    Column(
+                      spacing: 16,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 8,
+                          children: [
+                            const Text(
+                              'Start Date & Time',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () async {
+                                final now = DateTime.now();
+                                final minTime = now.add(const Duration(minutes: 5));
+                                final picked = await showOmniDateTimePicker(
+                                  context: context,
+                                  initialDate: start.isAfter(now) ? start : minTime,
+                                  firstDate: now,
+                                );
+                                if (picked != null && mounted) {
+                                  var newStart = picked;
+                                  if (newStart.year == now.year &&
+                                      newStart.month == now.month &&
+                                      newStart.day == now.day &&
+                                      newStart.isBefore(minTime)) {
+                                    newStart = minTime;
+                                  }
+                                  setState(() {
+                                    start = newStart;
+                                    if (durationController.text.isNotEmpty) {
+                                      final duration = int.tryParse(durationController.text) ?? 0;
+                                      end = start.add(Duration(minutes: duration));
+                                    }
+                                  });
+                                }
+                              },
+                              child: CupertinoTextField(
+                                readOnly: true,
+                                onTap: () {},
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.textPrimary,
+                                  height: 1.5,
+                                ),
+                                placeholder: 'Start Date & Time',
+                                placeholderStyle: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.textMuted,
+                                  height: 1.5,
+                                ),
+                                prefix: const Padding(
+                                  padding: EdgeInsets.only(left: 8),
+                                  child: Icon(
+                                    CupertinoIcons.calendar,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                                suffix: const Padding(
+                                  padding: EdgeInsets.only(right: 8),
+                                  child: Icon(
+                                    Icons.keyboard_arrow_down,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                                controller: TextEditingController(
+                                  text: start.year > 1900
+                                      ? DateFormat('MMM d, yyyy h:mm a').format(start)
+                                      : '',
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                                  border: Border.all(color: AppColors.glassBorder),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 8,
+                          children: [
+                            const Text(
+                              'Live Stream Duration (minutes)',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const Text(
+                              'Maximum duration is 20 minutes',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            MyInput(
+                              label: '',
+                              controller: durationController,
+                              keyboardType: TextInputType.number,
+                              placeholder: 'Enter duration (max 20 mins)',
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(RegExp(r'(^\d*)'))
+                              ],
+                              onChange: (value) {
+                                setState(() {
+                                  final duration = int.tryParse(value) ?? 0;
+                                  if (duration > 20) {
+                                    durationController.text = '20';
+                                    final d = 20;
+                                    end = start.add(Duration(minutes: d));
+                                  } else {
+                                    end = start.add(Duration(minutes: duration));
+                                  }
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  else
+                    DateTimeRangeSelector(
+                      label: 'Date & Time',
+                      onChange: (s, e) {
+                        setState(() {
+                          start = s;
+                          end = e;
+                        });
+                      },
+                    ),
                   MyInput(
                     label: 'Budget',
                     keyboardType: TextInputType.number,

@@ -41,6 +41,7 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
   final TextEditingController ticketDescriptionController =
       TextEditingController();
   final TextEditingController minAttendanceController = TextEditingController();
+  final TextEditingController durationController = TextEditingController();
   final List<Ticket> _tickets = [];
 
   void _addTicket() {

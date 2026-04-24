@@ -74,7 +74,10 @@ class _VenueDropdownState extends State<VenueDropdown> {
           value: selectedVenue,
           placeholder: customVenues.isEmpty ? 'No Venue' : 'Select a Venue',
           options: customVenues
-              .map((venue) => MapEntry(venue.title, venue))
+              .map((venue) => MapEntry(
+                    '${venue.title}\n${venue.fullyAddress ?? venue.address}',
+                    venue,
+                  ))
               .toList()),
       GestureDetector(
           onTap: () {
