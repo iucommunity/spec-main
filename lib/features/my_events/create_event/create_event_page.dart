@@ -1,15 +1,15 @@
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:omni_datetime_picker/omni_datetime_picker.dart';
 import 'package:reown_appkit/modal/pages/public/appkit_modal_main_wallets_page.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:omni_datetime_picker/omni_datetime_picker.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/components/new/my_button.dart';
@@ -333,74 +333,16 @@ class _CreateEventPageState extends State<CreateEventPage>
                                 color: AppColors.textSecondary,
                               ),
                             ),
-                            GestureDetector(
-                              onTap: () async {
-                                final now = DateTime.now();
-                                final minTime = now.add(const Duration(minutes: 5));
-                                final picked = await showOmniDateTimePicker(
-                                  context: context,
-                                  initialDate: start.isAfter(now) ? start : minTime,
-                                  firstDate: now,
-                                );
-                                if (picked != null && mounted) {
-                                  var newStart = picked;
-                                  if (newStart.year == now.year &&
-                                      newStart.month == now.month &&
-                                      newStart.day == now.day &&
-                                      newStart.isBefore(minTime)) {
-                                    newStart = minTime;
+                            _OnlineStartDateTimePicker(
+                              onStartChanged: (newStart) {
+                                setState(() {
+                                  start = newStart;
+                                  if (durationController.text.isNotEmpty) {
+                                    final duration = int.tryParse(durationController.text) ?? 0;
+                                    end = start.add(Duration(minutes: duration));
                                   }
-                                  setState(() {
-                                    start = newStart;
-                                    if (durationController.text.isNotEmpty) {
-                                      final duration = int.tryParse(durationController.text) ?? 0;
-                                      end = start.add(Duration(minutes: duration));
-                                    }
-                                  });
-                                }
+                                });
                               },
-                              child: CupertinoTextField(
-                                readOnly: true,
-                                onTap: () {},
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: AppColors.textPrimary,
-                                  height: 1.5,
-                                ),
-                                placeholder: 'Start Date & Time',
-                                placeholderStyle: const TextStyle(
-                                  fontSize: 14,
-                                  color: AppColors.textMuted,
-                                  height: 1.5,
-                                ),
-                                prefix: const Padding(
-                                  padding: EdgeInsets.only(left: 8),
-                                  child: Icon(
-                                    CupertinoIcons.calendar,
-                                    color: AppColors.textMuted,
-                                  ),
-                                ),
-                                suffix: const Padding(
-                                  padding: EdgeInsets.only(right: 8),
-                                  child: Icon(
-                                    Icons.keyboard_arrow_down,
-                                    color: AppColors.textMuted,
-                                  ),
-                                ),
-                                controller: TextEditingController(
-                                  text: start.year > 1900
-                                      ? DateFormat('MMM d, yyyy h:mm a').format(start)
-                                      : '',
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(AppRadii.sm),
-                                  border: Border.all(color: AppColors.glassBorder),
-                                ),
-                              ),
                             ),
                           ],
                         ),
@@ -892,5 +834,97 @@ class _CreateEventPageState extends State<CreateEventPage>
         ),
       ),
     );
+  }
+}
+
+class _OnlineStartDateTimePicker extends StatefulWidget {
+  final Function(DateTime) onStartChanged;
+  const _OnlineStartDateTimePicker({required this.onStartChanged});
+
+  @override
+  State<_OnlineStartDateTimePicker> createState() =>
+      _OnlineStartDateTimePickerState();
+}
+
+class _OnlineStartDateTimePickerState extends State<_OnlineStartDateTimePicker> {
+  final TextEditingController _controller = TextEditingController();
+  DateTime? _selectedStart;
+
+  static final DateFormat _displayFormat = DateFormat('MMM d, yyyy h:mm a');
+
+  Future<void> _pickStart() async {
+    final now = DateTime.now();
+    final minTime = now.add(const Duration(minutes: 5));
+
+    final picked = await showOmniDateTimePicker(
+      context: context,
+      initialDate: _selectedStart ?? minTime,
+      firstDate: now,
+    );
+    if (picked == null || !mounted) return;
+
+    var start = picked;
+    if (_isSameDay(start, now) && start.isBefore(minTime)) {
+      start = minTime;
+    }
+
+    setState(() {
+      _selectedStart = start;
+      _controller.text = _displayFormat.format(start);
+    });
+
+    widget.onStartChanged(start);
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoTextField(
+      controller: _controller,
+      onTap: _pickStart,
+      style: const TextStyle(
+        fontSize: 14,
+        color: AppColors.textPrimary,
+        height: 1.5,
+      ),
+      placeholder: 'Start Date & Time',
+      readOnly: true,
+      placeholderStyle: const TextStyle(
+        fontSize: 14,
+        color: AppColors.textMuted,
+        height: 1.5,
+      ),
+      prefix: const Padding(
+        padding: EdgeInsets.only(left: 8),
+        child: Icon(
+          CupertinoIcons.calendar,
+          color: AppColors.textMuted,
+        ),
+      ),
+      suffix: const Padding(
+        padding: EdgeInsets.only(right: 8),
+        child: Icon(
+          Icons.keyboard_arrow_down,
+          color: AppColors.textMuted,
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 12,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        border: Border.all(color: AppColors.glassBorder),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 }

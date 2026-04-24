@@ -213,7 +213,9 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
-                        event.isOnline ? Icons.camera_alt : IconlyLight.location,
+                        event.isOnline
+                            ? Icons.videocam_outlined
+                            : IconlyLight.location,
                         size: 20,
                         color: AppColors.textSecondary,
                       ),

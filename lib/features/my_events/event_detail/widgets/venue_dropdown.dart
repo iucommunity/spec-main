@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
+import 'package:spectraven/common/components/dropdown/dropdownbutton2.dart';
 import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/design/tokens.dart';
@@ -64,21 +65,108 @@ class _VenueDropdownState extends State<VenueDropdown> {
               fontSize: 20,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary)),
-      CustomDropdown(
-          key: key,
-          onSelected: (val) {
-            setState(() {
-              selectedVenue = val;
-            });
-          },
-          value: selectedVenue,
-          placeholder: customVenues.isEmpty ? 'No Venue' : 'Select a Venue',
-          options: customVenues
-              .map((venue) => MapEntry(
-                    '${venue.title}\n${venue.fullyAddress ?? venue.address}',
-                    venue,
-                  ))
-              .toList()),
+      Material(
+          color: Colors.transparent,
+          child: DropdownButtonHideUnderline(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: DropdownButton2<CustomVenueModel>(
+                isExpanded: true,
+                value: selectedVenue,
+                hint: Text(
+                  customVenues.isEmpty ? 'No Venue' : 'Select a Venue',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                onChanged: (val) {
+                  setState(() {
+                    selectedVenue = val;
+                  });
+                },
+                items: customVenues
+                    .map((venue) => DropdownMenuItem<CustomVenueModel>(
+                          value: venue,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 4,
+                            children: [
+                              Text(
+                                venue.title,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                venue.fullyAddress ?? venue.address,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textMuted,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ))
+                    .toList(),
+                buttonDecoration: BoxDecoration(
+                  color: AppColors.glassFill,
+                  border: Border.all(
+                    color: AppColors.glassBorder,
+                    width: 1.5,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                dropdownDecoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.surface,
+                  border: Border.all(color: AppColors.glassBorder),
+                ),
+                buttonPadding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+                dropdownMaxHeight: 250,
+                customButton: selectedVenue != null
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            Text(
+                              selectedVenue!.title,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              selectedVenue!.fullyAddress ??
+                                  selectedVenue!.address,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textMuted,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      )
+                    : null,
+                icon: const Icon(Icons.keyboard_arrow_down,
+                    color: AppColors.textMuted),
+              ),
+            ),
+          )),
       GestureDetector(
           onTap: () {
             AppHelper.showPopup(context, const CustomVenueInfoWidget(),
