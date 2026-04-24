@@ -193,14 +193,13 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    if (widget.event.attendeeCount > 0)
-                      Expanded(
-                        child: EventAttendeesWidget(
-                            eventId: widget.event.id,
-                            attendeeCount: widget.event.attendeeCount,
-                            recentAttendees: widget.event.recentAttendees,
-                            avatarRadius: 12),
-                      ),
+                    Expanded(
+                      child: EventAttendeesWidget(
+                          eventId: widget.event.id,
+                          attendeeCount: widget.event.attendeeCount,
+                          recentAttendees: widget.event.recentAttendees,
+                          avatarRadius: 12),
+                    ),
                     // Type badge (Online/Offline)
                     Container(
                       margin: const EdgeInsets.only(right: 8),
@@ -219,24 +218,6 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                         ),
                       ),
                     ),
-                    if (widget.event.attendeeCount == 0)
-                      Container(
-                        margin: const EdgeInsets.only(right: 8),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.textMuted.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(AppRadii.pill),
-                        ),
-                        child: const Text(
-                          'No attendees yet',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ),
                     _buildPriceBadge(),
                   ],
                 ),
