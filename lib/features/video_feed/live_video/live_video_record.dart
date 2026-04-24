@@ -522,9 +522,22 @@ class _LiveVideoRecordState extends State<LiveVideoRecord>
   }
 
   void _onStopStreaming() {
-    isStarting = false;
-    isStopping = true;
-    onStopStreamingButtonPressed();
+    _showStopStreamConfirmation();
+  }
+
+  void _showStopStreamConfirmation() {
+    AppHelper.showAlert(
+      context: context,
+      title: 'Stop Live Stream',
+      content: 'Are you sure you want to stop the live stream?',
+      showCancelButton: true,
+    ).then((result) {
+      if (result == 'OK') {
+        isStarting = false;
+        isStopping = true;
+        onStopStreamingButtonPressed();
+      }
+    });
   }
 
   // ── Camera & Streaming Logic ──

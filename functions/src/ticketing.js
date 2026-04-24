@@ -478,6 +478,196 @@ const verifyTicketQR = onCall(
       });
     }),
 );
+
+const crypto = require("crypto");
+const {onSchedule} = require("firebase-functions/scheduler");
+
+// Scheduled function that updates dynamic codes every 10 seconds
+const updateDynamicSecurityCodes = onSchedule(
+    "every 10 seconds",
+    async (context) => {
+      try {
+        const currentTime = Math.floor(Date.now() / 10000);
+        const batch = db.batch();
+        let updateCount = 0;
+
+        // Get all users with active paid online event tickets
+        const usersSnapshot = await db.collection("users").get();
+
+        for (const userDoc of usersSnapshot.docs) {
+          const ticketsSnapshot = await userDoc.ref
+              .collection("tickets")
+              .where("event.is_online", "==", true)
+              .where("event.pay_type", "!=", "Free")
+              .get();
+
+          for (const ticketDoc of ticketsSnapshot.docs) {
+            const ticketData = ticketDoc.data();
+            const ticketId = ticketDoc.id;
+            const userId = userDoc.id;
+
+            // Generate time-based security code
+            const codeData = `${ticketId}:${userId}:${currentTime}`;
+            const hash = crypto
+                .createHash("sha256")
+                .update(codeData)
+                .digest("hex");
+            const dynamicCode = hash.substring(0, 32).toUpperCase();
+
+            // Update ticket with new code
+            batch.update(ticketDoc.ref, {
+              dynamic_security_code: dynamicCode,
+              code_generated_at: admin.firestore.FieldValue.serverTimestamp(),
+            });
+
+            updateCount++;
+          }
+        }
+
+        await batch.commit();
+        logger.info(`Updated ${updateCount} dynamic security codes`);
+      } catch (e) {
+        logger.error("Error updating dynamic codes:", e);
+      }
+    }
+);
+
+// Get dynamic code from ticket (called by Flutter app)
+const getDynamicSecurityCode = onCall(
+    withAuth(async (request) => {
+      const {ticketId} = request.data;
+      const userId = request.auth.uid;
+
+      if (!ticketId || typeof ticketId !== "string") {
+        throw new HttpsError("invalid-argument", "Invalid ticket ID");
+      }
+
+      try {
+        const ticketDoc = await db
+            .collection("users")
+            .doc(userId)
+            .collection("tickets")
+            .doc(ticketId)
+            .get();
+
+        if (!ticketDoc.exists) {
+          throw new HttpsError("not-found", "Ticket not found");
+        }
+
+        const ticketData = ticketDoc.data();
+        const event = ticketData.event || {};
+
+        // Only for paid online events
+        if (event.is_online !== true || event.pay_type === "Free") {
+          throw new HttpsError(
+              "invalid-argument",
+              "Dynamic codes only for paid online events"
+          );
+        }
+
+        const code = ticketData.dynamic_security_code || "";
+        const timeUntilRefresh = 10000 - (Date.now() % 10000);
+
+        return {
+          code: code,
+          expiresIn: timeUntilRefresh,
+        };
+      } catch (e) {
+        if (e instanceof HttpsError) throw e;
+        logger.error("Error getting dynamic code:", e);
+        throw new HttpsError("internal", "Failed to get code");
+      }
+    })
+);
+
+// Validate dynamic security code and add user to event
+const validateDynamicSecurityCode = onCall(
+    withAuth(async (request) => {
+      const {ticketId, code, eventId} = request.data;
+      const userId = request.auth.uid;
+
+      if (!ticketId || !code || !eventId) {
+        throw new HttpsError("invalid-argument", "Missing required fields");
+      }
+
+      try {
+        // Get ticket document
+        const ticketDoc = await db
+            .collection("users")
+            .doc(userId)
+            .collection("tickets")
+            .doc(ticketId)
+            .get();
+
+        if (!ticketDoc.exists) {
+          throw new HttpsError("not-found", "Ticket not found");
+        }
+
+        const ticketData = ticketDoc.data();
+        const event = ticketData.event || {};
+
+        // Verify event matches
+        if (event.id !== eventId) {
+          throw new HttpsError("invalid-argument", "Ticket does not match event");
+        }
+
+        // Only for paid online events
+        if (event.is_online !== true || event.pay_type === "Free") {
+          throw new HttpsError(
+              "invalid-argument",
+              "Invalid event type for code validation"
+          );
+        }
+
+        // Validate code - check current and previous time windows
+        let isValid = false;
+        const currentTime = Math.floor(Date.now() / 10000);
+
+        for (let timeWindow = 0; timeWindow < 2; timeWindow++) {
+          const checkTime = currentTime - timeWindow;
+          const codeData = `${ticketId}:${userId}:${checkTime}`;
+          const expectedHash = crypto
+              .createHash("sha256")
+              .update(codeData)
+              .digest("hex");
+          const expectedCode = expectedHash.substring(0, 32).toUpperCase();
+
+          if (expectedCode === code.toUpperCase()) {
+            isValid = true;
+            break;
+          }
+        }
+
+        if (!isValid) {
+          throw new HttpsError("permission-denied", "Invalid security code");
+        }
+
+        // Code is valid - add user to recent_attendees
+        const userData = await db.collection("users").doc(userId).get();
+        const userInfo = userData.data() || {};
+
+        await db.collection("events").doc(eventId).update({
+          recent_attendees: admin.firestore.FieldValue.arrayUnion([
+            {
+              id: userId,
+              name: userInfo.first_name || "",
+              avatar_url: userInfo.profile_image || "",
+            },
+          ]),
+        });
+
+        return {
+          success: true,
+          message: "Code validated. You may now join the event.",
+        };
+      } catch (e) {
+        if (e instanceof HttpsError) throw e;
+        logger.error("Error validating security code:", e);
+        throw new HttpsError("internal", "Failed to validate code");
+      }
+    })
+);
+
 module.exports = {
   reserveTicket,
   releaseReservedTicket,
@@ -486,4 +676,7 @@ module.exports = {
   verifyTicketQR,
   createPaymentIntent,
   refundTicket,
+  updateDynamicSecurityCodes,
+  getDynamicSecurityCode,
+  validateDynamicSecurityCode,
 };

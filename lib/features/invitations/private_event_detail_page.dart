@@ -105,12 +105,15 @@ class PrivateEventDetailPage extends StatelessWidget {
         appBar: const GlassAppBar(title: "Event Details"),
         body: SafeArea(
           top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              spacing: 24,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    spacing: 24,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                 // Event image
                 if (imageUrl.isNotEmpty)
                   ClipRRect(
@@ -298,71 +301,71 @@ class PrivateEventDetailPage extends StatelessWidget {
                       ),
                     ],
                   ),
-                // Join Event button for online events when accepted
-                if (isOnline && !eventEnded && !isCancelled)
-                  FutureBuilder<String>(
-                    future: _fetchCurrentStatus(),
-                    builder: (context, snapshot) {
-                      final currentStatus = snapshot.data ?? status;
-                      final hasAccepted = currentStatus == 'Attending';
-                      final eventHasStarted = eventStatus == 'live';
+                    ],
+                  ),
+                ),
+              ),
+              // Join button at bottom for online events
+              if (isOnline && !eventEnded && !isCancelled)
+                FutureBuilder<String>(
+                  future: _fetchCurrentStatus(),
+                  builder: (context, snapshot) {
+                    final currentStatus = snapshot.data ?? status;
+                    final hasAccepted = currentStatus == 'Attending';
+                    final eventHasStarted = eventStatus == 'live';
 
-                      if (hasAccepted) {
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 24),
-                          child: MyButton(
-                            onPressed: () {
-                              // Debug: Check user UID and invitation contact_id
-                              debugPrint('===== DEBUG: Join Event Button Pressed =====');
-                              debugPrint('Current User UID: ${AuthService.me?.uid}');
-                              debugPrint('Invitation invited_by (Organizer): $invitedBy');
-                              debugPrint('Event ID: $eventId');
-                              debugPrint('Event Status: $eventStatus');
-                              debugPrint('Event Has Started: $eventHasStarted');
-                              debugPrint('User Current Status: $currentStatus');
-                              debugPrint('=========================================');
+                    if (hasAccepted) {
+                      return Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: MyButton(
+                          onPressed: () {
+                            debugPrint('===== DEBUG: Join Event Button Pressed =====');
+                            debugPrint('Current User UID: ${AuthService.me?.uid}');
+                            debugPrint('Invitation invited_by (Organizer): $invitedBy');
+                            debugPrint('Event ID: $eventId');
+                            debugPrint('Event Status: $eventStatus');
+                            debugPrint('Event Has Started: $eventHasStarted');
+                            debugPrint('User Current Status: $currentStatus');
+                            debugPrint('=========================================');
 
-                              if (eventHasStarted) {
-                                // Event is live - join directly
-                                context.push('/online_event_live/$eventId');
-                              } else {
-                                // Event hasn't started - show alert
-                                showDialog(
-                                  context: context,
-                                  builder: (context) => AlertDialog(
-                                    backgroundColor: AppColors.surface,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    title: const Text('Event Not Started'),
-                                    content: Text(
-                                      'This event will start on ${formatDateTimeRange(start, end)}. '
-                                      'You can join once the event starts.',
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(context),
-                                        child: const Text(
-                                          'OK',
-                                          style: TextStyle(
-                                            color: AppColors.primary,
-                                          ),
+                            if (eventHasStarted) {
+                              context.push('/online_event_live/$eventId');
+                            } else {
+                              showDialog(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                  backgroundColor: AppColors.surface,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  title: const Text('Event Not Started'),
+                                  content: Text(
+                                    'This event will start on ${formatDateTimeRange(start, end)}. '
+                                    'You can join once the event starts.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(context),
+                                      child: const Text(
+                                        'OK',
+                                        style: TextStyle(
+                                          color: AppColors.primary,
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                );
-                              }
-                            },
-                            buttonText: 'Join Event',
-                          ),
-                        );
-                      }
-                      return const SizedBox.shrink();
-                    },
-                  ),
-              ],
-            ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+                          },
+                          buttonText: 'Join Event',
+                        ),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
+            ],
           ),
         ),
     );

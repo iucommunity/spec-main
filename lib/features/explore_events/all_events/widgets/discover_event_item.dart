@@ -194,11 +194,28 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
                 Row(
                   children: [
                     Expanded(
-                      child: EventAttendeesWidget(
-                          eventId: widget.event.id,
-                          attendeeCount: widget.event.attendeeCount,
-                          recentAttendees: widget.event.recentAttendees,
-                          avatarRadius: 12),
+                      child: widget.event.attendeeCount > 0
+                          ? EventAttendeesWidget(
+                              eventId: widget.event.id,
+                              attendeeCount: widget.event.attendeeCount,
+                              recentAttendees: widget.event.recentAttendees,
+                              avatarRadius: 12)
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppColors.textMuted.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(AppRadii.pill),
+                              ),
+                              child: const Text(
+                                'No attendees yet',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ),
                     ),
                     // Type badge (Online/Offline)
                     Container(
