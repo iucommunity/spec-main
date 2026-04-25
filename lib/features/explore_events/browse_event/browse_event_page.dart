@@ -469,13 +469,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                       buttonText: "Join Event",
                       onPressed: () {
                         if (event.status == 'live') {
-                          // For paid events, show QR verification dialog
-                          if (event.payType != 'Free') {
-                            _showQRVerificationDialog(event);
-                          } else {
-                            // For free events, join directly
-                            _onAttendOnline(event);
-                          }
+                          _onAttendOnline(event);
                         } else {
                           _showEventNotStartedAlert(event);
                         }
@@ -636,114 +630,6 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
       );
       debugPrint('Error joining event: $e');
     }
-  }
-
-  void _showQRVerificationDialog(EventModel event) {
-    final qrController = TextEditingController();
-    bool isVerifying = false;
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          title: const Text('Verify Your Ticket'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Paste the QR code from your ticket',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: qrController,
-                enabled: !isVerifying,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  hintText: 'Paste QR code here',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  contentPadding: const EdgeInsets.all(12),
-                  suffixIcon: isVerifying
-                      ? const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation(
-                                AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        )
-                      : null,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: isVerifying ? null : () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: isVerifying
-                  ? null
-                  : () async {
-                      setState(() => isVerifying = true);
-                      final nav = Navigator.of(dialogContext);
-                      final router = GoRouter.of(dialogContext);
-                      final scaffoldMessenger = ScaffoldMessenger.of(dialogContext);
-
-                      try {
-                        await FirebaseFunctions.instance
-                            .httpsCallable('verifyOnlineEventQR')
-                            .call({
-                          'token': qrController.text.trim(),
-                          'eventId': event.id,
-                        });
-
-                        if (!mounted) return;
-                        nav.pop();
-
-                        if (mounted) {
-                          router.push('/online_event_live/${event.id}');
-                        }
-                      } catch (e) {
-                        setState(() => isVerifying = false);
-                        if (!mounted) return;
-                        scaffoldMessenger.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              e.toString().contains('expired')
-                                  ? 'QR code expired. Please view your ticket again.'
-                                  : e.toString().contains('Invalid')
-                                      ? 'Invalid QR code'
-                                      : e.toString().contains('already used')
-                                          ? 'This ticket has already been used'
-                                          : 'Verification failed',
-                            ),
-                            backgroundColor: AppColors.error,
-                          ),
-                        );
-                      }
-                    },
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   void _showTicketModal(EventModel event) {

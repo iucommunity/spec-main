@@ -252,8 +252,7 @@ const onTicketCreated = onDocumentCreated(
       const eventUpdates = {};
       if (isNewAttendee) {
         eventUpdates.attendee_count = FieldValue.increment(1);
-        if (currentAttendees.length < 4 &&
-            !currentAttendees.some((a) => a.id === buyerId)) {
+        if (!currentAttendees.some((a) => a.id === buyerId)) {
           eventUpdates.recent_attendees = FieldValue.arrayUnion({
             id: buyerId,
             avatar_url: buyerData.avatar_url || "",
