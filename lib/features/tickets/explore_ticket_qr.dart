@@ -5,10 +5,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:dotted_line/dotted_line.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/services.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
-import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/helpers/reown_helper.dart';
 
@@ -227,7 +225,16 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                                         ? const SizedBox(
                                             height: 200,
                                             child: LoadingOverlay())
-                                        : _buildQRSection(eventData, ticketData),
+                                        : Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(
+                                                  AppRadii.sm),
+                                            ),
+                                            child:
+                                                QrImageView(data: qrData),
+                                          ),
                               ),
                               // Dotted line with cutouts
                               const DottedLine(
@@ -363,176 +370,6 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                     ),
                   );
                 })));
-  }
-
-  Widget _buildQRSection(
-      Map<String, dynamic> eventData, Map<String, dynamic> ticketData) {
-    final isOnline = eventData['is_online'] as bool? ?? false;
-    final payType = eventData['pay_type'] as String?;
-    final isOnlinePaid = isOnline && payType != 'Free';
-
-    if (isOnlinePaid) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(AppRadii.sm),
-            ),
-            child: Stack(
-              children: [
-                QrImageView(data: qrData),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: IconButton(
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: qrData));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('QR code copied to clipboard'),
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.copy, size: 20, color: AppColors.primary),
-                    padding: const EdgeInsets.all(4),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          MyButton(
-            onPressed: () => _showQRVerificationDialog(context, ticketData),
-            buttonText: 'Join Event',
-          ),
-        ],
-      );
-    } else {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppRadii.sm),
-        ),
-        child: QrImageView(data: qrData),
-      );
-    }
-  }
-
-  void _showQRVerificationDialog(
-      BuildContext context, Map<String, dynamic> ticketData) {
-    final qrController = TextEditingController();
-    bool isVerifying = false;
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          title: const Text('Verify QR Code'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: qrController,
-                enabled: !isVerifying,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  hintText: 'Paste QR code here',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  contentPadding: const EdgeInsets.all(12),
-                  suffixIcon: isVerifying
-                      ? const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation(
-                                AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        )
-                      : null,
-                ),
-                style: const TextStyle(fontSize: 12),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: isVerifying ? null : () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: isVerifying
-                  ? null
-                  : () async {
-                      setState(() => isVerifying = true);
-                      final nav = Navigator.of(dialogContext);
-                      final router = GoRouter.of(dialogContext);
-                      final scaffoldMessenger = ScaffoldMessenger.of(dialogContext);
-                      final eventId = ticketData['event']?['id'] as String?;
-
-                      if (eventId == null) {
-                        setState(() => isVerifying = false);
-                        scaffoldMessenger.showSnackBar(
-                          const SnackBar(
-                            content: Text('Event ID not found'),
-                            backgroundColor: AppColors.error,
-                          ),
-                        );
-                        return;
-                      }
-
-                      try {
-                        await FirebaseFunctions.instance
-                            .httpsCallable('verifyOnlineEventQR')
-                            .call({
-                          'token': qrController.text.trim(),
-                          'eventId': eventId,
-                        });
-
-                        if (!mounted) return;
-                        nav.pop();
-
-                        if (mounted) {
-                          router.push('/online_event_live/$eventId');
-                        }
-                      } catch (e) {
-                        setState(() => isVerifying = false);
-                        if (!mounted) return;
-                        scaffoldMessenger.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              e.toString().contains('expired')
-                                  ? 'QR code expired. Please refresh and try again.'
-                                  : e.toString().contains('Invalid')
-                                      ? 'Invalid QR code'
-                                      : 'Verification failed',
-                            ),
-                            backgroundColor: AppColors.error,
-                          ),
-                        );
-                      }
-                    },
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _buildInfoColumn(String label, String value) {
