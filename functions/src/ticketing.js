@@ -479,12 +479,60 @@ const verifyTicketQR = onCall(
     }),
 );
 
+// Verify QR code for online paid events (does NOT mark as used)
+const verifyOnlineEventQR = onCall(
+    {/* enforceAppCheck: true */},
+    withAuth(async (req) => {
+      if (!process.env.QR_SECRET) {
+        throw new HttpsError("internal", "QR service not configured");
+      }
+      const {token, eventId} = req.data;
+      const jwt = require("jsonwebtoken");
+      let ticketId;
+      let userId;
+      try {
+        const payload = jwt.verify(token, process.env.QR_SECRET);
+        [ticketId, userId] = payload.data.split(" ");
+      } catch (e) {
+        if (e.name === "TokenExpiredError") {
+          throw new HttpsError("unauthenticated", "QR code expired");
+        } else {
+          throw new HttpsError("invalid-argument", "Invalid QR code");
+        }
+      }
+
+      // Verify ticket exists and belongs to event
+      const ticketRef = db
+          .collection("users")
+          .doc(userId)
+          .collection("tickets")
+          .doc(ticketId);
+      const ticketDoc = await ticketRef.get();
+      if (!ticketDoc.exists) {
+        throw new HttpsError("not-found", "Ticket does not exist");
+      }
+      const data = ticketDoc.data();
+      if (data.event.id != eventId) {
+        throw new HttpsError("invalid-argument", "Ticket does not match event");
+      }
+      if (data.used) {
+        throw new HttpsError("permission-denied", "Ticket already used");
+      }
+      // For online events, we verify but do NOT mark as used
+      return {
+        success: true,
+        message: "QR code verified successfully",
+      };
+    }),
+);
+
 module.exports = {
   reserveTicket,
   releaseReservedTicket,
   chargeTip,
   getTicketQR,
   verifyTicketQR,
+  verifyOnlineEventQR,
   createPaymentIntent,
   refundTicket,
 };
