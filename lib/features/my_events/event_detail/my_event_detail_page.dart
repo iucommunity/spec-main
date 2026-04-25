@@ -272,6 +272,8 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
                     recentAttendees: event.recentAttendees,
                     showViewAll: true,
                     avatarRadius: 16,
+                    isOnline: event.isOnline,
+                    payType: event.payType,
                   ),
                 ],
               ),

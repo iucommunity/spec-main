@@ -5,10 +5,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:dotted_line/dotted_line.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/services.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
-import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/helpers/reown_helper.dart';
 
@@ -39,7 +37,6 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
   late Timer timer;
   String qrData = "";
   String? _ticketDescription;
-  String _dynamicCode = "";
 
   getTicketQR() async {
     final result = await FirebaseFunctions.instance
@@ -94,28 +91,6 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
           setState(() => _isUsedOrPast = true);
           timer.cancel();
           return doc;
-        }
-        // Listen to dynamic code changes for paid online events
-        final event = data['event'] as Map<String, dynamic>? ?? {};
-        final isOnline = event['is_online'] as bool? ?? false;
-        final payType = event['pay_type'] as String?;
-        if (isOnline && payType != 'Free') {
-          FirebaseFirestore.instance
-              .collection('users')
-              .doc(uid)
-              .collection('tickets')
-              .doc(widget.ticketId)
-              .snapshots()
-              .listen((snapshot) {
-            if (mounted && snapshot.exists) {
-              final updatedCode = snapshot.data()?['dynamic_security_code'] as String? ?? '';
-              if (updatedCode.isNotEmpty && updatedCode != _dynamicCode) {
-                setState(() {
-                  _dynamicCode = updatedCode;
-                });
-              }
-            }
-          });
         }
       }
       getTicketQR();
@@ -179,7 +154,6 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                   }
                   final eventData = ticketData['event'] as Map<String, dynamic>? ?? {};
                   final eventId = eventData['id'] as String?;
-                  final isOnline = eventData['is_online'] as bool? ?? false;
                   return Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -247,22 +221,20 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                                           ],
                                         ),
                                       )
-                                    : isOnline
-                                        ? _buildOnlineEventSection(eventData, ticketData)
-                                        : qrData.isEmpty
-                                            ? const SizedBox(
-                                                height: 200,
-                                                child: LoadingOverlay())
-                                            : Container(
-                                                padding: const EdgeInsets.all(12),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white,
-                                                  borderRadius: BorderRadius.circular(
-                                                      AppRadii.sm),
-                                                ),
-                                                child:
-                                                    QrImageView(data: qrData),
-                                              ),
+                                    : qrData.isEmpty
+                                        ? const SizedBox(
+                                            height: 200,
+                                            child: LoadingOverlay())
+                                        : Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(
+                                                  AppRadii.sm),
+                                            ),
+                                            child:
+                                                QrImageView(data: qrData),
+                                          ),
                               ),
                               // Dotted line with cutouts
                               const DottedLine(
@@ -398,232 +370,6 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                     ),
                   );
                 })));
-  }
-
-  Widget _buildOnlineEventSection(
-      Map<String, dynamic> eventData, Map<String, dynamic> ticketData) {
-    final payType = eventData['pay_type'] as String?;
-    final isPaid = payType != 'Free';
-
-    if (isPaid) {
-      return Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppRadii.sm),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Security Code',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    _dynamicCode.isNotEmpty ? _dynamicCode : 'Loading...',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _dynamicCode.isNotEmpty
-                        ? () {
-                            Clipboard.setData(
-                                ClipboardData(text: _dynamicCode));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Code copied to clipboard'),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                          }
-                        : null,
-                    icon: const Icon(Icons.copy, size: 20),
-                    color: AppColors.primary,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Code refreshes every 10 seconds',
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey[500],
-              ),
-            ),
-            const SizedBox(height: 16),
-            MyButton(
-              onPressed: () {
-                _showCodeVerificationDialog(context);
-              },
-              buttonText: 'Join Event',
-            ),
-          ],
-        ),
-      );
-    } else {
-      return Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppRadii.sm),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.check_circle_rounded,
-              size: 48,
-              color: AppColors.primary,
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'No Code Required',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'This is a free online event',
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.grey[600],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-  }
-
-  void _showCodeVerificationDialog(BuildContext context) {
-    final codeController = TextEditingController();
-    bool isVerifying = false;
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          title: const Text('Enter Security Code'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: codeController,
-                textAlign: TextAlign.center,
-                enabled: !isVerifying,
-                decoration: InputDecoration(
-                  hintText: 'Enter code',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  contentPadding: const EdgeInsets.all(12),
-                  suffixIcon: isVerifying
-                      ? const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation(
-                                AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        )
-                      : null,
-                ),
-                style: const TextStyle(
-                  fontSize: 18,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Current code: $_dynamicCode',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey[600],
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: isVerifying ? null : () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: isVerifying
-                  ? null
-                  : () async {
-                      setState(() => isVerifying = true);
-                      final nav = Navigator.of(dialogContext);
-                      final router = GoRouter.of(dialogContext);
-                      final scaffoldMessenger = ScaffoldMessenger.of(dialogContext);
-                      try {
-                        await FirebaseFunctions.instance
-                            .httpsCallable('validateDynamicSecurityCode')
-                            .call({
-                          'ticketId': widget.ticketId,
-                          'code': codeController.text.trim(),
-                        });
-
-                        if (!mounted) return;
-                        nav.pop();
-
-                        final eventId = ticketData['event']?['id'] as String?;
-                        if (eventId != null && mounted) {
-                          router.push('/online_event_live/$eventId');
-                        }
-                      } catch (e) {
-                        setState(() => isVerifying = false);
-                        if (!mounted) return;
-                        scaffoldMessenger.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              e.toString().contains('permission-denied')
-                                  ? 'Invalid code'
-                                  : 'Verification failed',
-                            ),
-                            backgroundColor: AppColors.error,
-                          ),
-                        );
-                      }
-                    },
-              child: const Text('Verify'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _buildInfoColumn(String label, String value) {

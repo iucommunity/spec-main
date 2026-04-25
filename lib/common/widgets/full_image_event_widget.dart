@@ -168,7 +168,9 @@ class FullImageEventWidget extends StatelessWidget {
                                   eventId: event.id,
                                   attendeeCount: event.attendeeCount,
                                   recentAttendees: event.recentAttendees,
-                                  avatarRadius: 12),
+                                  avatarRadius: 12,
+                                  isOnline: event.isOnline,
+                                  payType: event.payType),
                             ),
                             const SizedBox(width: 8),
                             // Type badge (Online/Offline)

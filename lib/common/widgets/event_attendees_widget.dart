@@ -10,6 +10,8 @@ class EventAttendeesWidget extends StatelessWidget {
   final List<RecentAttendee> recentAttendees;
   final bool showViewAll;
   final double avatarRadius;
+  final bool isOnline;
+  final String? payType;
 
   const EventAttendeesWidget({
     super.key,
@@ -18,11 +20,26 @@ class EventAttendeesWidget extends StatelessWidget {
     required this.recentAttendees,
     this.showViewAll = false,
     this.avatarRadius = 14,
+    this.isOnline = false,
+    this.payType,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (attendeeCount == 0) return const SizedBox.shrink();
+    if (attendeeCount == 0) {
+      // Only show "No attendees yet" if NOT offline free event
+      final isOfflineFree = !isOnline && payType == 'Free';
+      if (isOfflineFree) return const SizedBox.shrink();
+
+      return const Text(
+        'No attendees yet',
+        style: TextStyle(
+          fontSize: 13,
+          color: AppColors.textSecondary,
+          fontWeight: FontWeight.w500,
+        ),
+      );
+    }
 
     return Row(
       children: [

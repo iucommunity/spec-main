@@ -330,6 +330,8 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                                   recentAttendees: event.recentAttendees,
                                   showViewAll: true,
                                   avatarRadius: 16,
+                                  isOnline: event.isOnline,
+                                  payType: event.payType,
                                 ),
                               ],
                             ),

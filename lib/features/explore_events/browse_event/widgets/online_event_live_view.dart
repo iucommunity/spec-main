@@ -35,14 +35,6 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
   Future<void> _addActiveViewer() async {
     try {
       final uid = AuthService.me!.uid;
-      final userDoc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
-      final userData = userDoc.data() as Map<String, dynamic>? ?? {};
-      final userName = userData['first_name'] as String? ?? '';
-      final userAvatarUrl = userData['profile_image'] as String? ?? '';
-
       // Add to active viewers
       await FirebaseFirestore.instance
           .collection('events')
@@ -52,20 +44,6 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
           .set({
             'user_id': uid,
             'joined_at': FieldValue.serverTimestamp(),
-          });
-
-      // Also add to recent_attendees for free events
-      await FirebaseFirestore.instance
-          .collection('events')
-          .doc(widget.eventId)
-          .update({
-            'recent_attendees': FieldValue.arrayUnion([
-              {
-                'id': uid,
-                'name': userName,
-                'avatar_url': userAvatarUrl,
-              }
-            ])
           });
     } catch (e) {
       debugPrint('Error adding active viewer: $e');
@@ -82,24 +60,6 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
           .collection('active_viewers')
           .doc(uid)
           .delete();
-
-      // Also remove from recent_attendees
-      final eventDoc = await FirebaseFirestore.instance
-          .collection('events')
-          .doc(widget.eventId)
-          .get();
-      final eventData = eventDoc.data() as Map<String, dynamic>? ?? {};
-      final recentAttendees = (eventData['recent_attendees'] as List<dynamic>? ?? [])
-          .cast<Map<String, dynamic>>()
-          .where((attendee) => attendee['id'] != uid)
-          .toList();
-
-      await FirebaseFirestore.instance
-          .collection('events')
-          .doc(widget.eventId)
-          .update({
-            'recent_attendees': recentAttendees
-          });
     } catch (e) {
       debugPrint('Error removing active viewer: $e');
     }
