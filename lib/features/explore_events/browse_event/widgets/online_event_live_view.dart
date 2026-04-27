@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/core/models/live_stream_model.dart';
@@ -9,7 +10,8 @@ import 'package:spectraven/features/video_feed/watch_video/widgets/video_item_pa
 
 class OnlineEventLiveView extends StatefulWidget {
   final String eventId;
-  const OnlineEventLiveView({required this.eventId, super.key});
+  final String? ticketId;
+  const OnlineEventLiveView({required this.eventId, this.ticketId, super.key});
 
   @override
   State<OnlineEventLiveView> createState() => _OnlineEventLiveViewState();
@@ -29,7 +31,21 @@ class _OnlineEventLiveViewState extends State<OnlineEventLiveView> {
   void dispose() {
     // Remove current user from active viewers when leaving
     _removeActiveViewer();
+    // Unmark ticket as used when leaving live stream
+    if (widget.ticketId != null) {
+      _unmarkTicketAsUsed();
+    }
     super.dispose();
+  }
+
+  Future<void> _unmarkTicketAsUsed() async {
+    try {
+      await FirebaseFunctions.instance
+          .httpsCallable('unmarkTicketAsUsed')
+          .call(widget.ticketId);
+    } catch (e) {
+      debugPrint('Error unmarking ticket as used: $e');
+    }
   }
 
   Future<void> _addActiveViewer() async {

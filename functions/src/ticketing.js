@@ -478,6 +478,23 @@ const verifyTicketQR = onCall(
       });
     }),
 );
+const unmarkTicketAsUsed = onCall(
+    {/* enforceAppCheck: true */},
+    withAuth(async (req) => {
+      const ticketId = req.data;
+      const ticketDoc = await db
+          .collection("users")
+          .doc(req.auth.uid)
+          .collection("tickets")
+          .doc(ticketId)
+          .get();
+      if (!ticketDoc.exists) {
+        throw new HttpsError("not-found", "Ticket not found");
+      }
+      await ticketDoc.ref.update({used: false});
+      return {success: true};
+    }),
+);
 
 module.exports = {
   reserveTicket,
@@ -487,4 +504,5 @@ module.exports = {
   verifyTicketQR,
   createPaymentIntent,
   refundTicket,
+  unmarkTicketAsUsed,
 };

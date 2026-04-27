@@ -427,6 +427,7 @@ final class RouterManager {
           path: '/online_event_live/:eventId',
           builder: (context, state) => OnlineEventLiveView(
             eventId: state.pathParameters['eventId']!,
+            ticketId: state.extra as String?,
           ),
         ),
         // -----------------------Profile----------------------

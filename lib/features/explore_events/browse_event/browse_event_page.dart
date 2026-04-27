@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/components/new/datetime_range.dart';
@@ -579,6 +580,16 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
   }
 
   Future<void> _onAttendOnline(EventModel event) async {
+    if (event.payType != 'Free') {
+      // Paid events require QR verification
+      _showQRVerificationDialog(event);
+    } else {
+      // Free events - join directly
+      _joinEventDirectly(event);
+    }
+  }
+
+  Future<void> _joinEventDirectly(EventModel event) async {
     final uid = AuthService.me!.uid;
 
     AppHelper.setShowLoading(true);
@@ -639,5 +650,174 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
       TicketPurchaseModal(event: event, isOnline: event.isOnline),
       onPop: (val) {},
     );
+  }
+
+  Future<void> _showQRVerificationDialog(EventModel event) async {
+    final uid = AuthService.me!.uid;
+
+    try {
+      // Fetch user's ticket for this event
+      final ticketSnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('tickets')
+          .where('event.id', isEqualTo: event.id)
+          .limit(1)
+          .get();
+
+      if (ticketSnapshot.docs.isEmpty) {
+        if (!mounted) return;
+        AppHelper.showAlert(
+          context: context,
+          content: 'You do not have a ticket for this event.',
+        );
+        return;
+      }
+
+      final ticketId = ticketSnapshot.docs.first.id;
+
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          title: const Text('Verify Your Ticket'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Getting your QR code...'),
+              const SizedBox(height: 16),
+              const CircularProgressIndicator(color: AppColors.primary),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel', style: TextStyle(color: AppColors.primary)),
+            ),
+          ],
+        ),
+      );
+
+      // Get QR code JWT token from Cloud Function
+      final qrResult = await FirebaseFunctions.instance
+          .httpsCallable('getTicketQR')
+          .call(ticketId);
+
+      final jwtToken = qrResult.data as String;
+
+      if (!mounted) return;
+      Navigator.pop(context);
+
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          title: const Text('Verify Your Ticket'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Scan this QR code to verify your ticket:'),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: QrImageView(data: jwtToken, size: 200),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel', style: TextStyle(color: AppColors.primary)),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _verifyQRAndJoin(event, ticketId, jwtToken);
+              },
+              child: const Text('Verify Ticket', style: TextStyle(color: AppColors.primary)),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppHelper.showAlert(
+        context: context,
+        content: 'Failed to load QR code. Please try again.',
+      );
+    }
+  }
+
+  Future<void> _verifyQRAndJoin(EventModel event, String ticketId, String jwtToken) async {
+    final uid = AuthService.me!.uid;
+
+    AppHelper.setShowLoading(true);
+
+    try {
+      // Call verifyTicketQR to mark ticket as used
+      await FirebaseFunctions.instance
+          .httpsCallable('verifyTicketQR')
+          .call({
+        'token': jwtToken,
+        'eventId': event.id,
+      });
+
+      // Call joinOnlineEvent
+      await FirebaseFunctions.instance
+          .httpsCallable('joinOnlineEvent')
+          .call({
+        'eventId': event.id,
+      });
+
+      // Notify organizer
+      try {
+        await FirebaseFunctions.instance
+            .httpsCallable('notifyAttendeeJoined')
+            .call({
+          'eventId': event.id,
+          'attendeeId': uid,
+          'attendeeName': AuthService.meDetail?.firstName ?? 'Guest',
+        });
+      } catch (e) {
+        debugPrint('⚠️ Failed to send attendee joined notification: $e');
+      }
+
+      AppHelper.setShowLoading(false);
+
+      // Navigate to live stream with ticket ID
+      if (!mounted) return;
+      context.push(
+        '/online_event_live/${event.id}',
+        extra: ticketId,
+      );
+    } catch (e) {
+      AppHelper.setShowLoading(false);
+
+      if (!mounted) return;
+      String errorMessage = 'Failed to verify ticket';
+
+      if (e.toString().contains('unauthenticated')) {
+        errorMessage = 'QR code expired. Please try again.';
+      } else if (e.toString().contains('permission-denied')) {
+        errorMessage = 'This ticket has already been used.';
+      } else if (e.toString().contains('not-found')) {
+        errorMessage = 'Ticket not found.';
+      }
+
+      AppHelper.showAlert(
+        context: context,
+        content: errorMessage,
+      );
+    }
   }
 }
