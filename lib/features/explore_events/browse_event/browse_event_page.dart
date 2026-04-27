@@ -719,20 +719,26 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
           backgroundColor: AppColors.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: const Text('Verify Your Ticket'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Scan this QR code to verify your ticket:'),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Scan this QR code to verify your ticket:'),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: 220,
+                  height: 220,
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: QrImageView(data: jwtToken),
+                  ),
                 ),
-                child: QrImageView(data: jwtToken, size: 200),
-              ),
-            ],
+              ],
+            ),
           ),
           actions: [
             TextButton(
