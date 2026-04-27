@@ -83,6 +83,37 @@ const StripeWebhook = onRequest(
         case "charge.updated":
           {
             const charge = event.data.object;
+            // ✅ FIX #1: Add idempotency check using transactional write to prevent concurrent duplicate processing
+            const idempotencyKey = `stripe_charge_${charge.id}`;
+
+            try {
+              const processed = await db.runTransaction(async (transaction) => {
+                const idempotencyDoc = await transaction.get(
+                    db.collection("webhook_idempotency").doc(idempotencyKey),
+                );
+
+                if (idempotencyDoc.exists) {
+                  logger.log("Webhook already processed:", idempotencyKey);
+                  return true; // Already processed
+                }
+
+                // Mark as being processed immediately to prevent race conditions
+                transaction.set(db.collection("webhook_idempotency").doc(idempotencyKey), {
+                  status: "processing",
+                  charge_id: charge.id,
+                  started_at: admin.firestore.FieldValue.serverTimestamp(),
+                });
+
+                return false; // Not yet processed, continue
+              });
+
+              if (processed) {
+                break; // Already processed, skip
+              }
+            } catch (e) {
+              logger.error("Idempotency check failed:", e);
+              // Continue anyway - better to process twice than not at all
+            }
             const {
               type,
               userId,
@@ -95,7 +126,21 @@ const StripeWebhook = onRequest(
               docId,
             } = charge.metadata;
 
+            // ✅ FIX #18: Validate all metadata fields exist and are properly formatted
+            if (!type || !userId || !price || !eventId || !ticketId || !quantity ||
+                !contractAddress || !walletAddress || !docId) {
+              logger.error("Missing required metadata fields in charge:", charge.id);
+              throw new Error("Incomplete charge metadata");
+            }
             if (type != "purchase") break;
+
+            // ✅ FIX #18: Validate numeric fields are valid
+            const qty = parseInt(quantity, 10);
+            const tid = parseInt(ticketId, 10);
+            if (isNaN(qty) || qty < 1 || qty > 1000 || isNaN(tid) || tid < 0) {
+              logger.error("Invalid numeric metadata in charge:", charge.id);
+              throw new Error("Invalid metadata values");
+            }
             const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
             const relayerWallet = new ethers.Wallet(
                 PLATFORM_WALLET_PRIVATE_KEY.value(),
@@ -115,6 +160,20 @@ const StripeWebhook = onRequest(
               await tx.wait();
             } catch (e) {
               logger.error(`⚠️ Failed to purchase ticket execution.`, e);
+              // ✅ FIX #3: Save failed webhook for recovery
+              await db
+                  .collection("failed_webhooks")
+                  .add({
+                    event_id: event.id,
+                    type: event.type,
+                    charge_id: charge.id,
+                    user_id: userId,
+                    payload: event.data.object.metadata,
+                    error: e.message,
+                    stage: "blockchain_purchase",
+                    failed_at: admin.firestore.FieldValue.serverTimestamp(),
+                    retry_count: 0,
+                  });
               break;
             }
 
@@ -200,6 +259,35 @@ const StripeWebhook = onRequest(
               });
             } catch (e) {
               logger.error(`⚠️ Failed to create transaction document.`, e);
+              // ✅ FIX #3: Save failed webhook for recovery
+              await db
+                  .collection("failed_webhooks")
+                  .add({
+                    event_id: event.id,
+                    type: event.type,
+                    charge_id: charge.id,
+                    user_id: userId,
+                    payload: event.data.object.metadata,
+                    error: e.message,
+                    stage: "ticket_document_creation",
+                    failed_at: admin.firestore.FieldValue.serverTimestamp(),
+                    retry_count: 0,
+                  });
+            }
+
+            // ✅ Mark webhook as completed after successful processing
+            try {
+              await db
+                  .collection("webhook_idempotency")
+                  .doc(idempotencyKey)
+                  .update({
+                    status: "completed",
+                    completed_at: admin.firestore.FieldValue.serverTimestamp(),
+                    charge_id: charge.id,
+                    user_id: userId,
+                  });
+            } catch (e) {
+              logger.error(`⚠️ Failed to mark webhook as completed.`, e);
             }
           }
           break;

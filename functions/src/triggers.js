@@ -489,43 +489,56 @@ const onEventUpdate = onDocumentUpdated(
 
           if (after.status != before.status && after.status == "cancelled") {
             await cancelPublicEvent(STRIPE_SECRET_KEY.value(), e.data.after);
-            // Notify organizer about cancellation
-            const organizerNotifId = `event_cancelled_organizer_${eventId}`;
-            let organizerMessage;
-            if (after.cancel_reason === "low_attendance") {
-              organizerMessage = `Your event '${after.name}' was automatically cancelled because attendance (${after.min_attendance_percent ?? 50}% required) was not met after the event ended. All ticket holders have been refunded.`;
-            } else {
-              organizerMessage = `Your event '${after.name}' has been cancelled. All ticket holders have been refunded.`;
-            }
-            await db
-                .collection("users")
-                .doc(after.user_id)
-                .collection("notifications")
-                .doc(organizerNotifId)
-                .set({
-                  created_at: FieldValue.serverTimestamp(),
-                  read: false,
-                  type: "event_cancelled",
-                  message: organizerMessage,
-                  data: {
+
+            // ✅ FIX #26: Only notify organizer if it's an AUTO-CANCELLATION (not manual deletion)
+            // Manual deletion by organizer → they know about it, don't notify
+            // Auto-cancellation → notify organizer about the reason
+            if (after.cancel_reason) {
+              const organizerNotifId = `event_cancelled_organizer_${eventId}`;
+              let organizerMessage;
+
+              if (after.cancel_reason === "low_attendance") {
+                organizerMessage = `Your event '${after.name}' was automatically cancelled because attendance (${after.min_attendance_percent ?? 50}% required) was not met after the event ended.`;
+              } else {
+                organizerMessage = `Your event '${after.name}' has been automatically cancelled. Reason: ${after.cancel_reason}`;
+              }
+
+              // ✅ FIX #26: Only mention refunds if event actually has tickets
+              const hasTickets = after.pay_type && after.pay_type !== "Free";
+              if (hasTickets) {
+                organizerMessage += " All ticket holders have been refunded.";
+              }
+
+              await db
+                  .collection("users")
+                  .doc(after.user_id)
+                  .collection("notifications")
+                  .doc(organizerNotifId)
+                  .set({
+                    created_at: FieldValue.serverTimestamp(),
+                    read: false,
+                    type: "event_cancelled",
+                    message: organizerMessage,
+                    data: {
+                      event_id: eventId,
+                      event_name: after.name,
+                      cancel_reason: after.cancel_reason || null,
+                    },
+                  });
+
+              // Send FCM push notification to organizer (only for auto-cancellation)
+              await sendFCMNotification(
+                  after.user_id,
+                  "Event Automatically Cancelled",
+                  organizerMessage,
+                  {
+                    type: "event_cancelled",
                     event_id: eventId,
                     event_name: after.name,
-                    cancel_reason: after.cancel_reason || null,
+                    cancel_reason: after.cancel_reason || "",
                   },
-                });
-
-            // Send FCM push notification to organizer
-            await sendFCMNotification(
-                after.user_id,
-                "Event Cancelled",
-                organizerMessage,
-                {
-                  type: "event_cancelled",
-                  event_id: eventId,
-                  event_name: after.name,
-                  cancel_reason: after.cancel_reason || "",
-                },
-            );
+              );
+            }
           }
           docs = await db
               .collectionGroup("tickets")
@@ -648,7 +661,12 @@ const onEventUpdate = onDocumentUpdated(
             total_attendees: invitationCount,
           });
         } else if (after.status == "cancelled" && after.visibility == "private") {
-          const message = `${after.name} has been canceled.`;
+          // ✅ FIX #27: Distinguish between FREE and PAID private events
+          let message = `${after.name} has been canceled.`;
+          if (after.pay_type && after.pay_type !== "Free") {
+            message += ` You will be refunded for your ticket.`;
+          }
+
           docs.forEach((doc) => {
             // inviteGuest uses contact_id, handleCreateEvent uses user_id
             const guestId = doc.data().contact_id || doc.data().user_id;
@@ -1164,6 +1182,101 @@ const onNotificationCreated = onDocumentCreated(
           .update({notification_count: FieldValue.increment(1)});
     },
 );
+
+// ✅ FIX #3: Retry failed webhooks every 5 minutes
+const retryFailedWebhooks = functions.pubsub
+    .schedule("every 5 minutes")
+    .onRun(async (context) => {
+      try {
+        const failedWebhooks = await db
+            .collection("failed_webhooks")
+            .where("retry_count", "<", 5)
+            .orderBy("failed_at", "asc")
+            .limit(10)
+            .get();
+
+        for (const doc of failedWebhooks.docs) {
+          const webhook = doc.data();
+
+          try {
+            const metadata = webhook.payload;
+            if (!metadata) {
+              logger.warn("No payload in failed webhook:", doc.id);
+              continue;
+            }
+
+            // Attempt to create ticket document
+            await db
+                .collection("users")
+                .doc(metadata.userId)
+                .collection("tickets")
+                .doc(metadata.docId)
+                .set({
+                  user_id: metadata.userId,
+                  contract_address: metadata.contractAddress,
+                  wallet_address: metadata.walletAddress,
+                  event: {
+                    id: metadata.eventId,
+                  },
+                  used: false,
+                  ticket_id: metadata.ticketId,
+                  quantity: parseInt(metadata.quantity),
+                  price: parseFloat(metadata.price),
+                  charge_id: metadata.charge_id || webhook.charge_id,
+                  is_fiat: true,
+                  created_at: admin.firestore.FieldValue.serverTimestamp(),
+                }, {merge: true});
+
+            // Mark as recovered
+            await doc.ref.update({
+              status: "recovered",
+              recovered_at: admin.firestore.FieldValue.serverTimestamp(),
+            });
+
+            logger.info(`Recovered failed webhook: ${doc.id}`);
+          } catch (error) {
+            // Increment retry count
+            await doc.ref.update({
+              retry_count: webhook.retry_count + 1,
+              last_error: error.message,
+              last_retry_at: admin.firestore.FieldValue.serverTimestamp(),
+            });
+
+            logger.error(`Retry attempt failed for webhook ${doc.id}:`, error);
+          }
+        }
+      } catch (error) {
+        logger.error("Error in retryFailedWebhooks:", error);
+      }
+    });
+
+// ✅ FIX #25: Clean up expired nonce reservations every minute to prevent accumulation
+const cleanupExpiredNonces = functions.pubsub
+    .schedule("every 1 minutes")
+    .onRun(async (context) => {
+      try {
+        const now = admin.firestore.Timestamp.now();
+        const snapshot = await db.collection("nonce_reservations")
+            .where("expiresAt", "<", now)
+            .get();
+
+        if (snapshot.empty) {
+          logger.info("No expired nonce reservations to clean up");
+          return;
+        }
+
+        const batch = db.batch();
+        snapshot.docs.forEach((doc) => {
+          batch.delete(doc.ref);
+        });
+
+        await batch.commit();
+        logger.info(`Cleaned up ${snapshot.size} expired nonce reservations`);
+      } catch (error) {
+        logger.error("Error in cleanupExpiredNonces:", error);
+      }
+    });
+
 module.exports = {
   onUserSignup,
   onUserUpdate,
@@ -1181,4 +1294,6 @@ module.exports = {
   onVenueReviewed,
   onCateringReviewed,
   onDecorationReviewed,
+  retryFailedWebhooks,
+  cleanupExpiredNonces,  // ✅ FIX #25: Cleanup task for nonce reservations
 };

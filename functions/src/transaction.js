@@ -24,7 +24,39 @@ const relayTransaction = onCall(
         sigR,
         sigS,
         sigV,
+        reservationId,  // ✅ FIX #25: Require reservation ID to validate nonce allocation
       } = request.data;
+
+      // ✅ FIX #25: Validate reservation exists and belongs to this user
+      if (!reservationId) {
+        throw new HttpsError("invalid-argument", "Missing reservation ID");
+      }
+
+      // ✅ FIX #25: Verify nonce reservation exists and is still valid
+      let nonceReservation;
+      try {
+        const reservations = await db.collection("nonce_reservations")
+            .where("reservationId", "==", reservationId)
+            .where("userId", "==", request.auth.uid)
+            .limit(1)
+            .get();
+
+        if (reservations.empty) {
+          throw new HttpsError("permission-denied", "Invalid or expired reservation");
+        }
+
+        nonceReservation = reservations.docs[0];
+        const reservationData = nonceReservation.data();
+
+        // Check if reservation has expired
+        if (reservationData.expiresAt.toMillis() < Date.now()) {
+          throw new HttpsError("failed-precondition", "Reservation expired. Request new nonce.");
+        }
+      } catch (e) {
+        if (e instanceof HttpsError) throw e;
+        logger.error("Reservation validation failed:", e);
+        throw new HttpsError("aborted", "Failed to validate nonce reservation");
+      }
 
       // Validate contract address belongs to a known event
       const eventSnap = await db
@@ -56,6 +88,40 @@ const relayTransaction = onCall(
         throw new HttpsError("failed-precondition", "Event is not active");
       }
 
+      // ✅ FIX #10: Validate wallet exists and is usable before relay
+      try {
+        // ✅ CORRECTED PATH: /users/{userId}/secrets/wallet (not /wallet/main)
+        const walletDoc = await db
+            .collection("users")
+            .doc(request.auth.uid)
+            .collection("secrets")
+            .doc("wallet")
+            .get();
+
+        if (!walletDoc.exists) {
+          throw new HttpsError(
+              "failed-precondition",
+              "Wallet not found. Please contact support.",
+          );
+        }
+
+        // ✅ CORRECTED FIELD: encrypted_private_key (not encrypted_key)
+        const walletData = walletDoc.data();
+        if (!walletData.encrypted_private_key) {
+          throw new HttpsError(
+              "failed-precondition",
+              "Wallet data corrupted. Please contact support.",
+          );
+        }
+      } catch (e) {
+        if (e instanceof HttpsError) throw e;
+        logger.error("Wallet validation failed:", e);
+        throw new HttpsError(
+            "failed-precondition",
+            "Unable to validate wallet. Please try again.",
+        );
+      }
+
       const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
       const relayerWallet = new ethers.Wallet(
           PLATFORM_WALLET_PRIVATE_KEY.value(),
@@ -73,12 +139,19 @@ const relayTransaction = onCall(
         await tx.wait();
 
         if (parsedTx.name === "cancelEvent") {
-          await eventDoc.ref.update("status", "cancelled");
+          await eventDoc.ref.update({status: "cancelled"});
         } else if (parsedTx.name === "updateTime") {
           await eventDoc.ref.update({
             start: Timestamp.fromMillis(Number(parsedTx.args[0])),
             end: Timestamp.fromMillis(Number(parsedTx.args[1])),
           });
+        }
+
+        // ✅ FIX #25: Clean up nonce reservation after successful execution
+        try {
+          await nonceReservation.ref.delete();
+        } catch (cleanupErr) {
+          logger.warn("Failed to clean up nonce reservation:", cleanupErr);
         }
       } catch (e) {
         logger.error(e);
@@ -145,7 +218,8 @@ const generatePermitParams = onCall(
       };
       const block = await provider.getBlock("latest");
       const currentBlockTimestamp = block.timestamp;
-      const deadline = currentBlockTimestamp + 600;
+      // ✅ FIX #7: Extend deadline from 10 min to 1 hour for hardware wallet users
+      const deadline = currentBlockTimestamp + 3600;  // 1 hour instead of 10 min
 
       const permitMessage = {
         owner: walletAddress,
@@ -168,6 +242,52 @@ const generateTransactionParams = onCall(
     {/* enforceAppCheck: true */},
     withAuth(async (req) => {
       const {contractAddress, walletAddress, functionName, params} = req.data;
+
+      // ✅ FIX #25: Implement atomic nonce reservation to handle concurrent purchases
+      const nonceReservationId = `${contractAddress}_${walletAddress}_${Date.now()}_${Math.random()}`;
+      let allocatedNonce;
+
+      try {
+        const nonceLocked = await db.runTransaction(async (transaction) => {
+          // Get current nonce from contract via provider
+          const ABI = JSON.parse(
+              fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
+          ).abi;
+          const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+          const contract = new ethers.Contract(contractAddress, ABI, provider);
+          const currentNonce = await contract.getNonce(walletAddress);
+
+          // Check if this nonce is already reserved by another request
+          const reservedRef = db.collection("nonce_reservations")
+              .doc(`${contractAddress}_${walletAddress}_${currentNonce}`);
+          const reserved = await transaction.get(reservedRef);
+
+          if (reserved.exists && reserved.data().expiresAt > admin.firestore.Timestamp.now()) {
+            // Nonce is locked, try next one
+            return null;
+          }
+
+          // Reserve this nonce for 5 minutes (enough time for user to sign and submit)
+          transaction.set(reservedRef, {
+            userId: req.auth.uid,
+            reservationId: nonceReservationId,
+            reservedAt: admin.firestore.FieldValue.serverTimestamp(),
+            expiresAt: new admin.firestore.Timestamp(Math.floor(Date.now() / 1000) + 300, 0), // 5 min
+          });
+
+          allocatedNonce = currentNonce.toString();
+          return currentNonce;
+        });
+
+        if (nonceLocked === null) {
+          throw new HttpsError("resource-exhausted", "All nonces locked. Please retry in a moment.");
+        }
+      } catch (e) {
+        if (e instanceof HttpsError) throw e;
+        logger.error("Nonce reservation failed:", e);
+        throw new HttpsError("aborted", "Failed to reserve nonce");
+      }
+
       const ABI = JSON.parse(
           fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
       ).abi;
@@ -219,7 +339,7 @@ const generateTransactionParams = onCall(
       }
 
       const message = {
-        nonce: (await contract.getNonce(walletAddress)).toString(),
+        nonce: allocatedNonce,
         from: walletAddress,
         functionSignature,
       };
@@ -228,6 +348,7 @@ const generateTransactionParams = onCall(
         types,
         primaryType: "MetaTransaction",
         message,
+        reservationId: nonceReservationId,  // Return so client can include in relayTransaction
       };
     }));
 
@@ -315,7 +436,7 @@ const cancelEventDirect = onCall(
         throw new HttpsError("aborted", e.reason ?? "Failed to cancel event on-chain");
       }
 
-      await eventDoc.ref.update("status", "cancelled");
+      await eventDoc.ref.update({status: "cancelled"});
     }),
 );
 

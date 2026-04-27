@@ -141,6 +141,26 @@ service cloud.firestore {
         allow update: if canReadData() && request.auth.uid == resource.data.organizer_id && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'livePlaybackId', 'endedAt']);
         allow delete: if canReadData() && request.auth.uid == resource.data.organizer_id;
       }
+
+      // ✅ FIX #6: Reservation tracking for payment processing
+      match /reservations/{userId} {
+        allow create: if canReadData() && request.auth.uid == userId;
+        allow read, update: if canReadData() && request.auth.uid == get(/databases/$(database)/documents/events/$(eventId)).data.user_id;
+      }
+    }
+
+    // ✅ FIX #1, #3: Webhook tracking collections (admin-only)
+    match /webhook_idempotency/{key} {
+      allow read, write: if false;  // Cloud Functions only (admin context)
+    }
+
+    match /failed_webhooks/{docId} {
+      allow read, write: if false;  // Cloud Functions only (admin context)
+    }
+
+    // ✅ FIX #25: Nonce reservation tracking (admin-only for concurrent transaction handling)
+    match /nonce_reservations/{reservationId} {
+      allow read, write: if false;  // Cloud Functions only (admin context)
     }
 
 

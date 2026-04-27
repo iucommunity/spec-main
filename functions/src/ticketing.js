@@ -25,7 +25,10 @@ const createPaymentIntent = onCall(
     withAuth(async (request) => {
       const {eventId, ticketId, quantity, newDocId} = request.data;
 
-      // Validate quantity
+      // ✅ FIX #21: Validate all inputs are properly formatted
+      if (!eventId || typeof eventId !== "string" || eventId.length > 128) {
+        throw new HttpsError("invalid-argument", "Invalid event ID");
+      }
       const qty = parseInt(quantity, 10);
       if (isNaN(qty) || qty < 1 || qty > 100) {
         throw new HttpsError("invalid-argument", "Invalid quantity");
@@ -34,6 +37,10 @@ const createPaymentIntent = onCall(
       const eventDoc = await db.collection("events").doc(eventId).get();
       if (!eventDoc.exists) throw new EventNotFound();
       const eventData = eventDoc.data();
+      // ✅ FIX #21: Validate event has required fields
+      if (!eventData.tickets || !Array.isArray(eventData.tickets)) {
+        throw new HttpsError("invalid-argument", "Event has invalid ticket structure");
+      }
 
       // Validate ticketId bounds
       const tid = parseInt(ticketId, 10);
@@ -60,6 +67,35 @@ const createPaymentIntent = onCall(
         throw new HttpsError("failed-precondition", "Event is not active");
       }
 
+      // ✅ FIX #8: Verify blockchain status matches Firestore status
+      if (eventData.contract_address) {
+        try {
+          const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+          const ABI = JSON.parse(
+              fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
+          ).abi;
+          const contract = new ethers.Contract(
+              eventData.contract_address,
+              ABI,
+              provider,
+          );
+          const blockchainStatus = await contract.status();
+          // EventStatus.NOT_STARTED = 0
+          if (blockchainStatus !== 0) {
+            logger.warn(
+                `Status mismatch for event ${eventId}: Firestore=editable, Blockchain=${blockchainStatus}`,
+            );
+            throw new HttpsError(
+                "failed-precondition",
+                "Event status changed. Please refresh and try again.",
+            );
+          }
+        } catch (e) {
+          if (e instanceof HttpsError) throw e;
+          // Don't fail - blockchain check is optional safety
+        }
+      }
+
       const walletAddress = await ensureVirtualWallet(
           request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
       );
@@ -81,31 +117,56 @@ const createPaymentIntent = onCall(
           {apiVersion: "2024-06-20"},
       );
       const price = ticketType.price;
+      // ✅ FIX #12: Validate price is reasonable (prevent overflow/underflow)
+      if (price < 0 || price > 10000 || !Number.isFinite(price)) {
+        throw new HttpsError("invalid-argument", "Invalid ticket price");
+      }
       const subtotal = price * qty;
+      // ✅ FIX #12: Validate subtotal doesn't overflow
+      if (subtotal > 1000000 || !Number.isFinite(subtotal)) {
+        throw new HttpsError("resource-exhausted", "Order amount exceeds maximum");
+      }
       const serviceFee = subtotal * 0.015; // 1.5% platform service fee
       const stripeFee = (subtotal + serviceFee) * 0.029 + 0.30; // Stripe 2.9% + $0.30
       const totalAmount = subtotal + serviceFee + stripeFee;
+      // ✅ FIX #12: Ensure total is valid and reasonable
+      if (!Number.isFinite(totalAmount) || totalAmount <= 0 || totalAmount > 1000000) {
+        throw new HttpsError("invalid-argument", "Invalid total amount");
+      }
       const amountCents = Math.round(totalAmount * 100);
+      // ✅ FIX #12: Validate Stripe amount is within acceptable range
+      if (amountCents < 50 || amountCents > 999999900) {
+        throw new HttpsError("invalid-argument", "Amount out of Stripe range ($0.50 - $9999999.00)");
+      }
+
+      // ✅ FIX #13: Validate all metadata before creating payment intent (prevent injection)
+      const metadata = {
+        type: "purchase",
+        userId: request.auth.uid,
+        price: price.toString(),
+        subtotal: subtotal.toFixed(2),
+        serviceFee: serviceFee.toFixed(2),
+        stripeFee: stripeFee.toFixed(2),
+        contractAddress: eventData.contract_address,
+        walletAddress: walletAddress,
+        ticketId: tid.toString(),
+        quantity: qty.toString(),
+        eventId,
+        docId: newDocId,
+      };
+      // ✅ FIX #13: Ensure all metadata values are strings and reasonable length
+      for (const [key, value] of Object.entries(metadata)) {
+        if (typeof value !== "string" || value.length > 500) {
+          throw new HttpsError("invalid-argument", `Invalid metadata field: ${key}`);
+        }
+      }
 
       const paymentIntent = await stripe.paymentIntents.create({
         amount: amountCents,
         currency: "usd",
         customer: customer.id,
         setup_future_usage: "off_session",
-        metadata: {
-          type: "purchase",
-          userId: request.auth.uid,
-          price: price,
-          subtotal: subtotal.toFixed(2),
-          serviceFee: serviceFee.toFixed(2),
-          stripeFee: stripeFee.toFixed(2),
-          contractAddress: eventData.contract_address,
-          walletAddress: walletAddress,
-          ticketId: tid,
-          quantity: qty,
-          eventId,
-          docId: newDocId,
-        },
+        metadata: metadata,
       });
       return {
         clientSecret: paymentIntent.client_secret,
@@ -137,8 +198,17 @@ const refundTicket = onCall(
         throw new HttpsError("not-found", "Ticket not found");
       }
       const ticketData = ticketDoc.data();
+      // ✅ FIX #11: Validate ticket status before refund
       if (!ticketData.is_fiat || ticketData.used) {
         throw new InvalidArgumentError();
+      }
+      // ✅ FIX #11: Check refund_status to prevent double-refund race condition
+      if (ticketData.refund_status && ticketData.refund_status !== "failed") {
+        throw new HttpsError("failed-precondition", "Ticket refund already in progress or completed");
+      }
+      // ✅ FIX #11: Validate ticket has required fields before processing
+      if (!ticketData.charge_id || !ticketData.actual_amount || !ticketData.wallet_address) {
+        throw new HttpsError("failed-precondition", "Ticket data incomplete. Cannot refund.");
       }
       let contract;
       try {
@@ -161,8 +231,33 @@ const refundTicket = onCall(
             "Blockchain service unavailable. Please try again later.");
       }
       try {
-        // Mark ticket as refund_pending to prevent double-refund
-        await ticketDoc.ref.update({refund_status: "pending"});
+        // ✅ FIX #11: Use transaction to atomically check and mark as pending (prevents race conditions)
+        const refundStarted = await db.runTransaction(async (transaction) => {
+          const freshTicketDoc = await transaction.get(ticketDoc.ref);
+          if (!freshTicketDoc.exists) {
+            throw new HttpsError("not-found", "Ticket not found");
+          }
+          const freshData = freshTicketDoc.data();
+          if (freshData.refund_status && freshData.refund_status !== "failed") {
+            return false; // Already refunding/refunded
+          }
+          transaction.update(ticketDoc.ref, {refund_status: "pending"});
+          return true;
+        });
+
+        if (!refundStarted) {
+          throw new HttpsError("failed-precondition", "Refund already in progress");
+        }
+
+        // ✅ FIX #11: Validate charge amount matches before refunding (prevent Stripe mismatch)
+        const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
+          apiVersion: "2024-06-20",
+        });
+        const charge = await stripe.charges.retrieve(ticketData.charge_id);
+        if (charge.amount !== Math.round(ticketData.actual_amount * 100)) {
+          logger.warn(`Charge amount mismatch: Firestore=${ticketData.actual_amount * 100}, Stripe=${charge.amount}`);
+          throw new HttpsError("failed-precondition", "Charge amount mismatch with records");
+        }
 
         // Blockchain refund first — on-chain state is the source of truth
         const tx = await contract.refundTicketsFiat(
@@ -173,9 +268,6 @@ const refundTicket = onCall(
         await tx.wait();
 
         // Stripe refund after blockchain succeeds
-        const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
-          apiVersion: "2024-06-20",
-        });
         const refund = await stripe.refunds.create({
           charge: ticketData.charge_id,
           amount: ticketData.actual_amount,
@@ -238,8 +330,16 @@ const refundTicket = onCall(
         }
 
         await batch.commit();
+        // ✅ FIX #11: Mark as completed only after entire transaction succeeds
+        await ticketDoc.ref.update({refund_status: "completed"});
       } catch (error) {
         logger.error("Error processing refund:", error);
+        // ✅ FIX #11: Mark as failed so user can retry or admin can investigate
+        try {
+          await ticketDoc.ref.update({refund_status: "failed"});
+        } catch (updateErr) {
+          logger.error("Failed to mark refund status:", updateErr);
+        }
         if (error instanceof HttpsError) throw error;
         throw new HttpsError("aborted",
             error.reason ?? "Failed to process refund. Please try again.");
@@ -293,15 +393,63 @@ const reserveTicket = onCall(
           ABI,
           relayerWallet,
       );
+      // ✅ FIX #6: Record reservation in Firestore with status tracking
+      const reservationRef = db
+          .collection("events")
+          .doc(eventId)
+          .collection("reservations")
+          .doc(request.auth.uid);
+
       try {
+        // Record pending reservation FIRST (Firestore first, blockchain second)
+        await reservationRef.set({
+          user_id: request.auth.uid,
+          ticket_id: tid,
+          quantity: qty,
+          status: "pending_blockchain",  // ✅ Mark as pending blockchain confirmation
+          created_at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+
+        // ✅ FIX #19: Re-verify event status hasn't changed before blockchain call
+        const eventDocFresh = await db.collection("events").doc(eventId).get();
+        if (!eventDocFresh.exists) {
+          throw new HttpsError("not-found", "Event no longer exists");
+        }
+        const eventDataFresh = eventDocFresh.data();
+        if (eventDataFresh.status !== "editable") {
+          throw new HttpsError("failed-precondition", "Event status changed. Cannot reserve.");
+        }
+
+        // Then call blockchain
         const tx = await contract.reserveTicket(
             walletAddress,
             tid,
             qty,
         );
         await tx.wait();
+
+        // ✅ Mark as confirmed after blockchain succeeds
+        await reservationRef.update({
+          status: "confirmed_blockchain",
+          blockchain_tx: tx.hash,
+          confirmed_at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+
+        return {success: true, reserved: true};
       } catch (e) {
-        logger.error(e);
+        logger.error("Reservation failed:", e);
+
+        // ✅ Mark as failed in Firestore if blockchain fails
+        try {
+          await reservationRef.update({
+            status: "failed_blockchain",
+            error: e.reason ?? e.message,
+            failed_at: admin.firestore.FieldValue.serverTimestamp(),
+          });
+        } catch (firestoreErr) {
+          logger.error("Failed to update reservation status:", firestoreErr);
+        }
+
         throw new HttpsError("aborted", e.reason ?? "Failed to reserve");
       }
     }),
