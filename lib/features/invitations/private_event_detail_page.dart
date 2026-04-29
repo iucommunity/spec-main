@@ -358,7 +358,7 @@ class PrivateEventDetailPage extends StatelessWidget {
                               );
                             }
                           },
-                          buttonText: 'Join Event #5',
+                          buttonText: 'Join Event',
                         ),
                       );
                     }

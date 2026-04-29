@@ -11,8 +11,14 @@ import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/design/widgets/glass_chips.dart';
 
+/// Format filter applied to the events feed.
+/// `all` = both online + offline, `offline` = is_online == false,
+/// `online` = is_online == true.
+enum EventFormatFilter { all, offline, online }
+
 class NearEvents extends StatefulWidget {
-  const NearEvents({super.key});
+  final EventFormatFilter formatFilter;
+  const NearEvents({super.key, this.formatFilter = EventFormatFilter.all});
 
   @override
   _NearEventsState createState() => _NearEventsState();
@@ -36,6 +42,16 @@ class _NearEventsState extends State<NearEvents> {
   void initState() {
     super.initState();
     _eventsFuture = _fetchNearbyEvents();
+  }
+
+  @override
+  void didUpdateWidget(covariant NearEvents oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.formatFilter != widget.formatFilter) {
+      setState(() {
+        _eventsFuture = _fetchNearbyEvents();
+      });
+    }
   }
 
   double _distanceMiles(
@@ -75,9 +91,17 @@ class _NearEventsState extends State<NearEvents> {
         .limit(50)
         .get();
 
-    final events = snapshot.docs
+    var events = snapshot.docs
         .map((doc) => EventModel.fromMap(doc.data(), doc.id))
         .toList();
+
+    // Apply format filter (All / Offline / Online).
+    // Done client-side so we don't need an extra Firestore composite index.
+    if (widget.formatFilter == EventFormatFilter.online) {
+      events = events.where((e) => e.isOnline == true).toList();
+    } else if (widget.formatFilter == EventFormatFilter.offline) {
+      events = events.where((e) => e.isOnline == false).toList();
+    }
 
     events.sort((a, b) {
       final distA = _distanceMiles(

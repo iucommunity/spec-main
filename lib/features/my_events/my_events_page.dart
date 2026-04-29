@@ -136,15 +136,7 @@ class _MyEventsPageState extends State<MyEventsPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'My Events',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 16),
+                // Title moved to CustomNavBar (top header bar).
                 Container(
                   height: 44,
                   decoration: BoxDecoration(

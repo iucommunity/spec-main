@@ -11,7 +11,12 @@ import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/marketplace/vendor/widget/listing_card.dart';
 
 class VendorDashboardPage extends StatefulWidget {
-  const VendorDashboardPage({super.key});
+  /// When true, the dashboard renders without its own Scaffold/AppBar so it
+  /// can be embedded inside another page (e.g. the Marketplace's
+  /// "My Services" tab).
+  final bool embedded;
+
+  const VendorDashboardPage({super.key, this.embedded = false});
 
   @override
   State<VendorDashboardPage> createState() => _VendorDashboardPageState();
@@ -55,6 +60,29 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final content = SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildEarningsSection(),
+          const SizedBox(height: 28),
+          _buildBookingsSection(),
+          const SizedBox(height: 28),
+          _buildMyServicesSection(),
+          const SizedBox(height: 28),
+          _buildBookingRequestsButton(),
+          const SizedBox(height: 40),
+        ],
+      ),
+    );
+
+    // When embedded inside another page (e.g. the Marketplace's "My Services"
+    // tab), skip the Scaffold + AppBar — the host page already provides them.
+    if (widget.embedded) {
+      return content;
+    }
+
     return AppScaffold(
       appBar: GlassAppBar(
         title: 'Vendor Dashboard',
@@ -63,22 +91,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
           onPressed: () => context.pop(),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildEarningsSection(),
-            const SizedBox(height: 28),
-            _buildBookingsSection(),
-            const SizedBox(height: 28),
-            _buildMyServicesSection(),
-            const SizedBox(height: 28),
-            _buildBookingRequestsButton(),
-            const SizedBox(height: 40),
-          ],
-        ),
-      ),
+      body: content,
     );
   }
 

@@ -11,7 +11,10 @@ class CustomNavBar extends StatefulWidget implements PreferredSizeWidget {
   @override
   final Size preferredSize;
 
-  CustomNavBar({super.key}) : preferredSize = const Size.fromHeight(56);
+  /// Title shown on the left side of the nav bar. Each main page passes its own.
+  final String? title;
+
+  CustomNavBar({super.key, this.title}) : preferredSize = const Size.fromHeight(56);
 
   @override
   State<CustomNavBar> createState() => _CustomNavBarState();
@@ -51,6 +54,18 @@ class _CustomNavBarState extends State<CustomNavBar> {
               surfaceTintColor: Colors.transparent,
               scrolledUnderElevation: 0,
               elevation: 0,
+              automaticallyImplyLeading: false,
+              titleSpacing: 20,
+              title: widget.title == null
+                  ? null
+                  : Text(
+                      widget.title!,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
               actionsPadding: const EdgeInsets.only(right: 12),
               actions: [
                 _NavBarAction(

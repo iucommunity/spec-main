@@ -13,10 +13,26 @@ class MainWrapper extends StatelessWidget {
 
   final StatefulNavigationShell navigationShell;
 
+  // Branch index → title shown in the top nav bar.
+  // Branch 0: Discover/Explore Events, 1: My Events, 2: spacer (FAB),
+  // 3: Marketplace, 4: Tickets & Bookings.
+  static const List<String> _branchTitles = [
+    'Explore Events',
+    'My Events',
+    '',
+    'Marketplace',
+    'Tickets & Bookings',
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final index = navigationShell.currentIndex;
+    final title = (index >= 0 && index < _branchTitles.length)
+        ? _branchTitles[index]
+        : null;
+
     return AppScaffold(
-      appBar: CustomNavBar(),
+      appBar: CustomNavBar(title: (title?.isEmpty ?? true) ? null : title),
       body: navigationShell,
       bottomNavigationBar: GlassBottomNavBar(
         currentIndex: navigationShell.currentIndex,

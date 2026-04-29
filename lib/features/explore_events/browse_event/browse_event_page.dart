@@ -409,8 +409,8 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
               children: [
                 Expanded(
                   child: MyButton(
-                    // JOIN EVENT #1: Paid Public (has ticket + event started)
-                    buttonText: "Join Event #1",
+                    // Paid Public (has ticket + event started)
+                    buttonText: "Join Event",
                     onPressed: () => _onAttendOnline(event),
                   ),
                 ),
@@ -427,7 +427,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
               children: [
                 Expanded(
                   child: MyButton(
-                    buttonText: "Join Event #2",
+                    buttonText: "Join Event",
                     onPressed: () => _showEventNotStartedAlert(event),
                   ),
                 ),
@@ -445,7 +445,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                 children: [
                   Expanded(
                     child: MyButton(
-                      buttonText: "Join Event #3",
+                      buttonText: "Join Event",
                       onPressed: () => _onAttendOnline(event),
                     ),
                   ),
@@ -468,7 +468,7 @@ class _BrowseEventPageState extends State<BrowseEventPage> {
                 children: [
                   Expanded(
                     child: MyButton(
-                      buttonText: "Join Event #4",
+                      buttonText: "Join Event",
                       onPressed: () {
                         if (event.status == 'live') {
                           _onAttendOnline(event);

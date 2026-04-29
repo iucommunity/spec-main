@@ -83,8 +83,43 @@ const StripeWebhook = onRequest(
         case "charge.updated":
           {
             const charge = event.data.object;
-            // ✅ FIX #1: Add idempotency check using transactional write to prevent concurrent duplicate processing
-            const idempotencyKey = `stripe_charge_${charge.id}`;
+
+            // ✅ FIX #29: Validate payment is genuinely successful before processing
+            // charge.updated fires for many reasons - we only mint tickets when payment is fully confirmed
+            if (charge.status !== "succeeded") {
+              logger.info(`Skipping charge ${charge.id} - status: ${charge.status} (not succeeded)`);
+              break;
+            }
+
+            if (!charge.paid) {
+              logger.warn(`Skipping charge ${charge.id} - charge.paid is false`);
+              break;
+            }
+
+            if (charge.refunded || (charge.amount_refunded && charge.amount_refunded > 0)) {
+              logger.info(`Skipping charge ${charge.id} - already refunded`);
+              break;
+            }
+
+            if (charge.failure_code || charge.failure_message) {
+              logger.warn(`Skipping charge ${charge.id} - has failure: ${charge.failure_code} - ${charge.failure_message}`);
+              break;
+            }
+
+            if (charge.disputed) {
+              logger.warn(`Skipping charge ${charge.id} - is disputed`);
+              break;
+            }
+
+            if (charge.captured === false) {
+              logger.info(`Skipping charge ${charge.id} - not captured yet`);
+              break;
+            }
+
+            // ✅ FIX #29: Use event.id for idempotency (each Stripe event is unique)
+            // This allows processing legitimate sequential events (e.g., succeeded → refunded later)
+            // while still preventing duplicate processing of the same event from retries
+            const idempotencyKey = `stripe_event_${event.id}`;
 
             try {
               const processed = await db.runTransaction(async (transaction) => {
@@ -93,13 +128,15 @@ const StripeWebhook = onRequest(
                 );
 
                 if (idempotencyDoc.exists) {
-                  logger.log("Webhook already processed:", idempotencyKey);
+                  logger.log("Webhook event already processed:", idempotencyKey);
                   return true; // Already processed
                 }
 
                 // Mark as being processed immediately to prevent race conditions
                 transaction.set(db.collection("webhook_idempotency").doc(idempotencyKey), {
                   status: "processing",
+                  event_id: event.id,
+                  event_type: event.type,
                   charge_id: charge.id,
                   started_at: admin.firestore.FieldValue.serverTimestamp(),
                 });
@@ -113,6 +150,7 @@ const StripeWebhook = onRequest(
             } catch (e) {
               logger.error("Idempotency check failed:", e);
               // Continue anyway - better to process twice than not at all
+              // Smart contract has its own double-mint guard
             }
             const {
               type,
@@ -140,6 +178,18 @@ const StripeWebhook = onRequest(
             if (isNaN(qty) || qty < 1 || qty > 1000 || isNaN(tid) || tid < 0) {
               logger.error("Invalid numeric metadata in charge:", charge.id);
               throw new Error("Invalid metadata values");
+            }
+
+            // ✅ FIX #29: Verify charge amount matches expected amount (prevent tampering)
+            const expectedSubtotal = parseFloat(price) * qty;
+            const expectedServiceFee = expectedSubtotal * 0.015;
+            const expectedStripeFee = (expectedSubtotal + expectedServiceFee) * 0.029 + 0.30;
+            const expectedTotalCents = Math.round((expectedSubtotal + expectedServiceFee + expectedStripeFee) * 100);
+            // Allow 1% variance for rounding differences
+            const variance = Math.abs(charge.amount - expectedTotalCents);
+            if (variance > Math.max(expectedTotalCents * 0.01, 5)) {
+              logger.error(`Charge amount mismatch for ${charge.id}: expected=${expectedTotalCents}, actual=${charge.amount}`);
+              throw new Error("Charge amount does not match expected total");
             }
             const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
             const relayerWallet = new ethers.Wallet(
@@ -288,6 +338,223 @@ const StripeWebhook = onRequest(
                   });
             } catch (e) {
               logger.error(`⚠️ Failed to mark webhook as completed.`, e);
+            }
+          }
+          break;
+
+        // ✅ FIX #29: Handle refund events (external refunds via Stripe dashboard or chargebacks)
+        case "charge.refunded":
+          {
+            const charge = event.data.object;
+            const idempotencyKey = `stripe_event_${event.id}`;
+
+            // Idempotency check
+            try {
+              const processed = await db.runTransaction(async (transaction) => {
+                const doc = await transaction.get(
+                    db.collection("webhook_idempotency").doc(idempotencyKey),
+                );
+                if (doc.exists) return true;
+                transaction.set(db.collection("webhook_idempotency").doc(idempotencyKey), {
+                  status: "processing",
+                  event_id: event.id,
+                  event_type: event.type,
+                  charge_id: charge.id,
+                  started_at: admin.firestore.FieldValue.serverTimestamp(),
+                });
+                return false;
+              });
+              if (processed) break;
+            } catch (e) {
+              logger.error("Refund idempotency check failed:", e);
+            }
+
+            // Find the ticket associated with this charge
+            try {
+              const ticketSnap = await db
+                  .collectionGroup("tickets")
+                  .where("charge_id", "==", charge.id)
+                  .limit(1)
+                  .get();
+
+              if (ticketSnap.empty) {
+                logger.info(`No ticket found for refunded charge ${charge.id} - may have been refunded via app`);
+                break;
+              }
+
+              const ticketDoc = ticketSnap.docs[0];
+              const ticketData = ticketDoc.data();
+
+              // Skip if user already initiated refund through app (refund_status set)
+              if (ticketData.refund_status === "completed") {
+                logger.info(`Ticket ${ticketDoc.id} already refunded via app for charge ${charge.id}`);
+                break;
+              }
+
+              // Burn NFT on blockchain for external refund (chargeback case)
+              const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+              const relayerWallet = new ethers.Wallet(
+                  PLATFORM_WALLET_PRIVATE_KEY.value(),
+                  provider,
+              );
+              const ABI = JSON.parse(
+                  fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
+              ).abi;
+              const contract = new ethers.Contract(
+                  ticketData.contract_address,
+                  ABI,
+                  relayerWallet,
+              );
+
+              try {
+                const tx = await contract.refundTicketsFiat(
+                    ticketData.wallet_address,
+                    ticketData.ticket_id,
+                    ticketData.quantity,
+                );
+                await tx.wait();
+
+                // Delete ticket and create refund transaction record
+                const batch = db.batch();
+                batch.delete(ticketDoc.ref);
+                batch.set(
+                    db.collection("users")
+                        .doc(ticketData.user_id)
+                        .collection("transactions")
+                        .doc(`external_refund_${charge.id}`),
+                    {
+                      user_id: ticketData.user_id,
+                      event: ticketData.event,
+                      type: "refund",
+                      charge_id: charge.id,
+                      transaction_hash: tx.hash,
+                      quantity: ticketData.quantity,
+                      price: ticketData.price,
+                      actual_amount: charge.amount_refunded || ticketData.actual_amount,
+                      is_fiat: true,
+                      reason: "external_refund",
+                      created_at: admin.firestore.FieldValue.serverTimestamp(),
+                    },
+                );
+
+                // Notify user
+                batch.set(
+                    db.collection("users")
+                        .doc(ticketData.user_id)
+                        .collection("notifications")
+                        .doc(`refund_external_${charge.id}`),
+                    {
+                      created_at: admin.firestore.FieldValue.serverTimestamp(),
+                      message: `Your ticket for '${ticketData.event.name}' has been refunded.`,
+                      read: false,
+                      type: "refund",
+                      data: {event_id: ticketData.event.id, event_name: ticketData.event.name},
+                    },
+                );
+
+                await batch.commit();
+                logger.info(`External refund processed for charge ${charge.id}`);
+              } catch (blockchainErr) {
+                logger.error(`Failed to process external refund on blockchain:`, blockchainErr);
+                await db.collection("failed_webhooks").add({
+                  event_id: event.id,
+                  type: event.type,
+                  charge_id: charge.id,
+                  user_id: ticketData.user_id,
+                  payload: {ticket_id: ticketDoc.id},
+                  error: blockchainErr.message,
+                  stage: "external_refund_blockchain",
+                  failed_at: admin.firestore.FieldValue.serverTimestamp(),
+                  retry_count: 0,
+                });
+              }
+
+              // Mark idempotency as completed
+              await db.collection("webhook_idempotency").doc(idempotencyKey).update({
+                status: "completed",
+                completed_at: admin.firestore.FieldValue.serverTimestamp(),
+              });
+            } catch (e) {
+              logger.error(`Failed to process charge.refunded for ${charge.id}:`, e);
+            }
+          }
+          break;
+
+        // ✅ FIX #29: Handle failed payments (monitoring + cleanup)
+        case "charge.failed":
+        case "payment_intent.payment_failed":
+          {
+            const obj = event.data.object;
+            logger.warn(`Payment failed - event: ${event.type}, id: ${obj.id}, reason: ${obj.failure_message || obj.last_payment_error?.message || "unknown"}`);
+
+            // Track failed payment for monitoring
+            try {
+              await db.collection("failed_webhooks").add({
+                event_id: event.id,
+                type: event.type,
+                charge_id: obj.id,
+                user_id: obj.metadata?.userId || null,
+                payload: obj.metadata || {},
+                error: obj.failure_message || obj.last_payment_error?.message || "Payment failed",
+                stage: "payment_failed",
+                failed_at: admin.firestore.FieldValue.serverTimestamp(),
+                retry_count: 0,
+                status: "logged",
+              });
+            } catch (e) {
+              logger.error("Failed to log payment failure:", e);
+            }
+          }
+          break;
+
+        // ✅ FIX #29: Handle disputes (chargebacks)
+        case "charge.dispute.created":
+          {
+            const dispute = event.data.object;
+            logger.warn(`Dispute opened for charge ${dispute.charge}, reason: ${dispute.reason}`);
+
+            // Find the ticket and mark as disputed
+            try {
+              const ticketSnap = await db
+                  .collectionGroup("tickets")
+                  .where("charge_id", "==", dispute.charge)
+                  .limit(1)
+                  .get();
+
+              if (!ticketSnap.empty) {
+                const ticketDoc = ticketSnap.docs[0];
+                await ticketDoc.ref.update({
+                  dispute_status: "active",
+                  dispute_reason: dispute.reason,
+                  dispute_id: dispute.id,
+                  disputed_at: admin.firestore.FieldValue.serverTimestamp(),
+                });
+
+                // Notify event organizer about dispute
+                const ticketData = ticketDoc.data();
+                if (ticketData.event && ticketData.event.id) {
+                  const eventDoc = await db.collection("events").doc(ticketData.event.id).get();
+                  if (eventDoc.exists) {
+                    await db.collection("users")
+                        .doc(eventDoc.data().user_id)
+                        .collection("notifications")
+                        .doc(`dispute_${dispute.id}`)
+                        .set({
+                          created_at: admin.firestore.FieldValue.serverTimestamp(),
+                          message: `A dispute has been opened for a ticket on '${ticketData.event.name}'. Reason: ${dispute.reason}`,
+                          read: false,
+                          type: "dispute_opened",
+                          data: {
+                            event_id: ticketData.event.id,
+                            event_name: ticketData.event.name,
+                            dispute_reason: dispute.reason,
+                          },
+                        });
+                  }
+                }
+              }
+            } catch (e) {
+              logger.error(`Failed to process dispute for charge ${dispute.charge}:`, e);
             }
           }
           break;

@@ -46,15 +46,7 @@ class _TicketsBookingsPageState extends State<TicketsBookingsPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Tickets & Bookings',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 16),
+                // Title moved to CustomNavBar (top header bar).
                 Container(
                   height: 44,
                   decoration: BoxDecoration(

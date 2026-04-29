@@ -115,21 +115,10 @@ class _RightMenuPageState extends State<RightMenuPage> {
                                     ],
                                   ),
                                 ),
-                                if (isVendor) ...[
-                                  const SizedBox(width: 10),
-                                  GestureDetector(
-                                    onTap: () => context.push('/marketplace/vendor/dashboard'),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(AppRadii.sm),
-                                      ),
-                                      child: const Icon(Icons.storefront_rounded,
-                                          size: 20, color: AppColors.primary),
-                                    ),
-                                  ),
-                                ],
+                                // Vendor shortcut icon removed —
+                                // the Marketplace tab's "My Services" tab
+                                // is now the entry point to the vendor
+                                // dashboard.
                               ],
                             ),
                           ),

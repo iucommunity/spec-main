@@ -2,12 +2,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/common/widgets/PaginatedFirestoreListHorizontal.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/features/explore_events/widgets/event_item.dart';
+import 'package:spectraven/features/explore_events/widgets/near_events.dart'
+    show EventFormatFilter;
 import 'package:flutter/material.dart';
 import 'package:spectraven/design/tokens.dart';
 
 class PopularEvents extends StatefulWidget {
   final VoidCallback onViewAll;
-  const PopularEvents({super.key, required this.onViewAll});
+  final EventFormatFilter formatFilter;
+  const PopularEvents({
+    super.key,
+    required this.onViewAll,
+    this.formatFilter = EventFormatFilter.all,
+  });
 
   @override
   _PopularEventsState createState() => _PopularEventsState();
@@ -15,11 +22,16 @@ class PopularEvents extends StatefulWidget {
 
 class _PopularEventsState extends State<PopularEvents> {
   Query _buildQuery() {
-    return FirebaseFirestore.instance
+    Query q = FirebaseFirestore.instance
         .collection('events')
         .where('visibility', isEqualTo: "public")
-        .where('status', isEqualTo: 'editable')
-        .orderBy('start');
+        .where('status', isEqualTo: 'editable');
+    if (widget.formatFilter == EventFormatFilter.online) {
+      q = q.where('is_online', isEqualTo: true);
+    } else if (widget.formatFilter == EventFormatFilter.offline) {
+      q = q.where('is_online', isEqualTo: false);
+    }
+    return q.orderBy('start');
   }
 
   @override
@@ -65,7 +77,10 @@ class _PopularEventsState extends State<PopularEvents> {
           ],
         ),
       ),
+      // Rebuild the paginated list when the format filter changes so the
+      // underlying query is replaced cleanly.
       PaginatedFirestoreListHorizontal<EventModel>(
+        key: ValueKey(widget.formatFilter),
         query: _buildQuery(),
         fromJson: (data, id) => EventModel.fromMap(data, id),
         noDataString: "No Popular Events",
