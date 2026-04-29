@@ -81,7 +81,8 @@ const createPaymentIntent = onCall(
           );
           const blockchainStatus = await contract.status();
           // EventStatus.NOT_STARTED = 0
-          if (blockchainStatus !== 0) {
+          // ✅ FIX #28: ethers.js v6 returns BigInt for uint8 enums - convert to Number for comparison
+          if (Number(blockchainStatus) !== 0) {
             logger.warn(
                 `Status mismatch for event ${eventId}: Firestore=editable, Blockchain=${blockchainStatus}`,
             );
