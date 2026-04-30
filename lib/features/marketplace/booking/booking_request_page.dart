@@ -19,7 +19,12 @@ class BookingRequestPage extends StatefulWidget {
   final String vendorId;
   final String listingTitle;
   final double price;
-  final String priceType; // "perPerson" or "perEvent"
+  /// "perPerson", "perEvent", or "both".
+  final String priceType;
+  /// Set when priceType is "perPerson" or "both".
+  final double? pricePerPerson;
+  /// Set when priceType is "perEvent" or "both".
+  final double? pricePerEvent;
 
   const BookingRequestPage({
     super.key,
@@ -29,6 +34,8 @@ class BookingRequestPage extends StatefulWidget {
     required this.listingTitle,
     required this.price,
     required this.priceType,
+    this.pricePerPerson,
+    this.pricePerEvent,
   });
 
   @override
@@ -44,6 +51,25 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   bool _bookingSent = false;
   String? _listingImageUrl;
   bool _disagreeWithPrice = false;
+
+  /// For listings with priceType == 'both', this tracks which option the
+  /// event creator picked. Defaults to 'perEvent' so the page has a valid
+  /// price + behavior on first render. Stays equal to widget.priceType when
+  /// the listing only offers a single option.
+  late String _selectedPriceType = widget.priceType == 'both'
+      ? 'perEvent'
+      : widget.priceType;
+
+  /// Effective unit price the user is committing to — flips between
+  /// pricePerPerson and pricePerEvent when the listing offers both.
+  double get _effectiveUnitPrice {
+    if (widget.priceType == 'both') {
+      return _selectedPriceType == 'perPerson'
+          ? (widget.pricePerPerson ?? widget.price)
+          : (widget.pricePerEvent ?? widget.price);
+    }
+    return widget.price;
+  }
 
   List<Map<String, dynamic>> _userEvents = [];
   Set<String> _bookedEventIds = {};
@@ -216,11 +242,13 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   }
 
   double get _totalPrice {
-    if (widget.priceType == 'perPerson') {
+    // For 'both' listings, _selectedPriceType drives which calculation
+    // applies; for single-mode listings it just mirrors widget.priceType.
+    if (_selectedPriceType == 'perPerson') {
       final persons = int.tryParse(_personsController.text) ?? 1;
-      return widget.price * persons;
+      return _effectiveUnitPrice * persons;
     }
-    return widget.price;
+    return _effectiveUnitPrice;
   }
 
 
@@ -293,8 +321,22 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                         ),
                         _buildEventSelector(),
 
-                        // Persons (if perPerson pricing)
-                        if (widget.priceType == 'perPerson') ...[
+                        // For 'both' listings, let the event creator choose
+                        // which pricing model they want to book under.
+                        if (widget.priceType == 'both') ...[
+                          const Text(
+                            'Pricing Option',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          _buildPricingOptionSelector(),
+                        ],
+
+                        // Persons (if effective pricing model is perPerson)
+                        if (_selectedPriceType == 'perPerson') ...[
                           const Text(
                             'Number of Guests',
                             style: TextStyle(
@@ -466,6 +508,68 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
       orElse: () => {},
     );
     return event['title'] as String?;
+  }
+
+  /// Two-button selector shown only when the listing offers `both` pricing
+  /// models. Picking an option toggles _selectedPriceType which then drives
+  /// _effectiveUnitPrice, the persons input, and total-price calculations.
+  Widget _buildPricingOptionSelector() {
+    Widget option(String value, String label, double? price) {
+      final selected = _selectedPriceType == value;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () {
+            if (_selectedPriceType == value) return;
+            setState(() => _selectedPriceType = value);
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+            decoration: BoxDecoration(
+              color: selected
+                  ? AppColors.primary.withValues(alpha: 0.15)
+                  : AppColors.glassFill,
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+              border: Border.all(
+                color:
+                    selected ? AppColors.primary : AppColors.glassBorder,
+              ),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: selected
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
+                  ),
+                ),
+                if (price != null)
+                  Text(
+                    '\$${price.toStringAsFixed(0)}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: selected
+                          ? AppColors.primary
+                          : AppColors.textMuted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      spacing: 12,
+      children: [
+        option('perPerson', 'Per Person', widget.pricePerPerson),
+        option('perEvent', 'Per Event', widget.pricePerEvent),
+      ],
+    );
   }
 
   Widget _buildEventSelector() {
@@ -708,7 +812,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
       return;
     }
 
-    if (widget.priceType == 'perPerson' &&
+    if (_selectedPriceType == 'perPerson' &&
         (_personsController.text.isEmpty ||
             int.tryParse(_personsController.text) == null)) {
       AppHelper.showAlert(
@@ -745,7 +849,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
             : null,
         eventDateSeconds: _selectedEventDate?.seconds,
         eventEndDateSeconds: _selectedEventEndDate?.seconds,
-        persons: widget.priceType == 'perPerson'
+        persons: _selectedPriceType == 'perPerson'
             ? int.tryParse(_personsController.text)
             : null,
       );

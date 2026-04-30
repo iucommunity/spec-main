@@ -44,7 +44,6 @@ import 'package:spectraven/features/marketplace/decoration/decoration_details.da
 import 'package:spectraven/features/marketplace/venue/venue_details.dart';
 import 'package:spectraven/features/marketplace/venue/venues_dashboard.dart';
 import 'package:spectraven/features/marketplace/vendor/vendor_registration_page.dart';
-import 'package:spectraven/features/marketplace/vendor/vendor_dashboard_page.dart';
 import 'package:spectraven/features/marketplace/vendor/vendor_all_bookings_page.dart';
 import 'package:spectraven/features/marketplace/vendor/vendor_booking_requests_page.dart';
 import 'package:spectraven/features/marketplace/vendor/vendor_listings_page.dart';
@@ -198,12 +197,9 @@ final class RouterManager {
                       builder: (context, state) =>
                           const VendorRegistrationPage(),
                     ),
-                    GoRoute(
-                      parentNavigatorKey: rootNavigatorKey,
-                      path: 'vendor/dashboard',
-                      builder: (context, state) =>
-                          const VendorDashboardPage(),
-                    ),
+                    // Standalone vendor dashboard route removed —
+                    // VendorDashboardPage is now only embedded inside the
+                    // Marketplace page's "My Services" tab.
                     GoRoute(
                       parentNavigatorKey: rootNavigatorKey,
                       path: 'vendor/all-bookings',
@@ -273,6 +269,10 @@ final class RouterManager {
                           price: (extra['price'] as num).toDouble(),
                           priceType:
                               extra['price_type'] as String,
+                          pricePerPerson:
+                              (extra['price_per_person'] as num?)?.toDouble(),
+                          pricePerEvent:
+                              (extra['price_per_event'] as num?)?.toDouble(),
                         );
                       },
                     ),

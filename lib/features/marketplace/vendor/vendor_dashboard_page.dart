@@ -3,20 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
-import 'package:spectraven/design/widgets/app_scaffold.dart';
-import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:spectraven/features/marketplace/vendor/widget/booking_card.dart';
 import 'package:spectraven/design/widgets/animated_list_item.dart';
 import 'package:spectraven/features/marketplace/vendor/widget/listing_card.dart';
 
+/// Vendor dashboard rendered inline inside the Marketplace page's
+/// "My Services" tab. There is no standalone route for it any more — the
+/// container page provides the app bar.
 class VendorDashboardPage extends StatefulWidget {
-  /// When true, the dashboard renders without its own Scaffold/AppBar so it
-  /// can be embedded inside another page (e.g. the Marketplace's
-  /// "My Services" tab).
-  final bool embedded;
-
-  const VendorDashboardPage({super.key, this.embedded = false});
+  const VendorDashboardPage({super.key});
 
   @override
   State<VendorDashboardPage> createState() => _VendorDashboardPageState();
@@ -60,7 +56,7 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final content = SingleChildScrollView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,23 +71,6 @@ class _VendorDashboardPageState extends State<VendorDashboardPage> {
           const SizedBox(height: 40),
         ],
       ),
-    );
-
-    // When embedded inside another page (e.g. the Marketplace's "My Services"
-    // tab), skip the Scaffold + AppBar — the host page already provides them.
-    if (widget.embedded) {
-      return content;
-    }
-
-    return AppScaffold(
-      appBar: GlassAppBar(
-        title: 'Vendor Dashboard',
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
-        ),
-      ),
-      body: content,
     );
   }
 

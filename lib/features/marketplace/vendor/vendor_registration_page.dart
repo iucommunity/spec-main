@@ -552,14 +552,15 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
         if (_stripeVerified)
           PrimaryCTAButton(
             text: 'Continue',
-            onPressed: () => setState(() => _currentStep = 4),
+            // Step 3 = Go Live (after the 5→4-step refactor that removed Profile).
+            onPressed: () => setState(() => _currentStep = 3),
           ),
         if (!_stripeVerified && _hasExistingStripe) ...[
           PrimaryCTAButton(
             text: 'Use Connected Stripe',
             onPressed: () => setState(() {
               _stripeVerified = true;
-              _currentStep = 4;
+              _currentStep = 3;
             }),
           ),
           GestureDetector(
@@ -622,7 +623,13 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
       if (snapshot.exists &&
           snapshot.data()?['onboarding_finished'] == true &&
           mounted) {
-        setState(() => _stripeVerified = true);
+        setState(() {
+          _stripeVerified = true;
+          // Auto-advance into the Go Live step as soon as Stripe verification
+          // completes — otherwise the user lands on a "verified" Stripe screen
+          // and has to tap Continue / the back arrow to reveal Go Live.
+          _currentStep = 3;
+        });
         _stripeListener?.cancel();
       }
     });
@@ -939,7 +946,9 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
       );
 
       if (mounted) {
-        context.go('/marketplace/vendor/dashboard');
+        // Land on the Marketplace page — the My Services tab is the default
+        // and now embeds the vendor dashboard for verified vendors.
+        context.go('/marketplace');
       }
     } catch (e) {
       if (mounted) {

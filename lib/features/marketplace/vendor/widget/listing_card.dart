@@ -19,8 +19,24 @@ class ListingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = listing['title'] ?? '';
-    final price = (listing['price'] ?? 0).toDouble();
     final priceType = listing['price_type'] ?? 'perEvent';
+    final pricePerPerson = (listing['price_per_person'] as num?)?.toDouble();
+    final pricePerEvent = (listing['price_per_event'] as num?)?.toDouble();
+    // Legacy single price — used when only one price model is configured.
+    final legacyPrice = (listing['price'] ?? 0).toDouble();
+    // Pick what to show in the card. For 'both', show the per-event price
+    // (the more common headline in listings) but tag it as "Both available".
+    final String priceLabel;
+    if (priceType == 'both') {
+      final headline = pricePerEvent ?? pricePerPerson ?? legacyPrice;
+      priceLabel = '\$${headline.toStringAsFixed(0)} (per person & per event)';
+    } else if (priceType == 'perPerson') {
+      final p = pricePerPerson ?? legacyPrice;
+      priceLabel = '\$${p.toStringAsFixed(0)} / person';
+    } else {
+      final p = pricePerEvent ?? legacyPrice;
+      priceLabel = '\$${p.toStringAsFixed(0)} / event';
+    }
     final images = List<String>.from(listing['image_urls'] ?? []);
     final listingType = listing['listing_type'] ?? '';
 
@@ -104,7 +120,7 @@ class ListingCard extends StatelessWidget {
                           size: 14, color: AppColors.textSecondary),
                       const SizedBox(width: 4),
                       Text(
-                        '\$${price.toStringAsFixed(0)} ${priceType == 'perPerson' ? '/ person' : '/ event'}',
+                        priceLabel,
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.primary,

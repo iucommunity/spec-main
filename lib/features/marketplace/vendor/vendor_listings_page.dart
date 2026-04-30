@@ -145,6 +145,10 @@ class _VendorListingsPageState extends State<VendorListingsPage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
+              // ✅ Show loading overlay while the delete request is in flight,
+              // then dismiss it once the response arrives. The list itself
+              // is a Firestore stream, so it auto-refreshes on success.
+              AppHelper.setShowLoading(true);
               try {
                 await VendorService.deleteVendorListing(listingId);
               } catch (e) {
@@ -154,6 +158,8 @@ class _VendorListingsPageState extends State<VendorListingsPage> {
                     content: 'Failed to delete service',
                   );
                 }
+              } finally {
+                AppHelper.setShowLoading(false);
               }
             },
             child: const Text('Delete',

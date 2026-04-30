@@ -4,8 +4,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:country_state_city/country_state_city.dart' as csc;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
@@ -42,20 +44,21 @@ class _CreateListingPageState extends State<CreateListingPage> {
   final _websiteController = TextEditingController();
   final _instagramController = TextEditingController();
   final _tiktokController = TextEditingController();
-  final _priceController = TextEditingController();
+  // Pricing — single field used for perPerson/perEvent, both fields used for "both".
+  final _pricePerPersonController = TextEditingController();
+  final _pricePerEventController = TextEditingController();
   final _capacityController = TextEditingController();
   final _addressController = TextEditingController();
   final _zipcodeController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _emailController = TextEditingController();
 
-  // State/City dropdowns
+  // Service-location dropdowns.
   List<csc.State> _states = [];
   List<csc.City> _cities = [];
   csc.State? _selectedState;
   csc.City? _selectedCity;
 
   final LocationService _locationService = LocationService();
+  // Pricing model: 'perPerson', 'perEvent', or 'both'.
   String _priceType = 'perEvent';
   String _category = 'catering';
   List<XFile> _newImages = [];
@@ -65,7 +68,6 @@ class _CreateListingPageState extends State<CreateListingPage> {
   @override
   void initState() {
     super.initState();
-    // Load US states by default
     csc.getStatesOfCountry('US').then((data) {
       if (mounted) {
         setState(() => _states = data);
@@ -74,10 +76,29 @@ class _CreateListingPageState extends State<CreateListingPage> {
     if (widget.isEditing) {
       _prefillData();
     } else {
-      // Prefill phone/email from user profile for new listings
-      final user = AuthService.meDetail;
-      _phoneController.text = user?.phoneNumber ?? '';
-      _emailController.text = user?.email ?? '';
+      // For brand-new listings, drop in a default placeholder photo so the
+      // user can continue without manually picking one.
+      _loadDefaultImage();
+    }
+  }
+
+  /// Pre-populate the image picker with a default placeholder image so the
+  /// user can submit without manually picking. They can still remove it and
+  /// pick their own at any time.
+  Future<void> _loadDefaultImage() async {
+    try {
+      const assetPath = 'assets/images/logo.png';
+      final byteData = await rootBundle.load(assetPath);
+      final tempDir = await getTemporaryDirectory();
+      final fileName =
+          'listing_default_${DateTime.now().millisecondsSinceEpoch}.png';
+      final file = File('${tempDir.path}/$fileName');
+      await file.writeAsBytes(byteData.buffer.asUint8List(), flush: true);
+      if (mounted) {
+        setState(() => _newImages.add(XFile(file.path)));
+      }
+    } catch (e) {
+      debugPrint('Failed to load default listing image: $e');
     }
   }
 
@@ -90,33 +111,47 @@ class _CreateListingPageState extends State<CreateListingPage> {
     _instagramController.text = data['instagram_url'] ?? '';
     _tiktokController.text = data['tiktok_url'] ?? '';
     _priceType = data['price_type'] ?? 'perEvent';
-    _priceController.text =
-        (data['price'] ?? data['price_per_event'] ?? data['price_per_person'] ?? 0)
-            .toString();
+
+    // Read whichever price fields are present. Older docs may store only a
+    // single `price` field; newer docs always use price_per_person /
+    // price_per_event. Both must be set for the "both" pricing option.
+    final pricePerPerson = data['price_per_person'];
+    final pricePerEvent = data['price_per_event'];
+    final legacyPrice = data['price'];
+    if (pricePerPerson != null) {
+      _pricePerPersonController.text = pricePerPerson.toString();
+    } else if (_priceType == 'perPerson' && legacyPrice != null) {
+      _pricePerPersonController.text = legacyPrice.toString();
+    }
+    if (pricePerEvent != null) {
+      _pricePerEventController.text = pricePerEvent.toString();
+    } else if (_priceType == 'perEvent' && legacyPrice != null) {
+      _pricePerEventController.text = legacyPrice.toString();
+    }
+
     if (data['capacity'] != null) {
       _capacityController.text = data['capacity'].toString();
     }
     _existingImageUrls = List<String>.from(data['image_urls'] ?? []);
     _addressController.text = data['address'] ?? '';
     _zipcodeController.text = data['zip_code'] ?? '';
-    _phoneController.text = data['phone_number'] ?? '';
-    _emailController.text = data['email'] ?? '';
     _category = data['listing_type'] ?? 'catering';
 
     // Match saved state ISO code to csc.State object
     final savedStateCode = data['state'] as String?;
     if (savedStateCode != null && _states.isNotEmpty) {
-      final matchedStates = _states.where((s) => s.isoCode == savedStateCode).toList();
+      final matchedStates =
+          _states.where((s) => s.isoCode == savedStateCode).toList();
       if (matchedStates.isNotEmpty) {
         _selectedState = matchedStates.first;
-        // Load cities for the selected state
-        final cities = await csc.getStateCities('US', _selectedState!.isoCode);
+        final cities =
+            await csc.getStateCities('US', _selectedState!.isoCode);
         if (mounted) {
           setState(() => _cities = cities);
-          // Match saved city name to csc.City object
           final savedCityName = data['city'] as String?;
           if (savedCityName != null) {
-            final matchedCities = _cities.where((c) => c.name == savedCityName).toList();
+            final matchedCities =
+                _cities.where((c) => c.name == savedCityName).toList();
             if (matchedCities.isNotEmpty) {
               _selectedCity = matchedCities.first;
               if (mounted) setState(() {});
@@ -135,12 +170,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
     _websiteController.dispose();
     _instagramController.dispose();
     _tiktokController.dispose();
-    _priceController.dispose();
+    _pricePerPersonController.dispose();
+    _pricePerEventController.dispose();
     _capacityController.dispose();
     _addressController.dispose();
     _zipcodeController.dispose();
-    _phoneController.dispose();
-    _emailController.dispose();
     super.dispose();
   }
 
@@ -160,26 +194,41 @@ class _CreateListingPageState extends State<CreateListingPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 16,
           children: [
-            // Category selector (only for new listings)
+            // Mirrors the Catalog step of vendor onboarding: business
+            // contact info is read straight from the user's profile and is
+            // NOT collected again on this page.
+
+            // Category selector (only for new listings — existing listings
+            // can't change category).
             if (!widget.isEditing) ...[
               _buildLabel('Service Category'),
               _buildCategorySelector(),
+              const Text(
+                'All your listings will be in this category.',
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 8),
+              const Divider(color: AppColors.glassBorder, height: 1),
+              const SizedBox(height: 8),
             ],
 
-            // Title
-            _buildLabel('Service Title'),
-            _buildTextField(_titleController, 'Title'),
-
-            // Description
-            _buildLabel('Description'),
+            const Text(
+              'Listing Details',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            _buildTextField(_titleController, 'Service Title'),
             _buildTextField(
               _descriptionController,
-              'Describe your service (max 300 chars)',
+              'Description (max 300 chars)',
               maxLines: 4,
               maxLength: 300,
             ),
 
-            // Service Location
+            // Service Location.
             _buildLabel('Service Location'),
             _buildTextField(_addressController, 'Address'),
             CustomDropdown(
@@ -209,30 +258,19 @@ class _CreateListingPageState extends State<CreateListingPage> {
             ),
             _buildTextField(_zipcodeController, 'Zipcode'),
 
-            // Images
+            // Photos.
             _buildLabel('Photos (5-10 images)'),
             _buildImageSection(),
 
-            // Availability
-            _buildLabel('Availability'),
             _buildTextField(
               _availabilityController,
-              'e.g., Mon-Fri 9am-5pm, weekends by request',
+              'Availability (e.g., Mon-Fri 9am-5pm)',
             ),
+            _buildTextField(_websiteController, 'Website (optional)'),
+            _buildTextField(_instagramController, 'Instagram (optional)'),
+            _buildTextField(_tiktokController, 'TikTok/YouTube (optional)'),
 
-            // Contact
-            _buildLabel('Contact'),
-            _buildTextField(_phoneController, 'Phone Number'),
-            _buildTextField(_emailController, 'Email',
-                keyboardType: TextInputType.emailAddress),
-
-            // Links
-            _buildLabel('Links (optional)'),
-            _buildTextField(_websiteController, 'Website'),
-            _buildTextField(_instagramController, 'Instagram'),
-            _buildTextField(_tiktokController, 'TikTok / YouTube'),
-
-            // Pricing
+            // Pricing.
             const SizedBox(height: 8),
             _buildLabel('Pricing Model'),
             Row(
@@ -240,14 +278,28 @@ class _CreateListingPageState extends State<CreateListingPage> {
               children: [
                 _buildPriceTypeOption('perPerson', 'Per Person'),
                 _buildPriceTypeOption('perEvent', 'Per Event'),
+                _buildPriceTypeOption('both', 'Both'),
               ],
             ),
-            _buildTextField(_priceController, 'Price (\$)',
-                keyboardType: TextInputType.number),
-            if (_priceType == 'perEvent')
+            // Show one or both price inputs depending on the selected model.
+            // "Both" lets a vendor offer the same service at two prices and
+            // the event creator chooses which to book.
+            if (_priceType == 'perPerson' || _priceType == 'both')
+              _buildTextField(
+                _pricePerPersonController,
+                'Price per Person (\$)',
+                keyboardType: TextInputType.number,
+              ),
+            if (_priceType == 'perEvent' || _priceType == 'both')
+              _buildTextField(
+                _pricePerEventController,
+                'Price per Event (\$)',
+                keyboardType: TextInputType.number,
+              ),
+            if (_priceType == 'perEvent' || _priceType == 'both')
               _buildTextField(
                 _capacityController,
-                'Capacity (max guests)',
+                'Capacity (max guests, optional)',
                 keyboardType: TextInputType.number,
               ),
 
@@ -326,7 +378,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color:
                   isSelected ? AppColors.primary : AppColors.textSecondary,
@@ -441,16 +493,14 @@ class _CreateListingPageState extends State<CreateListingPage> {
           top: 4,
           right: 4,
           child: GestureDetector(
-            onTap: () =>
-                setState(() => _existingImageUrls.removeAt(index)),
+            onTap: () => setState(() => _existingImageUrls.removeAt(index)),
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: const BoxDecoration(
                 color: Colors.black54,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.close,
-                  size: 14, color: Colors.white),
+              child: const Icon(Icons.close, size: 14, color: Colors.white),
             ),
           ),
         ),
@@ -481,8 +531,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
                 color: Colors.black54,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.close,
-                  size: 14, color: Colors.white),
+              child: const Icon(Icons.close, size: 14, color: Colors.white),
             ),
           ),
         ),
@@ -534,11 +583,39 @@ class _CreateListingPageState extends State<CreateListingPage> {
   // ===== Submit =====
   Future<void> _onSubmit() async {
     if (_titleController.text.isEmpty ||
-        _descriptionController.text.isEmpty ||
-        _priceController.text.isEmpty) {
+        _descriptionController.text.isEmpty) {
       AppHelper.showAlert(
         context: context,
-        content: 'Please fill in title, description, and price',
+        content: 'Please fill in title and description',
+      );
+      return;
+    }
+
+    // Pricing validation depends on the selected model.
+    final pricePerPerson = double.tryParse(_pricePerPersonController.text);
+    final pricePerEvent = double.tryParse(_pricePerEventController.text);
+    if (_priceType == 'perPerson' &&
+        (pricePerPerson == null || pricePerPerson <= 0)) {
+      AppHelper.showAlert(
+        context: context,
+        content: 'Please enter a valid per-person price',
+      );
+      return;
+    }
+    if (_priceType == 'perEvent' &&
+        (pricePerEvent == null || pricePerEvent <= 0)) {
+      AppHelper.showAlert(
+        context: context,
+        content: 'Please enter a valid per-event price',
+      );
+      return;
+    }
+    if (_priceType == 'both' &&
+        ((pricePerPerson == null || pricePerPerson <= 0) ||
+            (pricePerEvent == null || pricePerEvent <= 0))) {
+      AppHelper.showAlert(
+        context: context,
+        content: 'Please enter both per-person and per-event prices',
       );
       return;
     }
@@ -554,10 +631,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
       return;
     }
 
-    if (_phoneController.text.isEmpty || _emailController.text.isEmpty) {
+    final user = AuthService.meDetail;
+    if (user == null || user.email.isEmpty || user.phoneNumber.isEmpty) {
       AppHelper.showAlert(
         context: context,
-        content: 'Please fill in phone number and email',
+        content: 'Your profile is incomplete — please complete it first.',
       );
       return;
     }
@@ -594,7 +672,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
         if (mounted) {
           AppHelper.showAlert(
             context: context,
-            content: 'Could not find the service address. Please check and try again.',
+            content:
+                'Could not find the service address. Please check and try again.',
           );
         }
         setState(() => _isLoading = false);
@@ -602,14 +681,33 @@ class _CreateListingPageState extends State<CreateListingPage> {
       }
 
       if (widget.isEditing) {
+        // For "both", send both price fields; for single-mode, only one.
+        final priceUpdates = <String, dynamic>{
+          'price_type': _priceType,
+        };
+        if (_priceType == 'perPerson' || _priceType == 'both') {
+          priceUpdates['price_per_person'] = pricePerPerson;
+        } else {
+          priceUpdates['price_per_person'] = null;
+        }
+        if (_priceType == 'perEvent' || _priceType == 'both') {
+          priceUpdates['price_per_event'] = pricePerEvent;
+        } else {
+          priceUpdates['price_per_event'] = null;
+        }
+        // Legacy `price` field — keep populated with whichever single price
+        // applies so old views keep working. For "both", default to per-event.
+        priceUpdates['price'] = _priceType == 'perPerson'
+            ? pricePerPerson
+            : pricePerEvent;
+
         await VendorService.updateVendorListing(
           listingId: widget.listingId!,
           updates: {
             'title': _titleController.text,
             'description': _descriptionController.text,
             'image_urls': allImageUrls,
-            'price_type': _priceType,
-            'price': double.parse(_priceController.text),
+            ...priceUpdates,
             'availability': _availabilityController.text,
             'capacity': _capacityController.text.isNotEmpty
                 ? int.tryParse(_capacityController.text)
@@ -624,8 +722,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
             'full_address': coordinates['full_address'],
             'latitude': coordinates['latitude'],
             'longitude': coordinates['longitude'],
-            'phone_number': _phoneController.text,
-            'email': _emailController.text,
+            'phone_number': user.phoneNumber,
+            'email': user.email,
           },
         );
       } else {
@@ -634,9 +732,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
           description: _descriptionController.text,
           imageUrls: allImageUrls,
           priceType: _priceType,
-          price: double.parse(_priceController.text),
-          phoneNumber: _phoneController.text,
-          email: _emailController.text,
+          pricePerPerson: pricePerPerson,
+          pricePerEvent: pricePerEvent,
+          phoneNumber: user.phoneNumber,
+          email: user.email,
           address: _addressController.text,
           city: _selectedCity?.name ?? '',
           state: _selectedState?.isoCode ?? '',
@@ -664,7 +763,9 @@ class _CreateListingPageState extends State<CreateListingPage> {
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 }

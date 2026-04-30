@@ -110,25 +110,46 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                             ]),
                         if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                           _buildVendorOwnerSection(vendorId),
-                        Row(
-                            spacing: 8,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.attach_money,
-                                  color: AppColors.primary, size: 20),
-                              if (decoration.priceType == 'perPerson')
-                                Text(
-                                    'From  ${NumberFormat.simpleCurrency(name: 'USD').format(decoration.pricePerPerson ?? 0)} / person',
-                                    style: const TextStyle(
-                                        fontSize: 14,
-                                        color: AppColors.textSecondary))
-                              else
-                                Text(
-                                    'From  ${NumberFormat.simpleCurrency(name: 'USD').format(decoration.pricePerEvent ?? 0)} / event',
-                                    style: const TextStyle(
-                                        fontSize: 14,
-                                        color: AppColors.textSecondary))
-                            ]),
+                        // Pricing — `both` shows both options stacked.
+                        if (decoration.priceType == 'both') ...[
+                          Row(spacing: 8, children: [
+                            const Icon(Icons.attach_money,
+                                color: AppColors.primary, size: 20),
+                            Text(
+                                'From  ${NumberFormat.simpleCurrency(name: 'USD').format(decoration.pricePerPerson ?? 0)} / person',
+                                style: const TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textSecondary))
+                          ]),
+                          Row(spacing: 8, children: [
+                            const Icon(Icons.attach_money,
+                                color: AppColors.primary, size: 20),
+                            Text(
+                                'From  ${NumberFormat.simpleCurrency(name: 'USD').format(decoration.pricePerEvent ?? 0)} / event',
+                                style: const TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textSecondary))
+                          ]),
+                        ] else
+                          Row(
+                              spacing: 8,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.attach_money,
+                                    color: AppColors.primary, size: 20),
+                                if (decoration.priceType == 'perPerson')
+                                  Text(
+                                      'From  ${NumberFormat.simpleCurrency(name: 'USD').format(decoration.pricePerPerson ?? 0)} / person',
+                                      style: const TextStyle(
+                                          fontSize: 14,
+                                          color: AppColors.textSecondary))
+                                else
+                                  Text(
+                                      'From  ${NumberFormat.simpleCurrency(name: 'USD').format(decoration.pricePerEvent ?? 0)} / event',
+                                      style: const TextStyle(
+                                          fontSize: 14,
+                                          color: AppColors.textSecondary))
+                              ]),
                         ExpandableText(
                             text: decoration.description,
                             style: const TextStyle(
@@ -143,6 +164,10 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
                                 ? (decoration.pricePerPerson ?? 0).toDouble()
                                 : (decoration.pricePerEvent ?? 0).toDouble(),
                             priceType: decoration.priceType,
+                            pricePerPerson:
+                                (decoration.pricePerPerson ?? 0).toDouble(),
+                            pricePerEvent:
+                                (decoration.pricePerEvent ?? 0).toDouble(),
                           ),
                       ])
                     ],
@@ -215,6 +240,9 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
     required String title,
     required double price,
     required String priceType,
+    // Used when priceType == 'both' so the booking page can show both options.
+    double? pricePerPerson,
+    double? pricePerEvent,
   }) {
     return GestureDetector(
       onTap: () => context.push(
@@ -224,6 +252,8 @@ class _DecorationDetailScreenState extends State<DecorationDetailScreen> {
           'listing_title': title,
           'price': price,
           'price_type': priceType,
+          if (pricePerPerson != null) 'price_per_person': pricePerPerson,
+          if (pricePerEvent != null) 'price_per_event': pricePerEvent,
         },
       ),
       child: Container(

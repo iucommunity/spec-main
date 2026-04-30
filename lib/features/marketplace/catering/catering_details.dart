@@ -108,25 +108,46 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
                           ]),
                       if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                         _buildVendorOwnerSection(vendorId),
-                      Row(
-                          spacing: 8,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.attach_money,
-                                color: AppColors.primary, size: 20),
-                            if (catering.priceType == 'perPerson')
-                              Text(
-                                  'From  ${NumberFormat.simpleCurrency(name: 'USD').format(catering.pricePerPerson ?? 0)} / person',
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      color: AppColors.textSecondary))
-                            else
-                              Text(
-                                  'From  ${NumberFormat.simpleCurrency(name: 'USD').format(catering.pricePerEvent ?? 0)} / event',
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      color: AppColors.textSecondary))
-                          ]),
+                      // Pricing — `both` shows both options stacked.
+                      if (catering.priceType == 'both') ...[
+                        Row(spacing: 8, children: [
+                          const Icon(Icons.attach_money,
+                              color: AppColors.primary, size: 20),
+                          Text(
+                              'From  ${NumberFormat.simpleCurrency(name: 'USD').format(catering.pricePerPerson ?? 0)} / person',
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.textSecondary))
+                        ]),
+                        Row(spacing: 8, children: [
+                          const Icon(Icons.attach_money,
+                              color: AppColors.primary, size: 20),
+                          Text(
+                              'From  ${NumberFormat.simpleCurrency(name: 'USD').format(catering.pricePerEvent ?? 0)} / event',
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.textSecondary))
+                        ]),
+                      ] else
+                        Row(
+                            spacing: 8,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.attach_money,
+                                  color: AppColors.primary, size: 20),
+                              if (catering.priceType == 'perPerson')
+                                Text(
+                                    'From  ${NumberFormat.simpleCurrency(name: 'USD').format(catering.pricePerPerson ?? 0)} / person',
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textSecondary))
+                              else
+                                Text(
+                                    'From  ${NumberFormat.simpleCurrency(name: 'USD').format(catering.pricePerEvent ?? 0)} / event',
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textSecondary))
+                            ]),
                       ExpandableText(
                           text: catering.description,
                           style: const TextStyle(
@@ -141,6 +162,10 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
                               ? (catering.pricePerPerson ?? 0).toDouble()
                               : (catering.pricePerEvent ?? 0).toDouble(),
                           priceType: catering.priceType,
+                          pricePerPerson:
+                              (catering.pricePerPerson ?? 0).toDouble(),
+                          pricePerEvent:
+                              (catering.pricePerEvent ?? 0).toDouble(),
                         ),
                     ])
                   ]);
@@ -212,6 +237,9 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
     required String title,
     required double price,
     required String priceType,
+    // Used when priceType == 'both' so the booking page can show both options.
+    double? pricePerPerson,
+    double? pricePerEvent,
   }) {
     return GestureDetector(
       onTap: () => context.push(
@@ -221,6 +249,8 @@ class _CateringDetailScreenState extends State<CateringDetailScreen> {
           'listing_title': title,
           'price': price,
           'price_type': priceType,
+          if (pricePerPerson != null) 'price_per_person': pricePerPerson,
+          if (pricePerEvent != null) 'price_per_event': pricePerEvent,
         },
       ),
       child: Container(

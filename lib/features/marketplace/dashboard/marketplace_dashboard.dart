@@ -124,7 +124,7 @@ class _MyServicesTab extends StatelessWidget {
         if (isVendor) {
           // Embed the vendor dashboard content directly so it lives inside
           // the My Services tab without an extra navigation step.
-          return const VendorDashboardPage(embedded: true);
+          return const VendorDashboardPage();
         }
 
         return _NoServicesYetWidget(

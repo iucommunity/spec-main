@@ -69,8 +69,14 @@ const createVendorListing = onCall(
         description: z.string().min(1).max(300),
         image_urls: z.array(z.string()).min(1).max(10),
         availability: z.string().optional(),
-        price_type: z.enum(["perPerson", "perEvent"]),
-        price: z.number().positive(),
+        // 'both' lets a vendor expose two prices on the same listing —
+        // event creators pick which they want at booking time.
+        price_type: z.enum(["perPerson", "perEvent", "both"]),
+        // Legacy single price — optional now; either kept for backward
+        // compat or omitted entirely when only the dedicated fields are set.
+        price: z.number().positive().optional(),
+        price_per_person: z.number().positive().optional(),
+        price_per_event: z.number().positive().optional(),
         capacity: z.number().int().positive().optional(),
         website_url: z.string().optional(),
         instagram_url: z.string().optional(),
@@ -92,6 +98,34 @@ const createVendorListing = onCall(
       } catch (e) {
         logger.error(e);
         throw new InvalidArgumentError();
+      }
+
+      // Cross-field price validation: each model requires its corresponding
+      // price field(s) to be set (and positive).
+      const ppp = request.data.price_per_person;
+      const ppe = request.data.price_per_event;
+      const legacyPrice = request.data.price;
+      if (request.data.price_type === "perPerson") {
+        if (!ppp && !legacyPrice) {
+          throw new HttpsError(
+              "invalid-argument",
+              "price_per_person is required for perPerson listings",
+          );
+        }
+      } else if (request.data.price_type === "perEvent") {
+        if (!ppe && !legacyPrice) {
+          throw new HttpsError(
+              "invalid-argument",
+              "price_per_event is required for perEvent listings",
+          );
+        }
+      } else if (request.data.price_type === "both") {
+        if (!ppp || !ppe) {
+          throw new HttpsError(
+              "invalid-argument",
+              "Both price_per_person and price_per_event are required when price_type is 'both'",
+          );
+        }
       }
 
       const uid = request.auth.uid;
@@ -124,6 +158,24 @@ const createVendorListing = onCall(
         );
       }
 
+      // Resolve the canonical price-per-person / price-per-event values:
+      // prefer the explicit fields, fall back to the legacy `price` based on
+      // the selected model so older callers keep working.
+      let resolvedPricePerPerson = ppp;
+      let resolvedPricePerEvent = ppe;
+      if (request.data.price_type === "perPerson" && resolvedPricePerPerson == null) {
+        resolvedPricePerPerson = legacyPrice;
+      }
+      if (request.data.price_type === "perEvent" && resolvedPricePerEvent == null) {
+        resolvedPricePerEvent = legacyPrice;
+      }
+      // The legacy single `price` field is kept populated for read-side
+      // compatibility. For 'both' we default it to the per-event price.
+      const legacyPriceOut =
+        request.data.price_type === "perPerson"
+          ? resolvedPricePerPerson
+          : resolvedPricePerEvent;
+
       // Build listing data
       const listingData = {
         vendor_id: uid,
@@ -133,7 +185,7 @@ const createVendorListing = onCall(
         image_urls: request.data.image_urls,
         availability: request.data.availability ?? "",
         price_type: request.data.price_type,
-        price: request.data.price,
+        price: legacyPriceOut,
         phone_number: request.data.phone_number,
         email: request.data.email,
         address: request.data.address,
@@ -152,11 +204,12 @@ const createVendorListing = onCall(
         created_at: FieldValue.serverTimestamp(),
       };
 
-      // Set price field based on type
-      if (request.data.price_type === "perPerson") {
-        listingData.price_per_person = request.data.price;
-      } else {
-        listingData.price_per_event = request.data.price;
+      // Set the dedicated per-person / per-event fields whenever applicable.
+      if (resolvedPricePerPerson != null) {
+        listingData.price_per_person = resolvedPricePerPerson;
+      }
+      if (resolvedPricePerEvent != null) {
+        listingData.price_per_event = resolvedPricePerEvent;
       }
       if (request.data.capacity) {
         listingData.capacity = request.data.capacity;
@@ -217,15 +270,33 @@ const updateVendorListing = onCall(
         throw new PermissionDenied();
       }
 
-      // Rebuild price fields if price_type changed
+      // Rebuild price fields based on the new pricing model. The client may
+      // send `price_per_person` and `price_per_event` directly (preferred)
+      // or fall back to the legacy single `price` field. For 'both' we keep
+      // both fields; for single-mode we clear the irrelevant one.
       const cleaned = {...updateData};
-      if (cleaned.price_type && cleaned.price) {
-        delete cleaned.price_per_person;
-        delete cleaned.price_per_event;
+      if (cleaned.price_type) {
+        const ppp = cleaned.price_per_person;
+        const ppe = cleaned.price_per_event;
+        const legacy = cleaned.price;
+
         if (cleaned.price_type === "perPerson") {
-          cleaned.price_per_person = cleaned.price;
-        } else {
-          cleaned.price_per_event = cleaned.price;
+          if (ppp == null && legacy != null) {
+            cleaned.price_per_person = legacy;
+          }
+          // Drop the per-event price since this listing is per-person only.
+          cleaned.price_per_event = null;
+          cleaned.price = cleaned.price_per_person ?? legacy;
+        } else if (cleaned.price_type === "perEvent") {
+          if (ppe == null && legacy != null) {
+            cleaned.price_per_event = legacy;
+          }
+          cleaned.price_per_person = null;
+          cleaned.price = cleaned.price_per_event ?? legacy;
+        } else if (cleaned.price_type === "both") {
+          // Both prices required — keep whatever was sent and update the
+          // legacy `price` field with the per-event value for read-side compat.
+          cleaned.price = ppe ?? cleaned.price_per_event ?? legacy;
         }
       }
 

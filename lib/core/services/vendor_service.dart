@@ -29,8 +29,12 @@ class VendorService {
     required String title,
     required String description,
     required List<String> imageUrls,
+    /// 'perPerson' | 'perEvent' | 'both'
     required String priceType,
-    required double price,
+    /// Required when priceType is 'perPerson' or 'both'.
+    double? pricePerPerson,
+    /// Required when priceType is 'perEvent' or 'both'.
+    double? pricePerEvent,
     required String phoneNumber,
     required String email,
     required String address,
@@ -47,12 +51,22 @@ class VendorService {
     String? tiktokUrl,
     String? listingType,
   }) async {
+    // Pick the legacy single-price field based on the model. For "both" we
+    // default the legacy field to the per-event price; older clients that
+    // only read `price` will see the per-event option.
+    final legacyPrice = priceType == 'perPerson'
+        ? pricePerPerson
+        : pricePerEvent;
+
     final data = <String, dynamic>{
       'title': title,
       'description': description,
       'image_urls': imageUrls,
       'price_type': priceType,
-      'price': price,
+      // `price` is kept populated for backward compat with views that read it.
+      if (legacyPrice != null) 'price': legacyPrice,
+      if (pricePerPerson != null) 'price_per_person': pricePerPerson,
+      if (pricePerEvent != null) 'price_per_event': pricePerEvent,
       'phone_number': phoneNumber,
       'email': email,
       'address': address,

@@ -117,27 +117,51 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                             ]),
                         if (vendorId != null && vendorId.isNotEmpty && !isOwnListing)
                           _buildVendorOwnerSection(vendorId),
-                        Row(
-                            spacing: 8,
-                            crossAxisAlignment:
-                                CrossAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.attach_money,
-                                  color: AppColors.primary, size: 20),
-                              if (venue.priceType == 'perPerson')
-                                Text(
-                                    'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerPerson ?? 0)} / person',
-                                    style: const TextStyle(
-                                        fontSize: 14,
-                                        color: AppColors.textSecondary))
-                              else
-                                Text(
-                                    'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerEvent ?? 0)} / event',
-                                    style: const TextStyle(
-                                        fontSize: 14,
-                                        color: AppColors.textSecondary))
-                            ]),
-                        if (venue.priceType == 'perEvent' && venue.capacity != null)
+                        // Pricing — `both` shows both options stacked so the
+                        // event creator can compare and pick at booking time.
+                        if (venue.priceType == 'both') ...[
+                          Row(spacing: 8, children: [
+                            const Icon(Icons.attach_money,
+                                color: AppColors.primary, size: 20),
+                            Text(
+                                'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerPerson ?? 0)} / person',
+                                style: const TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textSecondary))
+                          ]),
+                          Row(spacing: 8, children: [
+                            const Icon(Icons.attach_money,
+                                color: AppColors.primary, size: 20),
+                            Text(
+                                'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerEvent ?? 0)} / event',
+                                style: const TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textSecondary))
+                          ]),
+                        ] else
+                          Row(
+                              spacing: 8,
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.attach_money,
+                                    color: AppColors.primary, size: 20),
+                                if (venue.priceType == 'perPerson')
+                                  Text(
+                                      'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerPerson ?? 0)} / person',
+                                      style: const TextStyle(
+                                          fontSize: 14,
+                                          color: AppColors.textSecondary))
+                                else
+                                  Text(
+                                      'From  ${NumberFormat.simpleCurrency(name: 'USD').format(venue.pricePerEvent ?? 0)} / event',
+                                      style: const TextStyle(
+                                          fontSize: 14,
+                                          color: AppColors.textSecondary))
+                              ]),
+                        // Capacity is meaningful for per-event and 'both' modes.
+                        if ((venue.priceType == 'perEvent' || venue.priceType == 'both') &&
+                            venue.capacity != null)
                           Row(
                               spacing: 8,
                               crossAxisAlignment:
@@ -161,10 +185,17 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                           _buildBookNowButton(
                             vendorId: vendorId,
                             title: venue.title,
+                            // For 'both', we leave the headline price as the
+                            // per-event price; the booking page lets the user
+                            // switch to per-person.
                             price: venue.priceType == 'perPerson'
                                 ? (venue.pricePerPerson ?? 0).toDouble()
                                 : (venue.pricePerEvent ?? 0).toDouble(),
                             priceType: venue.priceType,
+                            pricePerPerson:
+                                (venue.pricePerPerson ?? 0).toDouble(),
+                            pricePerEvent:
+                                (venue.pricePerEvent ?? 0).toDouble(),
                           ),
                       ])
                     ],
@@ -237,6 +268,9 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
     required String title,
     required double price,
     required String priceType,
+    // Used when priceType == 'both' so the booking page can show both options.
+    double? pricePerPerson,
+    double? pricePerEvent,
   }) {
     return GestureDetector(
       onTap: () => context.push(
@@ -246,6 +280,8 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
           'listing_title': title,
           'price': price,
           'price_type': priceType,
+          if (pricePerPerson != null) 'price_per_person': pricePerPerson,
+          if (pricePerEvent != null) 'price_per_event': pricePerEvent,
         },
       ),
       child: Container(
