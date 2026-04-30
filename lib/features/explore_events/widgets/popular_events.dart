@@ -21,17 +21,26 @@ class PopularEvents extends StatefulWidget {
 }
 
 class _PopularEventsState extends State<PopularEvents> {
+  // Always query without `is_online` so we don't need a composite index and
+  // so events created before the field existed still appear. Filtering by
+  // online/offline is done client-side in `_matchesFilter`.
   Query _buildQuery() {
-    Query q = FirebaseFirestore.instance
+    return FirebaseFirestore.instance
         .collection('events')
         .where('visibility', isEqualTo: "public")
-        .where('status', isEqualTo: 'editable');
-    if (widget.formatFilter == EventFormatFilter.online) {
-      q = q.where('is_online', isEqualTo: true);
-    } else if (widget.formatFilter == EventFormatFilter.offline) {
-      q = q.where('is_online', isEqualTo: false);
+        .where('status', isEqualTo: 'editable')
+        .orderBy('start');
+  }
+
+  bool _matchesFilter(EventModel e) {
+    switch (widget.formatFilter) {
+      case EventFormatFilter.all:
+        return true;
+      case EventFormatFilter.online:
+        return e.isOnline == true;
+      case EventFormatFilter.offline:
+        return e.isOnline == false;
     }
-    return q.orderBy('start');
   }
 
   @override
@@ -78,11 +87,12 @@ class _PopularEventsState extends State<PopularEvents> {
         ),
       ),
       // Rebuild the paginated list when the format filter changes so the
-      // underlying query is replaced cleanly.
+      // underlying query and filter are applied cleanly.
       PaginatedFirestoreListHorizontal<EventModel>(
         key: ValueKey(widget.formatFilter),
         query: _buildQuery(),
         fromJson: (data, id) => EventModel.fromMap(data, id),
+        clientFilter: _matchesFilter,
         noDataString: "No Popular Events",
         pageSize: 10,
         separator: const SizedBox(width: 16),

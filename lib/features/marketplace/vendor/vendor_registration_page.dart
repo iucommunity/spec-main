@@ -5,8 +5,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:country_state_city/country_state_city.dart' as csc;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
@@ -33,20 +35,13 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
   int _currentStep = 0;
   bool _isLoading = false;
 
-  // Step 1: Profile
+  // Vendor-specific business identity (top of Catalog step).
+  // Personal contact info (email/phone/address/state/city) is reused from
+  // `AuthService.meDetail` — no separate Profile step.
   final _businessNameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _addressController = TextEditingController();
   String _category = 'catering';
 
-  // State/City dropdowns for profile
-  List<csc.State> _states = [];
-  List<csc.City> _cities = [];
-  csc.State? _selectedState;
-  csc.City? _selectedCity;
-
-  // Step 2: Service Catalog
+  // Step 0 (Catalog): Service Listing
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _serviceAddressController = TextEditingController();
@@ -65,38 +60,52 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
 
   final LocationService _locationService = LocationService();
 
-  // Step 3: Pricing
+  // Step 1 (Pricing)
   String _priceType = 'perEvent';
   final _priceController = TextEditingController();
   final _capacityController = TextEditingController();
 
-  // Step 4: Stripe
+  // Step 2 (Stripe)
   bool _stripeVerified = false;
   bool _hasExistingStripe = false;
   StreamSubscription? _stripeListener;
 
-  static const _stepLabels = ['Profile', 'Catalog', 'Pricing', 'Stripe', 'Go Live'];
+  static const _stepLabels = ['Catalog', 'Pricing', 'Stripe', 'Go Live'];
 
   @override
   void initState() {
     super.initState();
     _prefillUserData();
+    _loadDefaultImage();
+  }
+
+  /// Pre-populate the image picker with a default placeholder image so the
+  /// user can continue past the Catalog step without picking any photos.
+  /// They can still remove this image and pick their own at any time.
+  Future<void> _loadDefaultImage() async {
+    try {
+      const assetPath = 'assets/images/logo.png';
+      final byteData = await rootBundle.load(assetPath);
+      final tempDir = await getTemporaryDirectory();
+      final fileName = 'vendor_default_${DateTime.now().millisecondsSinceEpoch}.png';
+      final file = File('${tempDir.path}/$fileName');
+      await file.writeAsBytes(byteData.buffer.asUint8List(), flush: true);
+      if (mounted) {
+        setState(() => _images.add(XFile(file.path)));
+      }
+    } catch (e) {
+      debugPrint('Failed to load default vendor image: $e');
+    }
   }
 
   void _prefillUserData() {
-    final user = AuthService.meDetail;
-    if (user != null) {
-      _emailController.text = user.email;
-      _phoneController.text = user.phoneNumber;
-      _addressController.text = user.address;
-    }
-    // Load US states by default for both profile and service dropdowns
+    // Personal contact info (email/phone/address/state/city) is no longer
+    // collected as part of vendor registration — it's read from the user's
+    // profile when needed. We just preload US states for the service-location
+    // dropdown on the Catalog step.
     csc.getStatesOfCountry('US').then((data) {
       if (mounted) {
-        setState(() {
-          _states = data;
-          _serviceStates = data;
-        });
+        setState(() => _serviceStates = data);
       }
     });
   }
@@ -105,9 +114,6 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
   void dispose() {
     _stripeListener?.cancel();
     _businessNameController.dispose();
-    _emailController.dispose();
-    _phoneController.dispose();
-    _addressController.dispose();
     _titleController.dispose();
     _descriptionController.dispose();
     _serviceAddressController.dispose();
@@ -143,7 +149,7 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: StepIndicator(
               currentStep: _currentStep,
-              totalSteps: 5,
+              totalSteps: 4,
               labels: _stepLabels,
             ),
           ),
@@ -154,11 +160,13 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
               child: _buildCurrentStep(),
             ),
           ),
-          if (_currentStep < 3 || (_currentStep == 3 && !_hasExistingStripe && !_stripeVerified))
+          // Step indices after removing Profile:
+          //   0=Catalog, 1=Pricing, 2=Stripe, 3=Go Live.
+          if (_currentStep < 2 || (_currentStep == 2 && !_hasExistingStripe && !_stripeVerified))
             Padding(
               padding: const EdgeInsets.all(24),
               child: PrimaryCTAButton(
-                text: _currentStep == 3 ? 'Verify with Stripe' : 'Continue',
+                text: _currentStep == 2 ? 'Verify with Stripe' : 'Continue',
                 isLoading: _isLoading,
                 onPressed: _onContinue,
               ),
@@ -171,80 +179,16 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
   Widget _buildCurrentStep() {
     switch (_currentStep) {
       case 0:
-        return _buildProfileStep();
-      case 1:
         return _buildCatalogStep();
-      case 2:
+      case 1:
         return _buildPricingStep();
-      case 3:
+      case 2:
         return _buildStripeStep();
-      case 4:
+      case 3:
         return _buildGoLiveStep();
       default:
         return const SizedBox.shrink();
     }
-  }
-
-  // ===== STEP 1: Profile Setup =====
-  Widget _buildProfileStep() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 16,
-      children: [
-        const Text(
-          'Business Details',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        _buildTextField(_businessNameController, 'Business Name'),
-        _buildTextField(_emailController, 'Email'),
-        _buildTextField(_phoneController, 'Phone'),
-        _buildTextField(_addressController, 'Address'),
-        CustomDropdown(
-          label: 'STATE',
-          value: _selectedState,
-          options: _states.map((s) => MapEntry(s.name, s)).toList(),
-          onSelected: (val) {
-            setState(() {
-              _selectedState = val;
-              _selectedCity = null;
-              _cities = [];
-            });
-            if (val != null) {
-              csc.getStateCities('US', val.isoCode).then((data) {
-                if (mounted) setState(() => _cities = data);
-              });
-            }
-          },
-        ),
-        CustomDropdown(
-          label: 'CITY',
-          value: _selectedCity,
-          options: _cities.map((c) => MapEntry(c.name, c)).toList(),
-          onSelected: (val) {
-            setState(() => _selectedCity = val);
-          },
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Service Category',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        _buildCategorySelector(),
-        const Text(
-          'All your listings will be in this category.',
-          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-        ),
-        const SizedBox(height: 24),
-      ],
-    );
   }
 
   Widget _buildCategorySelector() {
@@ -303,12 +247,37 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
     );
   }
 
-  // ===== STEP 2: Service Catalog =====
+  // ===== STEP 1: Service Catalog =====
   Widget _buildCatalogStep() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 16,
       children: [
+        const Text(
+          'Business Identity',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        _buildTextField(_businessNameController, 'Business Name'),
+        const Text(
+          'Service Category',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        _buildCategorySelector(),
+        const Text(
+          'All your listings will be in this category.',
+          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 8),
+        const Divider(color: AppColors.glassBorder, height: 1),
+        const SizedBox(height: 8),
         const Text(
           'Your First Listing',
           style: TextStyle(
@@ -475,7 +444,7 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
     }
   }
 
-  // ===== STEP 3: Pricing =====
+  // ===== STEP 2: Pricing =====
   Widget _buildPricingStep() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -547,7 +516,7 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
     );
   }
 
-  // ===== STEP 4: Stripe Verification =====
+  // ===== STEP 3: Stripe Verification =====
   Widget _buildStripeStep() {
     return Column(
       spacing: 24,
@@ -659,7 +628,7 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
     });
   }
 
-  // ===== STEP 5: Go Live =====
+  // ===== STEP 4: Go Live =====
   Widget _buildGoLiveStep() {
     return Column(
       spacing: 24,
@@ -809,44 +778,18 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
 
   Future<void> _onContinue() async {
     switch (_currentStep) {
+      // Step 0 — Catalog: business identity + first listing details.
+      // Calls createVendorProfile here using the user's existing personal
+      // contact info (email/phone/address/city/state) — no separate Profile
+      // step is needed.
       case 0:
-        if (_businessNameController.text.isEmpty ||
-            _emailController.text.isEmpty ||
-            _phoneController.text.isEmpty) {
+        if (_businessNameController.text.isEmpty) {
           AppHelper.showAlert(
             context: context,
-            content: 'Please fill in all required fields',
+            content: 'Please enter a business name',
           );
           return;
         }
-        setState(() => _isLoading = true);
-        try {
-          await VendorService.createVendorProfile(
-            businessName: _businessNameController.text,
-            phone: _phoneController.text,
-            email: _emailController.text,
-            address: _addressController.text,
-            city: _selectedCity?.name ?? '',
-            state: _selectedState?.isoCode ?? '',
-            country: 'US',
-            category: _category,
-          );
-          setState(() {
-            _currentStep = 1;
-            _isLoading = false;
-          });
-        } catch (e) {
-          setState(() => _isLoading = false);
-          if (mounted) {
-            AppHelper.showAlert(
-              context: context,
-              content: 'Failed to save profile. Please try again.',
-            );
-          }
-        }
-        break;
-
-      case 1:
         if (_titleController.text.isEmpty ||
             _descriptionController.text.isEmpty ||
             _images.isEmpty) {
@@ -866,10 +809,50 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
           );
           return;
         }
-        setState(() => _currentStep = 2);
+
+        final user = AuthService.meDetail;
+        if (user == null ||
+            user.email.isEmpty ||
+            user.phoneNumber.isEmpty ||
+            user.address.isEmpty ||
+            user.state.isEmpty ||
+            (user.city ?? '').isEmpty) {
+          AppHelper.showAlert(
+            context: context,
+            content: 'Your personal profile is incomplete. Please complete it before becoming a vendor.',
+          );
+          return;
+        }
+
+        setState(() => _isLoading = true);
+        try {
+          await VendorService.createVendorProfile(
+            businessName: _businessNameController.text,
+            phone: user.phoneNumber,
+            email: user.email,
+            address: user.address,
+            city: user.city ?? '',
+            state: user.state,
+            country: user.country.isNotEmpty ? user.country : 'US',
+            category: _category,
+          );
+          setState(() {
+            _currentStep = 1;
+            _isLoading = false;
+          });
+        } catch (e) {
+          setState(() => _isLoading = false);
+          if (mounted) {
+            AppHelper.showAlert(
+              context: context,
+              content: 'Failed to save profile. Please try again.',
+            );
+          }
+        }
         break;
 
-      case 2:
+      // Step 1 — Pricing.
+      case 1:
         if (_priceController.text.isEmpty) {
           AppHelper.showAlert(
             context: context,
@@ -890,10 +873,11 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
             });
           }
         }
-        setState(() => _currentStep = 3);
+        setState(() => _currentStep = 2);
         break;
 
-      case 3:
+      // Step 2 — Stripe verification.
+      case 2:
         await _launchStripeOnboarding();
         break;
     }
@@ -927,14 +911,17 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
         return;
       }
 
+      // Reuse the user's personal contact for the listing — vendor profile
+      // has already been saved with these values in case 0 above.
+      final user = AuthService.meDetail;
       await VendorService.createVendorListing(
         title: _titleController.text,
         description: _descriptionController.text,
         imageUrls: imageUrls,
         priceType: _priceType,
         price: double.parse(_priceController.text),
-        phoneNumber: _phoneController.text,
-        email: _emailController.text,
+        phoneNumber: user?.phoneNumber ?? '',
+        email: user?.email ?? '',
         address: _serviceAddressController.text,
         city: _selectedServiceCity?.name ?? '',
         state: _selectedServiceState?.isoCode ?? '',

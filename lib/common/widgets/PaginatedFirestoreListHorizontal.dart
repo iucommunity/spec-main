@@ -17,6 +17,12 @@ class PaginatedFirestoreListHorizontal<T> extends StatefulWidget {
   final Widget? separator;
   final double? height;
 
+  /// Optional client-side filter applied AFTER each page is fetched.
+  /// Items returning `false` are skipped from the displayed list.
+  /// Useful for filters that can't be expressed in a composite Firestore
+  /// index (e.g. `is_online` over the public events collection).
+  final bool Function(T item)? clientFilter;
+
   const PaginatedFirestoreListHorizontal({
     super.key,
     required this.query,
@@ -27,6 +33,7 @@ class PaginatedFirestoreListHorizontal<T> extends StatefulWidget {
     this.noDataString,
     this.separator,
     this.height,
+    this.clientFilter,
   });
 
   @override
@@ -79,10 +86,16 @@ class _PaginatedFirestoreListHorizontalState<T>
       }
 
       final snapshot = await query.get();
-      final newItems = snapshot.docs
+      final allItems = snapshot.docs
           .map((doc) =>
               widget.fromJson(doc.data() as Map<String, dynamic>, doc.id))
           .toList();
+
+      // Apply client-side filter (e.g. is_online) AFTER fetching the page.
+      // This lets us filter on fields without composite indexes.
+      final filteredItems = widget.clientFilter == null
+          ? allItems
+          : allItems.where(widget.clientFilter!).toList();
 
       if (snapshot.docs.isNotEmpty) {
         _lastDoc = snapshot.docs.last;
@@ -90,8 +103,11 @@ class _PaginatedFirestoreListHorizontalState<T>
 
       if (mounted) {
         setState(() {
-          _items.addAll(newItems);
-          _hasNextPage = newItems.length == widget.pageSize;
+          _items.addAll(filteredItems);
+          // Pagination continues based on RAW doc count, not filtered count —
+          // otherwise a page where every item was filtered out would
+          // incorrectly stop pagination.
+          _hasNextPage = snapshot.docs.length == widget.pageSize;
           _isLoading = false;
           _isInitialLoad = false;
         });

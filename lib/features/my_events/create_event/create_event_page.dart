@@ -153,6 +153,7 @@ class _CreateEventPageState extends State<CreateEventPage>
                       Expanded(
                         child: GestureDetector(
                           onTap: () => setState(() => isOnline = false),
+                          behavior: HitTestBehavior.opaque,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 14),
@@ -168,8 +169,9 @@ class _CreateEventPageState extends State<CreateEventPage>
                                 width: !isOnline ? 2 : 1,
                               ),
                             ),
+                            // Circle pinned to far left, label pinned to far right.
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Container(
                                   width: 20,
@@ -196,7 +198,6 @@ class _CreateEventPageState extends State<CreateEventPage>
                                         )
                                       : null,
                                 ),
-                                const SizedBox(width: 10),
                                 const Text(
                                   'Offline',
                                   style: TextStyle(
@@ -213,6 +214,7 @@ class _CreateEventPageState extends State<CreateEventPage>
                       Expanded(
                         child: GestureDetector(
                           onTap: () => setState(() => isOnline = true),
+                          behavior: HitTestBehavior.opaque,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 14),
@@ -228,8 +230,9 @@ class _CreateEventPageState extends State<CreateEventPage>
                                 width: isOnline ? 2 : 1,
                               ),
                             ),
+                            // Circle pinned to far left, label pinned to far right.
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Container(
                                   width: 20,
@@ -256,7 +259,6 @@ class _CreateEventPageState extends State<CreateEventPage>
                                         )
                                       : null,
                                 ),
-                                const SizedBox(width: 10),
                                 const Text(
                                   'Online',
                                   style: TextStyle(

@@ -42,9 +42,16 @@ class _ExploreEventsPageState extends State<ExploreEventsPage> {
                 },
               ),
               const SizedBox(height: 20),
-              NearEvents(formatFilter: _formatFilter),
+              // Key on the filter so the entire subtree rebuilds when the
+              // user switches between All / Offline / Online — this clears
+              // any cached future inside NearEvents.
+              NearEvents(
+                key: ValueKey('near_${_formatFilter.name}'),
+                formatFilter: _formatFilter,
+              ),
               const SizedBox(height: 6),
               PopularEvents(
+                key: ValueKey('popular_${_formatFilter.name}'),
                 formatFilter: _formatFilter,
                 onViewAll: () {
                   context.push('/explore_events/all');
@@ -115,6 +122,7 @@ class _FormatFilterOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
@@ -127,9 +135,9 @@ class _FormatFilterOption extends StatelessWidget {
             width: selected ? 2 : 1,
           ),
         ),
+        // Circle pinned to the far left, label pinned to the far right.
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Container(
               width: 18,
@@ -154,7 +162,6 @@ class _FormatFilterOption extends StatelessWidget {
                     )
                   : null,
             ),
-            const SizedBox(width: 8),
             Text(
               label,
               style: const TextStyle(
