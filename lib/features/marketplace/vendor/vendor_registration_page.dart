@@ -20,6 +20,8 @@ import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:spectraven/design/widgets/primary_cta_button.dart';
+import 'package:spectraven/features/marketplace/vendor/widget/availability_selector.dart';
+import 'package:spectraven/features/marketplace/vendor/widget/price_input_field.dart';
 import 'package:spectraven/features/marketplace/vendor/widget/step_indicator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -297,7 +299,9 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
           maxLines: 4,
           maxLength: 300,
         ),
-        // Service address
+        // Service address — state/city dropdowns go ABOVE the street input
+        // so the user picks the broader location first, then fills the
+        // specific street address.
         const Text(
           'Service Location',
           style: TextStyle(
@@ -306,7 +310,6 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
             color: AppColors.textSecondary,
           ),
         ),
-        _buildTextField(_serviceAddressController, 'Address'),
         CustomDropdown(
           label: 'STATE',
           value: _selectedServiceState,
@@ -332,6 +335,7 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
             setState(() => _selectedServiceCity = val);
           },
         ),
+        _buildTextField(_serviceAddressController, 'Street Address'),
         _buildTextField(_serviceZipcodeController, 'Zipcode'),
         // Image picker
         const Text(
@@ -343,9 +347,10 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
           ),
         ),
         _buildImagePicker(),
-        _buildTextField(
-          _availabilityController,
-          'Availability (e.g., Mon-Fri 9am-5pm)',
+        // Tap-to-select availability — replaces the free-text input.
+        AvailabilitySelector(
+          initialValue: _availabilityController.text,
+          onChanged: (v) => _availabilityController.text = v,
         ),
         _buildTextField(_websiteController, 'Website (optional)'),
         _buildTextField(_instagramController, 'Instagram (optional)'),
@@ -481,23 +486,23 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
         ),
         // Show one or both price inputs depending on the selected model.
         // 'Both' lets a vendor expose two prices on the same listing.
+        // PriceInputField rejects non-numeric chars and outlines red on
+        // anything invalid that slips in (e.g. via paste).
         if (_priceType == 'perPerson' || _priceType == 'both')
-          _buildTextField(
-            _pricePerPersonController,
-            'Price per Person (\$)',
-            keyboardType: TextInputType.number,
+          PriceInputField(
+            controller: _pricePerPersonController,
+            placeholder: 'Price per Person (\$)',
           ),
         if (_priceType == 'perEvent' || _priceType == 'both')
-          _buildTextField(
-            _pricePerEventController,
-            'Price per Event (\$)',
-            keyboardType: TextInputType.number,
+          PriceInputField(
+            controller: _pricePerEventController,
+            placeholder: 'Price per Event (\$)',
           ),
         if (_priceType == 'perEvent' || _priceType == 'both')
-          _buildTextField(
-            _capacityController,
-            'Capacity (max guests)',
-            keyboardType: TextInputType.number,
+          PriceInputField(
+            controller: _capacityController,
+            placeholder: 'Capacity (max guests)',
+            allowDecimal: false,
           ),
         const SizedBox(height: 24),
       ],

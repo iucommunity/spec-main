@@ -18,6 +18,8 @@ import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/design/widgets/glass_app_bar.dart';
 import 'package:spectraven/design/widgets/primary_cta_button.dart';
+import 'package:spectraven/features/marketplace/vendor/widget/availability_selector.dart';
+import 'package:spectraven/features/marketplace/vendor/widget/price_input_field.dart';
 
 class CreateListingPage extends StatefulWidget {
   final Map<String, dynamic>? existingListing;
@@ -228,9 +230,9 @@ class _CreateListingPageState extends State<CreateListingPage> {
               maxLength: 300,
             ),
 
-            // Service Location.
+            // Service Location — pick state/city first, then enter the
+            // specific street so the address sits below the broader region.
             _buildLabel('Service Location'),
-            _buildTextField(_addressController, 'Address'),
             CustomDropdown(
               label: 'STATE',
               value: _selectedState,
@@ -256,15 +258,17 @@ class _CreateListingPageState extends State<CreateListingPage> {
                 setState(() => _selectedCity = val);
               },
             ),
+            _buildTextField(_addressController, 'Street Address'),
             _buildTextField(_zipcodeController, 'Zipcode'),
 
             // Photos.
             _buildLabel('Photos (5-10 images)'),
             _buildImageSection(),
 
-            _buildTextField(
-              _availabilityController,
-              'Availability (e.g., Mon-Fri 9am-5pm)',
+            // Tap-to-select availability — replaces the free-text field.
+            AvailabilitySelector(
+              initialValue: _availabilityController.text,
+              onChanged: (v) => _availabilityController.text = v,
             ),
             _buildTextField(_websiteController, 'Website (optional)'),
             _buildTextField(_instagramController, 'Instagram (optional)'),
@@ -281,26 +285,23 @@ class _CreateListingPageState extends State<CreateListingPage> {
                 _buildPriceTypeOption('both', 'Both'),
               ],
             ),
-            // Show one or both price inputs depending on the selected model.
-            // "Both" lets a vendor offer the same service at two prices and
-            // the event creator chooses which to book.
+            // PriceInputField blocks non-numeric characters at keystroke
+            // level and outlines red if any invalid char slips in.
             if (_priceType == 'perPerson' || _priceType == 'both')
-              _buildTextField(
-                _pricePerPersonController,
-                'Price per Person (\$)',
-                keyboardType: TextInputType.number,
+              PriceInputField(
+                controller: _pricePerPersonController,
+                placeholder: 'Price per Person (\$)',
               ),
             if (_priceType == 'perEvent' || _priceType == 'both')
-              _buildTextField(
-                _pricePerEventController,
-                'Price per Event (\$)',
-                keyboardType: TextInputType.number,
+              PriceInputField(
+                controller: _pricePerEventController,
+                placeholder: 'Price per Event (\$)',
               ),
             if (_priceType == 'perEvent' || _priceType == 'both')
-              _buildTextField(
-                _capacityController,
-                'Capacity (max guests, optional)',
-                keyboardType: TextInputType.number,
+              PriceInputField(
+                controller: _capacityController,
+                placeholder: 'Capacity (max guests, optional)',
+                allowDecimal: false,
               ),
 
             const SizedBox(height: 16),

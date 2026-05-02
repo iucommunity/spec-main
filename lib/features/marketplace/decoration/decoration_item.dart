@@ -14,14 +14,26 @@ class DecorationItem extends StatelessWidget {
           ? decoration.imageUrls[0]
           : null;
 
-  String get _priceLabel {
+  /// One entry per pricing model. 'both' returns two lines so neither
+  /// price gets dropped on the marketplace card.
+  List<String> get _priceLines {
     final fmt = NumberFormat.simpleCurrency(name: 'USD');
-    if (decoration.priceType == 'perPerson' && decoration.pricePerPerson != null) {
-      return 'From ${fmt.format(decoration.pricePerPerson)} / person';
-    } else if (decoration.pricePerEvent != null) {
-      return 'From ${fmt.format(decoration.pricePerEvent)} / event';
+    if (decoration.priceType == 'both') {
+      return [
+        if (decoration.pricePerPerson != null)
+          'From ${fmt.format(decoration.pricePerPerson)} / person',
+        if (decoration.pricePerEvent != null)
+          'From ${fmt.format(decoration.pricePerEvent)} / event',
+      ];
     }
-    return '';
+    if (decoration.priceType == 'perPerson' &&
+        decoration.pricePerPerson != null) {
+      return ['From ${fmt.format(decoration.pricePerPerson)} / person'];
+    }
+    if (decoration.pricePerEvent != null) {
+      return ['From ${fmt.format(decoration.pricePerEvent)} / event'];
+    }
+    return const [];
   }
 
   @override
@@ -70,9 +82,11 @@ class DecorationItem extends StatelessWidget {
                           color: Colors.white.withValues(alpha: 0.7),
                         )),
                   ],
-                  if (_priceLabel.isNotEmpty) ...[
+                  // One Text per price line so 'both' listings show both
+                  // prices stacked vertically.
+                  for (final line in _priceLines) ...[
                     const SizedBox(height: 3),
-                    Text(_priceLabel,
+                    Text(line,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,

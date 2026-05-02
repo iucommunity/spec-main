@@ -24,18 +24,22 @@ class ListingCard extends StatelessWidget {
     final pricePerEvent = (listing['price_per_event'] as num?)?.toDouble();
     // Legacy single price — used when only one price model is configured.
     final legacyPrice = (listing['price'] ?? 0).toDouble();
-    // Pick what to show in the card. For 'both', show the per-event price
-    // (the more common headline in listings) but tag it as "Both available".
-    final String priceLabel;
+    // For 'both', we show two separate lines so the card never overflows
+    // on narrow widths. For single-mode, one line is enough.
+    final List<String> priceLines;
     if (priceType == 'both') {
-      final headline = pricePerEvent ?? pricePerPerson ?? legacyPrice;
-      priceLabel = '\$${headline.toStringAsFixed(0)} (per person & per event)';
+      priceLines = [
+        '\$${(pricePerPerson ?? legacyPrice).toStringAsFixed(0)} / person',
+        '\$${(pricePerEvent ?? legacyPrice).toStringAsFixed(0)} / event',
+      ];
     } else if (priceType == 'perPerson') {
-      final p = pricePerPerson ?? legacyPrice;
-      priceLabel = '\$${p.toStringAsFixed(0)} / person';
+      priceLines = [
+        '\$${(pricePerPerson ?? legacyPrice).toStringAsFixed(0)} / person'
+      ];
     } else {
-      final p = pricePerEvent ?? legacyPrice;
-      priceLabel = '\$${p.toStringAsFixed(0)} / event';
+      priceLines = [
+        '\$${(pricePerEvent ?? legacyPrice).toStringAsFixed(0)} / event'
+      ];
     }
     final images = List<String>.from(listing['image_urls'] ?? []);
     final listingType = listing['listing_type'] ?? '';
@@ -114,21 +118,27 @@ class ListingCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.attach_money_rounded,
-                          size: 14, color: AppColors.textSecondary),
-                      const SizedBox(width: 4),
-                      Text(
-                        priceLabel,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
+                  // One row per price line — for 'both' listings this puts
+                  // per-person and per-event on separate lines so the
+                  // narrow card doesn't overflow horizontally.
+                  for (final line in priceLines)
+                    Row(
+                      children: [
+                        const Icon(Icons.attach_money_rounded,
+                            size: 14, color: AppColors.textSecondary),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            line,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
               ),
             ),

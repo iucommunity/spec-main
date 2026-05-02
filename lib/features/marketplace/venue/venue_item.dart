@@ -14,14 +14,25 @@ class VenueItem extends StatelessWidget {
           ? venue.imageUrls[0]
           : null;
 
-  String get _priceLabel {
+  /// One entry per pricing model. 'both' returns two lines so we don't
+  /// drop one of the prices on the marketplace card.
+  List<String> get _priceLines {
     final fmt = NumberFormat.simpleCurrency(name: 'USD');
-    if (venue.priceType == 'perPerson' && venue.pricePerPerson != null) {
-      return 'From ${fmt.format(venue.pricePerPerson)} / person';
-    } else if (venue.pricePerEvent != null) {
-      return 'From ${fmt.format(venue.pricePerEvent)} / event';
+    if (venue.priceType == 'both') {
+      return [
+        if (venue.pricePerPerson != null)
+          'From ${fmt.format(venue.pricePerPerson)} / person',
+        if (venue.pricePerEvent != null)
+          'From ${fmt.format(venue.pricePerEvent)} / event',
+      ];
     }
-    return '';
+    if (venue.priceType == 'perPerson' && venue.pricePerPerson != null) {
+      return ['From ${fmt.format(venue.pricePerPerson)} / person'];
+    }
+    if (venue.pricePerEvent != null) {
+      return ['From ${fmt.format(venue.pricePerEvent)} / event'];
+    }
+    return const [];
   }
 
   @override
@@ -70,9 +81,11 @@ class VenueItem extends StatelessWidget {
                           color: Colors.white.withValues(alpha: 0.7),
                         )),
                   ],
-                  if (_priceLabel.isNotEmpty) ...[
+                  // One Text per price line so 'both' listings show both
+                  // prices stacked vertically instead of being truncated.
+                  for (final line in _priceLines) ...[
                     const SizedBox(height: 3),
-                    Text(_priceLabel,
+                    Text(line,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,

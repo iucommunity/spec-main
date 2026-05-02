@@ -525,6 +525,10 @@ class _BookingListItemState extends State<_BookingListItem> {
     final data = widget.doc.data() as Map<String, dynamic>;
     final title = data['listing_title'] ?? 'Booking';
     final status = data['status'] ?? 'pending';
+    // Payout status only applies when the booking is completed. Vendor
+    // payouts run async after completion, so the customer should see
+    // "Pay Pending" or "Paid Out" alongside the Completed badge.
+    final payoutStatus = data['payout_status'] as String?;
     final price = (data['price'] ?? 0).toDouble();
 
     final (Color bg, Color fg) = switch (status) {
@@ -581,7 +585,10 @@ class _BookingListItemState extends State<_BookingListItem> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Service title + status badge
+                    // Service title + status badge(s).
+                    // For completed bookings we also show the payout status
+                    // (Paid Out / Pay Pending) immediately to the LEFT of
+                    // the Completed pill.
                     Row(
                       children: [
                         Expanded(
@@ -596,6 +603,10 @@ class _BookingListItemState extends State<_BookingListItem> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (status == 'completed' && payoutStatus != null) ...[
+                          const SizedBox(width: 8),
+                          _buildPayoutBadge(payoutStatus),
+                        ],
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -703,6 +714,50 @@ class _BookingListItemState extends State<_BookingListItem> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Pill-shaped payout-status badge shown next to the Completed badge.
+  /// Possible values come from the cloud functions (vendor.js / schedules.js):
+  /// 'pending' (payout not yet sent), 'transferred' (paid out to vendor),
+  /// 'refunded' (event cancelled, customer refunded).
+  Widget _buildPayoutBadge(String payoutStatus) {
+    final (Color bg, Color fg, String label) = switch (payoutStatus) {
+      'transferred' => (
+        AppColors.success.withValues(alpha: 0.15),
+        AppColors.success,
+        'Paid Out',
+      ),
+      'pending' => (
+        AppColors.warning.withValues(alpha: 0.15),
+        AppColors.warning,
+        'Pay Pending',
+      ),
+      'refunded' => (
+        AppColors.error.withValues(alpha: 0.15),
+        AppColors.error,
+        'Refunded',
+      ),
+      _ => (
+        AppColors.glassFill,
+        AppColors.textMuted,
+        payoutStatus,
+      ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: fg,
         ),
       ),
     );
