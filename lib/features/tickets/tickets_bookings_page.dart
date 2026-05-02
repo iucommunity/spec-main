@@ -151,9 +151,14 @@ class _TicketsTabState extends State<_TicketsTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return FirestoreListView.separated(
+    // Wrap the FirestoreListView in horizontal padding so the empty-state
+    // DismissibleGuide stays inside the page margins (matches My Events).
+    // The list itself keeps its own vertical padding.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: FirestoreListView.separated(
       query: _query,
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      padding: const EdgeInsets.symmetric(vertical: 8).copyWith(bottom: 20),
       loadingBuilder: (context) => const LoadingOverlay(),
       errorBuilder: (context, obj, trace) =>
           const NoDataWidget(text: 'No tickets yet'),
@@ -338,6 +343,7 @@ class _TicketsTabState extends State<_TicketsTab>
           ),
         );
       },
+    ),
     );
   }
 }
@@ -372,36 +378,50 @@ class _BookingsTabState extends State<_BookingsTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return FirestoreListView.separated(
-      query: _query,
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-      loadingBuilder: (context) => const LoadingOverlay(),
-      errorBuilder: (context, obj, trace) =>
-          const NoDataWidget(text: 'No bookings yet'),
-      emptyBuilder: (context) => Column(
-        children: [
-          const DismissibleGuide(
-            storageKey: 'guide_bookings',
-            icon: Icons.shopping_bag_outlined,
-            title: 'Your Bookings',
-            description:
-                'Bookings you make for catering, decorations, or venues from the Marketplace will show up here. Track their status and manage your orders.',
+    // Same horizontal-padding wrap as the Tickets tab so the empty-state
+    // DismissibleGuide stays inside the page margins.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: FirestoreListView.separated(
+        query: _query,
+        padding: const EdgeInsets.symmetric(vertical: 8).copyWith(bottom: 20),
+        loadingBuilder: (context) => const LoadingOverlay(),
+        errorBuilder: (context, obj, trace) =>
+            const NoDataWidget(text: 'No bookings yet'),
+        emptyBuilder: (context) => Column(
+          children: [
+            const DismissibleGuide(
+              storageKey: 'guide_bookings',
+              icon: Icons.shopping_bag_outlined,
+              title: 'Your Bookings',
+              description:
+                  'Bookings you make for catering, decorations, or venues from the Marketplace will show up here. Track their status and manage your orders.',
+            ),
+            const Expanded(
+              child: NoDataWidget(text: 'No bookings yet'),
+            ),
+          ],
+        ),
+        separatorBuilder: (context, index) => const SizedBox(height: 10),
+        // ✅ ValueKey on doc.id so Flutter creates fresh state when a new
+        // booking is added at the top of the list. Without this key, the
+        // existing _BookingListItem state (with previously-fetched event
+        // info) gets reused for the wrong doc, leaving items showing
+        // mismatched event/listing details.
+        itemBuilder: (context, snapshot) => _anim.wrap(
+          _BookingListItem(
+            key: ValueKey(snapshot.id),
+            doc: snapshot,
           ),
-          const Expanded(
-            child: NoDataWidget(text: 'No bookings yet'),
-          ),
-        ],
+        ),
       ),
-      separatorBuilder: (context, index) => const SizedBox(height: 10),
-      itemBuilder: (context, snapshot) =>
-          _anim.wrap(_BookingListItem(doc: snapshot)),
     );
   }
 }
 
 class _BookingListItem extends StatefulWidget {
   final QueryDocumentSnapshot doc;
-  const _BookingListItem({required this.doc});
+  const _BookingListItem({super.key, required this.doc});
 
   @override
   State<_BookingListItem> createState() => _BookingListItemState();
@@ -561,30 +581,31 @@ class _BookingListItemState extends State<_BookingListItem> {
           borderRadius: BorderRadius.circular(AppRadii.md),
           border: Border.all(color: AppColors.glassBorder),
         ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Service image — stretches to full card height
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadii.sm),
-                child: _listingImageUrl != null
-                    ? CachedNetworkImage(
-                        imageUrl: _listingImageUrl!,
-                        width: 72,
-                        memCacheWidth: 144,
-                        memCacheHeight: 200,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) =>
-                            _placeholderIcon(),
-                      )
-                    : _placeholderIcon(),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+        // Fixed-size square image (matching the Ticket card and event cards)
+        // so the photo's aspect ratio displays correctly instead of being
+        // stretched to whatever height the right column happens to need.
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+              child: _listingImageUrl != null
+                  ? CachedNetworkImage(
+                      imageUrl: _listingImageUrl!,
+                      width: 80,
+                      height: 80,
+                      memCacheWidth: 160,
+                      memCacheHeight: 160,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) => _placeholderIcon(),
+                    )
+                  : _placeholderIcon(),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                     // Service title + status badge(s).
                     // For completed bookings we also show the payout status
                     // (Paid Out / Pay Pending) immediately to the LEFT of
@@ -715,7 +736,6 @@ class _BookingListItemState extends State<_BookingListItem> {
             ],
           ),
         ),
-      ),
     );
   }
 

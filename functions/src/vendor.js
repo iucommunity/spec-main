@@ -379,6 +379,9 @@ const createBooking = onCall(
         listing_type: z.enum(["venue", "catering", "decoration"]),
         listing_title: z.string().min(1),
         price: z.number().positive(),
+        // Customer can counter-offer; if accepted, this becomes the booking's
+        // actual price.
+        proposed_price: z.number().positive().optional(),
         notes: z.string().optional(),
         event_date: z.number().optional(),
         event_end_date: z.number().optional(),
@@ -405,6 +408,10 @@ const createBooking = onCall(
         listing_type: request.data.listing_type,
         listing_title: request.data.listing_title,
         price,
+        // Persist the proposed price so the vendor sees it on their
+        // booking response screen and so respondToBooking can promote it
+        // to the actual price on accept.
+        proposed_price: request.data.proposed_price ?? null,
         commission_amount: commissionAmount,
         vendor_payout: vendorPayout,
         status: "pending",
@@ -454,6 +461,17 @@ const respondToBooking = onCall(
       }
 
       if (accept) {
+        // If the customer counter-offered, accepting that proposal binds the
+        // booking to that lower amount. Use proposed_price for Stripe and
+        // for commission/payout, but keep booking.price intact so the UI
+        // can still display the original list price (e.g. as a strikethrough
+        // on the customer's payment sheet).
+        const finalPrice = booking.proposed_price != null
+          ? booking.proposed_price
+          : booking.price;
+        const finalCommission = Math.round(finalPrice * COMMISSION_RATE * 100) / 100;
+        const finalVendorPayout = Math.round((finalPrice - finalCommission) * 100) / 100;
+
         // Create Stripe PaymentIntent — money goes to platform account.
         // Vendor payout happens after the event ends.
         const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
@@ -461,7 +479,7 @@ const respondToBooking = onCall(
         });
 
         const paymentIntent = await stripe.paymentIntents.create({
-          amount: Math.round(booking.price * 100), // cents
+          amount: Math.round(finalPrice * 100), // cents
           currency: "usd",
           metadata: {
             type: "booking",
@@ -473,6 +491,10 @@ const respondToBooking = onCall(
 
         await bookingDoc.ref.update({
           status: "confirmed",
+          // Recompute commission/payout based on the agreed price so
+          // downstream payout logic uses the right amount.
+          commission_amount: finalCommission,
+          vendor_payout: finalVendorPayout,
           payment_intent_id: paymentIntent.id,
           vendor_message: message || "",
           payout_status: "pending",
