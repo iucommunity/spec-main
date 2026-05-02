@@ -211,7 +211,9 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
 
   Widget _buildPaymentWidget(Map<String, dynamic> booking) {
     final originalPrice = (booking['price'] ?? 0).toDouble();
-    final proposedPrice = booking['proposed_price'] as double?;
+    // Cast through `num?` so a whole-number proposed_price stored as int
+    // doesn't crash the strict `as double?` cast.
+    final proposedPrice = (booking['proposed_price'] as num?)?.toDouble();
     final finalPrice = proposedPrice ?? originalPrice;
 
     return GlassCard(
@@ -437,8 +439,10 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
 
   Widget _buildBookingInfoSection(Map<String, dynamic> booking) {
     final price = (booking['price'] ?? 0).toDouble();
-    final proposedPrice = booking['proposed_price'] as double?;
-    final persons = booking['persons'] as int?;
+    // Cast through `num?` so whole numbers stored as int don't crash the
+    // strict `as double?` / `as int?` casts.
+    final proposedPrice = (booking['proposed_price'] as num?)?.toDouble();
+    final persons = (booking['persons'] as num?)?.toInt();
     final listingTitle = booking['listing_title'] ?? '';
 
     return GlassCard(

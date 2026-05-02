@@ -352,8 +352,11 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
 
   Widget _buildBookingInfoSection(Map<String, dynamic> booking) {
     final price = (booking['price'] ?? 0).toDouble();
-    final proposedPrice = booking['proposed_price'] as double?;
-    final persons = booking['persons'] as int?;
+    // Firestore stores whole numbers as `int` and decimals as `double`, so a
+    // strict `as double?` cast crashes when the stored value happened to be
+    // a round number (e.g. 900 vs 900.0). Cast through `num?` and convert.
+    final proposedPrice = (booking['proposed_price'] as num?)?.toDouble();
+    final persons = (booking['persons'] as num?)?.toInt();
     final vendorPayout = (booking['vendor_payout'] ?? 0).toDouble();
     final status = booking['status'] ?? 'pending';
     final listingTitle = booking['listing_title'] ?? '';

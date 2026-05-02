@@ -28,7 +28,9 @@ class BookingCard extends StatelessWidget {
     final title = booking['listing_title'] ?? 'Booking';
     final price = (booking['price'] ?? 0).toDouble();
     final eventDate = booking['event_date'] as Timestamp?;
-    final persons = booking['persons'] as int?;
+    // Cast through num? so an int stored in Firestore doesn't crash the
+    // strict `as int?` cast.
+    final persons = (booking['persons'] as num?)?.toInt();
     final listingId = booking['listing_id'] ?? '';
     final listingType = booking['listing_type'] ?? '';
 
