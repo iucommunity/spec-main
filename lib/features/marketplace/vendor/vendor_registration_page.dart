@@ -60,9 +60,12 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
 
   final LocationService _locationService = LocationService();
 
-  // Step 1 (Pricing)
+  // Step 1 (Pricing). 'perPerson' | 'perEvent' | 'both'.
   String _priceType = 'perEvent';
-  final _priceController = TextEditingController();
+  // Two price controllers — used together when _priceType == 'both', or
+  // individually for the single-price models.
+  final _pricePerPersonController = TextEditingController();
+  final _pricePerEventController = TextEditingController();
   final _capacityController = TextEditingController();
 
   // Step 2 (Stripe)
@@ -122,7 +125,8 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
     _websiteController.dispose();
     _instagramController.dispose();
     _tiktokController.dispose();
-    _priceController.dispose();
+    _pricePerPersonController.dispose();
+    _pricePerEventController.dispose();
     _capacityController.dispose();
     super.dispose();
   }
@@ -472,10 +476,24 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
           children: [
             _buildPriceTypeOption('perPerson', 'Per Person'),
             _buildPriceTypeOption('perEvent', 'Per Event'),
+            _buildPriceTypeOption('both', 'Both'),
           ],
         ),
-        _buildTextField(_priceController, 'Price (\$)', keyboardType: TextInputType.number),
-        if (_priceType == 'perEvent')
+        // Show one or both price inputs depending on the selected model.
+        // 'Both' lets a vendor expose two prices on the same listing.
+        if (_priceType == 'perPerson' || _priceType == 'both')
+          _buildTextField(
+            _pricePerPersonController,
+            'Price per Person (\$)',
+            keyboardType: TextInputType.number,
+          ),
+        if (_priceType == 'perEvent' || _priceType == 'both')
+          _buildTextField(
+            _pricePerEventController,
+            'Price per Event (\$)',
+            keyboardType: TextInputType.number,
+          ),
+        if (_priceType == 'perEvent' || _priceType == 'both')
           _buildTextField(
             _capacityController,
             'Capacity (max guests)',
@@ -689,7 +707,11 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
-                '\$${_priceController.text} ${_priceType == 'perPerson' ? '/ person' : '/ event'}',
+                _priceType == 'both'
+                    ? '\$${_pricePerPersonController.text} / person   ·   \$${_pricePerEventController.text} / event'
+                    : _priceType == 'perPerson'
+                        ? '\$${_pricePerPersonController.text} / person'
+                        : '\$${_pricePerEventController.text} / event',
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -742,7 +764,8 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
         _titleController.text.isNotEmpty ||
         _descriptionController.text.isNotEmpty ||
         _images.isNotEmpty ||
-        _priceController.text.isNotEmpty;
+        _pricePerPersonController.text.isNotEmpty ||
+        _pricePerEventController.text.isNotEmpty;
   }
 
   void _confirmExit() {
@@ -858,12 +881,29 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
         }
         break;
 
-      // Step 1 — Pricing.
+      // Step 1 — Pricing. Validation depends on the selected model.
       case 1:
-        if (_priceController.text.isEmpty) {
+        final ppp = double.tryParse(_pricePerPersonController.text);
+        final ppe = double.tryParse(_pricePerEventController.text);
+        if (_priceType == 'perPerson' && (ppp == null || ppp <= 0)) {
           AppHelper.showAlert(
             context: context,
-            content: 'Please enter a price',
+            content: 'Please enter a valid per-person price',
+          );
+          return;
+        }
+        if (_priceType == 'perEvent' && (ppe == null || ppe <= 0)) {
+          AppHelper.showAlert(
+            context: context,
+            content: 'Please enter a valid per-event price',
+          );
+          return;
+        }
+        if (_priceType == 'both' &&
+            ((ppp == null || ppp <= 0) || (ppe == null || ppe <= 0))) {
+          AppHelper.showAlert(
+            context: context,
+            content: 'Please enter both per-person and per-event prices',
           );
           return;
         }
@@ -921,12 +961,19 @@ class _VendorRegistrationPageState extends State<VendorRegistrationPage> {
       // Reuse the user's personal contact for the listing — vendor profile
       // has already been saved with these values in case 0 above.
       final user = AuthService.meDetail;
+      // Pass dual prices when applicable; the service+cloud function pick
+      // the right one based on _priceType.
+      final pricePerPerson = double.tryParse(_pricePerPersonController.text);
+      final pricePerEvent = double.tryParse(_pricePerEventController.text);
       await VendorService.createVendorListing(
         title: _titleController.text,
         description: _descriptionController.text,
         imageUrls: imageUrls,
         priceType: _priceType,
-        price: double.parse(_priceController.text),
+        pricePerPerson:
+            (_priceType == 'perPerson' || _priceType == 'both') ? pricePerPerson : null,
+        pricePerEvent:
+            (_priceType == 'perEvent' || _priceType == 'both') ? pricePerEvent : null,
         phoneNumber: user?.phoneNumber ?? '',
         email: user?.email ?? '',
         address: _serviceAddressController.text,
