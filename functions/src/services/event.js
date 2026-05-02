@@ -461,14 +461,21 @@ async function _cancelEventBookings(stripe, eventId, eventData) {
           e,
       );
       // Mark for retry — admins can reconcile via the failed_webhooks
-      // pattern or this status can be queried later.
+      // pattern or this status can be queried later. The inner catch is a
+      // last-ditch safeguard: if Firestore itself is unreachable we just
+      // log and move on so a single bad booking can't kill the whole pass.
       try {
         await bookingDoc.ref.update({
           payout_status: "refund_failed",
           last_refund_error: e.message,
           updated_at: admin.firestore.FieldValue.serverTimestamp(),
         });
-      } catch (_) {}
+      } catch (writeErr) {
+        logger.error(
+            `Could not flag refund_failed on booking ${bookingDoc.id}:`,
+            writeErr,
+        );
+      }
     }
   }
 }
