@@ -419,10 +419,25 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
           _infoRow('Service', listingTitle),
           if (proposedPrice != null) ...[
             _infoRow('Service Price', '\$${price.toStringAsFixed(2)}'),
-            _infoRow('Customer Proposed', '\$${proposedPrice.toStringAsFixed(2)}'),
+            // Highlight what the customer is actually offering with a
+            // standout badge so the vendor sees it at a glance.
+            _highlightBadge(
+              icon: Icons.handshake_outlined,
+              label:
+                  'Customer Proposed \$${proposedPrice.toStringAsFixed(2)}',
+              bg: AppColors.warning.withValues(alpha: 0.15),
+              fg: AppColors.warning,
+            ),
           ] else
             _infoRow('Total Price', '\$${price.toStringAsFixed(2)}'),
-          _infoRow('Your Payout', '\$${vendorPayout.toStringAsFixed(2)}'),
+          // Vendor payout — also highlighted so it's the second thing the
+          // vendor's eye lands on after the agreed price.
+          _highlightBadge(
+            icon: Icons.account_balance_wallet_outlined,
+            label: 'Your Payout \$${vendorPayout.toStringAsFixed(2)}',
+            bg: AppColors.success.withValues(alpha: 0.15),
+            fg: AppColors.success,
+          ),
           if (persons != null) _infoRow('Guests', '$persons'),
           if (status == 'confirmed')
             _infoRow('Payment', 'Awaiting organizer payment'),
@@ -451,6 +466,42 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary)),
       ],
+    );
+  }
+
+  /// Tinted full-width badge used to make key money figures (customer's
+  /// counter-offer, vendor's payout) instantly visible at a glance, instead
+  /// of blending into the rest of the info rows.
+  Widget _highlightBadge({
+    required IconData icon,
+    required String label,
+    required Color bg,
+    required Color fg,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        border: Border.all(color: fg.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: fg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

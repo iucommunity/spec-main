@@ -550,6 +550,11 @@ class _BookingListItemState extends State<_BookingListItem> {
     // "Pay Pending" or "Paid Out" alongside the Completed badge.
     final payoutStatus = data['payout_status'] as String?;
     final price = (data['price'] ?? 0).toDouble();
+    // If the customer counter-offered, the card should show the proposed
+    // amount (what they're actually paying / will pay) — not the original
+    // list price.
+    final proposedPrice = (data['proposed_price'] as num?)?.toDouble();
+    final headlinePrice = proposedPrice ?? price;
 
     final (Color bg, Color fg) = switch (status) {
       'pending' => (
@@ -652,14 +657,31 @@ class _BookingListItemState extends State<_BookingListItem> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    // Price
-                    Text(
-                      '\$${price.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.primary,
-                      ),
+                    // Price — when a counter-offer was made, the customer
+                    // sees the proposed (actual) amount as the headline
+                    // with the original list price struck through next to it.
+                    Row(
+                      children: [
+                        Text(
+                          '\$${headlinePrice.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        if (proposedPrice != null) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            '\$${price.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     // Event name
                     if (_eventName != null) ...[

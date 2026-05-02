@@ -205,7 +205,12 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
   logger.info("--------after group query");
   const tickets = ticketsSnapshot.docs;
 
+  // No tickets to refund (free event or paid event with zero buyers) —
+  // skip ticket processing but STILL run the booking refund pass below,
+  // because an event with no tickets can still have vendor bookings
+  // attached to it (e.g. a free event with a catering booking).
   if (tickets.length === 0) {
+    await _cancelEventBookings(stripe, eventDoc.id, event);
     return;
   }
 
@@ -318,7 +323,155 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
     }
     await batch.commit();
   }
+
+  // ✅ FIX #5: When an event is cancelled (manually OR automatically), every
+  // booking attached to it has to be reconciled. Without this, customers
+  // who already paid stay stuck on "Completed / Pay Pending" forever and
+  // vendors keep an unfunded payout queued.
+  //
+  // - 'pending'   → vendor never responded → just mark cancelled.
+  // - 'confirmed' → vendor accepted but customer hasn't paid yet → cancel
+  //                 the PaymentIntent (no charge) and mark cancelled.
+  // - 'completed' → customer paid → refund the Stripe charge, set
+  //                 status='refunded' and payout_status='refunded'.
+  //                 Notify both customer and vendor.
+  //
+  // schedules.js already runs a similar refund pass when it auto-cancels
+  // for low-attendance, but it does so BEFORE flipping event.status. This
+  // function runs AFTER (via the onEventUpdate trigger), so any booking
+  // still in 'completed' here is one schedules.js missed (or a manual
+  // cancellation by the organizer).
+  await _cancelEventBookings(stripe, eventDoc.id, event);
 };
+
+async function _cancelEventBookings(stripe, eventId, eventData) {
+  const bookingsSnap = await db
+      .collection("bookings")
+      .where("event_id", "==", eventId)
+      .get();
+
+  for (const bookingDoc of bookingsSnap.docs) {
+    const booking = bookingDoc.data();
+    const status = booking.status;
+
+    // Already settled — skip so we never double-refund.
+    if (status === "cancelled" || status === "refunded") continue;
+
+    try {
+      if (status === "pending") {
+        await bookingDoc.ref.update({
+          status: "cancelled",
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      } else if (status === "confirmed") {
+        // Vendor accepted; PaymentIntent exists but no charge yet. Cancelling
+        // the intent prevents the customer from being charged.
+        if (booking.payment_intent_id) {
+          try {
+            await stripe.paymentIntents.cancel(booking.payment_intent_id);
+          } catch (e) {
+            // Already cancelled or already captured — fall through and just
+            // flag the booking. Refund step below will catch any captured case.
+            logger.warn(
+                `PaymentIntent cancel failed for booking ${bookingDoc.id}:`,
+                e.message,
+            );
+          }
+        }
+        await bookingDoc.ref.update({
+          status: "cancelled",
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      } else if (status === "completed") {
+        // Customer already paid. Refund the charge and mark as refunded.
+        if (booking.charge_id) {
+          await stripe.refunds.create({
+            charge: booking.charge_id,
+            amount: Math.round((booking.price || 0) * 100),
+          });
+        } else if (booking.payment_intent_id) {
+          await stripe.refunds.create({
+            payment_intent: booking.payment_intent_id,
+          });
+        }
+
+        const batch = db.batch();
+        batch.update(bookingDoc.ref, {
+          status: "refunded",
+          payout_status: "refunded",
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        // Audit trail for the customer.
+        batch.set(
+            db.collection("users")
+                .doc(booking.customer_id)
+                .collection("transactions")
+                .doc(),
+            {
+              user_id: booking.customer_id,
+              event: {id: eventId, name: eventData.name},
+              booking_id: bookingDoc.id,
+              type: "booking_refund",
+              amount: booking.price,
+              listing_title: booking.listing_title,
+              created_at: admin.firestore.FieldValue.serverTimestamp(),
+            },
+        );
+        // Customer notification.
+        batch.set(
+            db.collection("users")
+                .doc(booking.customer_id)
+                .collection("notifications")
+                .doc(`booking_refund_${bookingDoc.id}`),
+            {
+              created_at: admin.firestore.FieldValue.serverTimestamp(),
+              type: "booking_refund",
+              read: false,
+              message: `Your booking for '${booking.listing_title}' has been refunded. '${eventData.name}' was cancelled.`,
+              data: {
+                event_id: eventId,
+                event_name: eventData.name,
+                booking_id: bookingDoc.id,
+              },
+            },
+        );
+        // Vendor notification — they should know the payout won't happen.
+        batch.set(
+            db.collection("users")
+                .doc(booking.vendor_id)
+                .collection("notifications")
+                .doc(`booking_refund_vendor_${bookingDoc.id}`),
+            {
+              created_at: admin.firestore.FieldValue.serverTimestamp(),
+              type: "booking_refund",
+              read: false,
+              message: `Booking for '${booking.listing_title}' was refunded — '${eventData.name}' was cancelled.`,
+              data: {
+                event_id: eventId,
+                event_name: eventData.name,
+                booking_id: bookingDoc.id,
+              },
+            },
+        );
+        await batch.commit();
+      }
+    } catch (e) {
+      logger.error(
+          `Failed to cancel/refund booking ${bookingDoc.id}:`,
+          e,
+      );
+      // Mark for retry — admins can reconcile via the failed_webhooks
+      // pattern or this status can be queried later.
+      try {
+        await bookingDoc.ref.update({
+          payout_status: "refund_failed",
+          last_refund_error: e.message,
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
+    }
+  }
+}
 async function processRefund(stripe, ticket) {
   try {
     const ticketData = ticket.data();

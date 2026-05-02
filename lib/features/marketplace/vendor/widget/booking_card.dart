@@ -27,6 +27,13 @@ class BookingCard extends StatelessWidget {
     final status = booking['status'] ?? 'pending';
     final title = booking['listing_title'] ?? 'Booking';
     final price = (booking['price'] ?? 0).toDouble();
+    // If the customer counter-offered, we want the vendor to see the
+    // proposed amount as the primary price on the card (with the original
+    // shown as a strikethrough beside it).
+    final proposedPrice = (booking['proposed_price'] as num?)?.toDouble();
+    // The amount the vendor should focus on: proposed if present, otherwise
+    // the original list price.
+    final headlinePrice = proposedPrice ?? price;
     final eventDate = booking['event_date'] as Timestamp?;
     // Cast through num? so an int stored in Firestore doesn't crash the
     // strict `as int?` cast.
@@ -82,17 +89,31 @@ class BookingCard extends StatelessWidget {
               if (booking['event_id'] != null)
                 _BookingEventName(eventId: booking['event_id'] as String),
               const SizedBox(height: 6),
-              // Price + persons
+              // Price + persons. When the customer counter-offered, the
+              // proposed amount is the headline (this is what the vendor is
+              // actually being asked to accept) and the original list price
+              // is shown alongside as a strikethrough for context.
               Row(
                 children: [
                   Text(
-                    '\$${price.toStringAsFixed(2)}',
+                    '\$${headlinePrice.toStringAsFixed(2)}',
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: AppColors.primary,
                     ),
                   ),
+                  if (proposedPrice != null) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '\$${price.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  ],
                   if (persons != null) ...[
                     const SizedBox(width: 12),
                     const Icon(Icons.people_outline_rounded,

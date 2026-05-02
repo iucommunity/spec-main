@@ -462,10 +462,53 @@ class _BookingResponsePageState extends State<BookingResponsePage> {
           _infoRow('Service', listingTitle),
           if (proposedPrice != null) ...[
             _infoRow('Service Price', '\$${price.toStringAsFixed(2)}'),
-            _infoRow('Organizer Proposed', '\$${proposedPrice.toStringAsFixed(2)}'),
+            // Standout badge showing the customer (organizer) what they
+            // counter-offered. Worded from their POV — "You Proposed" —
+            // since this page is the customer side of the booking flow.
+            _highlightBadge(
+              icon: Icons.handshake_outlined,
+              label: 'You Proposed \$${proposedPrice.toStringAsFixed(2)}',
+              bg: AppColors.warning.withValues(alpha: 0.15),
+              fg: AppColors.warning,
+            ),
           ] else
             _infoRow('Total Price', '\$${price.toStringAsFixed(2)}'),
           if (persons != null) _infoRow('Guests', '$persons'),
+        ],
+      ),
+    );
+  }
+
+  /// Tinted full-width badge — same look as the vendor side's payout/proposed
+  /// pills, used here to make the customer's own counter-offer obvious.
+  Widget _highlightBadge({
+    required IconData icon,
+    required String label,
+    required Color bg,
+    required Color fg,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        border: Border.all(color: fg.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: fg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
+            ),
+          ),
         ],
       ),
     );
