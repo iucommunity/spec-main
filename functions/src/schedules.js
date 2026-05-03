@@ -80,6 +80,14 @@ async function processRelease(stripe, ticket, destination) {
     return {amount: 0, success: false, ticketId: ticket.id, error: e.message};
   }
 }
+// Grace window after the event start time before we judge "low attendance".
+// Set to 0 — the check fires as soon as the event start time has passed.
+// This assumes door check-ins happen BEFORE the event starts, so by the
+// time `now >= start` the verified count should already reflect real
+// attendance. The schedule runs every 2 min, so in practice the check fires
+// 0–2 min after start.
+const ATTENDANCE_GRACE_MS = 0;
+
 const checkEventTime = onSchedule(
     {
       schedule: "every 2 minutes",
@@ -105,13 +113,7 @@ const checkEventTime = onSchedule(
         }
       }
 
-      // Fetch editable events whose end time has passed
-      const snapshot = await db
-          .collection("events")
-          .where("status", "==", "editable")
-          .where("end", "<=", now)
-          .get();
-      if (snapshot.docs.length === 0) return;
+      // Shared infra for both passes (start-time low-attendance + end-time finish).
       const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
         apiVersion: "2024-06-20",
       });
@@ -124,6 +126,128 @@ const checkEventTime = onSchedule(
           fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
       ).abi;
       const limit = pLimit.default(10);
+
+      // ─────────────────────────────────────────────────────────────
+      // PASS 1 — Start-time low-attendance cancellation
+      // ─────────────────────────────────────────────────────────────
+      // Cancel offline / public / paid events EARLY (right after doors open)
+      // when too few ticket holders actually showed up. The metric is the
+      // count of VERIFIED tickets (tickets where `used == true`, i.e. the
+      // door scanned the QR), not just the count of purchased tickets.
+      // Cancelling at start instead of waiting until end means refunds are
+      // issued sooner and the organizer/attendees aren't kept hanging.
+      //
+      // We give a `ATTENDANCE_GRACE_MS` window after the start time before
+      // making the call, so a normal check-in queue has had a chance to
+      // process arrivals.
+      const startCutoff = Timestamp.fromMillis(
+          now.toMillis() - ATTENDANCE_GRACE_MS,
+      );
+      const startedSnap = await db
+          .collection("events")
+          .where("status", "==", "editable")
+          .where("start", "<=", startCutoff)
+          .get();
+      for (const eventDoc of startedSnap.docs) {
+        const eventData = eventDoc.data();
+        // Only public + paid + offline events run this attendance check.
+        if (
+          eventData.visibility === "private" ||
+          eventData.pay_type === "Free" ||
+          eventData.is_online === true
+        ) continue;
+        // Skip events that have already passed their end time — those are
+        // PASS 2's job (and would otherwise be processed twice in the same run).
+        if (eventData.end && eventData.end.toMillis() <= now.toMillis()) {
+          continue;
+        }
+
+        try {
+          const ticketsSnap = await db
+              .collectionGroup("tickets")
+              .where("event.id", "==", eventDoc.id)
+              .get();
+          const attendeeTickets = ticketsSnap.docs.filter(
+              (doc) => doc.data().user_id !== eventData.user_id,
+          );
+          // VERIFIED = ticket holders who actually had their QR scanned at
+          // the door. A purchased-but-not-checked-in ticket doesn't count
+          // toward attendance — those are essentially "ghost" buyers.
+          const verifiedQuantity = attendeeTickets
+              .filter((doc) => doc.data().used)
+              .reduce(
+                  (sum, doc) => sum + (doc.data().quantity || 1),
+                  0,
+              );
+
+          // The metric is verifications vs TOTAL TICKET CAPACITY, not vs
+          // purchasers. Reason: a purchaser who never checks in shouldn't
+          // shrink the denominator and trick the formula into passing
+          // (e.g. 5 sold + 5 verified = 100% under purchaser-based math
+          // even though the venue is empty). Capacity-based math captures
+          // real attendance against what the organizer planned for.
+          const totalCapacity = (eventData.tickets || []).reduce(
+              (sum, t) => sum + ((t && t.quantity) || 0),
+              0,
+          );
+          if (totalCapacity === 0) continue; // Misconfigured event — skip.
+
+          const minPercent = eventData.min_attendance_percent ?? 50;
+          const verifiedPercent =
+            (verifiedQuantity / totalCapacity) * 100;
+
+          if (verifiedPercent >= minPercent) continue;
+
+          logger.info(
+              `Event ${eventDoc.id}: low attendance at start ` +
+              `(${verifiedQuantity}/${totalCapacity} verified vs capacity, ` +
+              `${verifiedPercent.toFixed(1)}% < ${minPercent}%). Cancelling.`,
+          );
+
+          // Flip status FIRST. The onEventUpdate trigger fires on this
+          // change and runs cancelPublicEvent, which now refunds tickets
+          // AND bookings (idempotently). We don't need to inline that work.
+          await eventDoc.ref.update({
+            status: "cancelled",
+            cancel_reason: "low_attendance",
+          });
+
+          // Best-effort on-chain cancel — keeps the smart contract state in
+          // sync with Firestore. Failures are logged but don't block: the
+          // off-chain refund pass already ran via the trigger.
+          try {
+            const contract = new ethers.Contract(
+                eventData.contract_address,
+                ABI,
+                relayerWallet,
+            );
+            const tx = await contract.cancelEvent();
+            await tx.wait();
+          } catch (chainErr) {
+            logger.error(
+                "On-chain cancelEvent failed (start-time pass)",
+                eventDoc.id,
+                chainErr,
+            );
+          }
+        } catch (err) {
+          logger.error(
+              `Start-time attendance check failed for ${eventDoc.id}:`,
+              err,
+          );
+        }
+      }
+
+      // ─────────────────────────────────────────────────────────────
+      // PASS 2 — End-time finish (and fallback cancel)
+      // ─────────────────────────────────────────────────────────────
+      // Fetch editable events whose end time has passed
+      const snapshot = await db
+          .collection("events")
+          .where("status", "==", "editable")
+          .where("end", "<=", now)
+          .get();
+      if (snapshot.docs.length === 0) return;
 
       // Process events one at a time to avoid on-chain nonce collisions.
       // Stripe transfers within each event stay concurrent via pLimit.
@@ -175,13 +299,26 @@ const checkEventTime = onSchedule(
               (doc) => doc.data().user_id !== eventData.user_id,
           );
 
-          // Post-event: check attendance against min_attendance_percent
-          const usedTickets = attendeeTickets.filter((doc) => doc.data().used);
+          // Post-event fallback: same verifications-vs-capacity metric as
+          // PASS 1, so this fallback agrees with the start-time call.
+          // Why capacity (not purchasers) as the denominator: a purchaser
+          // who never checks in shouldn't shrink the denominator and let a
+          // mostly-empty venue pass the threshold.
+          const verifiedQuantity = attendeeTickets
+              .filter((doc) => doc.data().used)
+              .reduce(
+                  (sum, doc) => sum + (doc.data().quantity || 1),
+                  0,
+              );
+          const totalCapacity = (eventData.tickets || []).reduce(
+              (sum, t) => sum + ((t && t.quantity) || 0),
+              0,
+          );
           const minPercent = eventData.min_attendance_percent ?? 50;
-          const usedPercent = attendeeTickets.length > 0 ?
-              (usedTickets.length / attendeeTickets.length) * 100 :
+          const usedPercent = totalCapacity > 0 ?
+              (verifiedQuantity / totalCapacity) * 100 :
               0;
-          const isAttendanceMet = attendeeTickets.length > 0 &&
+          const isAttendanceMet = totalCapacity > 0 &&
               usedPercent >= minPercent;
 
           if (isAttendanceMet) {

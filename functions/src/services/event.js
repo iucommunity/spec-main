@@ -384,11 +384,34 @@ async function _cancelEventBookings(stripe, eventId, eventData) {
         });
       } else if (status === "completed") {
         // Customer already paid. Refund the charge and mark as refunded.
+        //
+        // The amount we charged the customer is `proposed_price` when the
+        // customer counter-offered and the vendor accepted, otherwise the
+        // original list `price`. Refunding the wrong number (e.g. the list
+        // price when only the counter-offer was charged) makes Stripe
+        // reject with "Refund amount cannot exceed the charge amount".
+        const chargedAmount =
+          booking.proposed_price != null ? booking.proposed_price : booking.price;
+        // Guard: nothing to refund means nothing to do — but flag it so
+        // we don't silently mark as 'refunded' with no money returned.
+        if (!booking.charge_id && !booking.payment_intent_id) {
+          throw new Error(
+              "Booking has no charge_id or payment_intent_id; cannot refund.",
+          );
+        }
         if (booking.charge_id) {
-          await stripe.refunds.create({
-            charge: booking.charge_id,
-            amount: Math.round((booking.price || 0) * 100),
-          });
+          // When `amount` is omitted Stripe refunds the full charge — that's
+          // the safest behaviour, since it sidesteps any rounding mismatch
+          // between our cents calc and what Stripe actually captured.
+          // We only pass `amount` when we have a verified charged figure.
+          if (chargedAmount != null && chargedAmount > 0) {
+            await stripe.refunds.create({
+              charge: booking.charge_id,
+              amount: Math.round(chargedAmount * 100),
+            });
+          } else {
+            await stripe.refunds.create({charge: booking.charge_id});
+          }
         } else if (booking.payment_intent_id) {
           await stripe.refunds.create({
             payment_intent: booking.payment_intent_id,
