@@ -183,20 +183,31 @@ class _TicketsTabState extends State<_TicketsTab>
         final imageUrl = event['image_url'] as String? ?? '';
         final dateRange = _formatDateRange(event);
 
-        // Derive ticket status from ticket data
+        // Derive ticket status from ticket data.
+        //
+        // Priority order (top wins):
+        //   1. Refund Pending — if a refund attempt failed, that's the most
+        //      actionable state and should outrank everything.
+        //   2. Past — once the event has ended OR been cancelled / finished,
+        //      no future attendance is possible, so a previously verified
+        //      ("Used") ticket should also flip to "Past". A ticket left
+        //      stuck on "Used" after the event was cancelled was the
+        //      reported bug.
+        //   3. Used — ticket was QR-verified at the door but the event is
+        //      still ongoing.
+        //   4. Upcoming — purchased, event hasn't started yet.
         final bool used = ticket['used'] == true;
         final String? refundStatus = ticket['refund_status'] as String?;
         final Timestamp? eventEnd = event['end'] as Timestamp?;
-        final bool isPast = eventEnd != null &&
-            eventEnd.toDate().isBefore(DateTime.now());
+        final String? eventStatus = event['status'] as String?;
+        final bool isPast = (eventEnd != null &&
+                eventEnd.toDate().isBefore(DateTime.now())) ||
+            eventStatus == 'cancelled' ||
+            eventStatus == 'finished' ||
+            eventStatus == 'payout_pending';
 
-        final (Color badgeBg, Color badgeFg, String badgeLabel) = used
-            ? (
-                AppColors.primary.withValues(alpha: 0.15),
-                AppColors.primary,
-                'Used',
-              )
-            : refundStatus == 'failed'
+        final (Color badgeBg, Color badgeFg, String badgeLabel) =
+            refundStatus == 'failed'
                 ? (
                     AppColors.warning.withValues(alpha: 0.15),
                     AppColors.warning,
@@ -208,11 +219,17 @@ class _TicketsTabState extends State<_TicketsTab>
                         AppColors.error,
                         'Past',
                       )
-                    : (
-                        AppColors.success.withValues(alpha: 0.15),
-                        AppColors.success,
-                        'Upcoming',
-                      );
+                    : used
+                        ? (
+                            AppColors.primary.withValues(alpha: 0.15),
+                            AppColors.primary,
+                            'Used',
+                          )
+                        : (
+                            AppColors.success.withValues(alpha: 0.15),
+                            AppColors.success,
+                            'Upcoming',
+                          );
 
         return _anim.wrap(
           GestureDetector(

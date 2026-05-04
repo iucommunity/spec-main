@@ -86,7 +86,16 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
         final data = doc.data() as Map<String, dynamic>;
         final used = data['used'] == true;
         final eventEnd = data['event']?['end'] as Timestamp?;
-        final isPast = eventEnd != null && eventEnd.toDate().isBefore(DateTime.now());
+        final eventStatus = data['event']?['status'] as String?;
+        // Treat the event as "past" not just when its end time has passed
+        // but also when it was cancelled, finished, or is in payout_pending —
+        // those are all terminal states for ticket usage. Without this, a
+        // cancelled event would still try to show the QR.
+        final isPast = (eventEnd != null &&
+                eventEnd.toDate().isBefore(DateTime.now())) ||
+            eventStatus == 'cancelled' ||
+            eventStatus == 'finished' ||
+            eventStatus == 'payout_pending';
         if (used || isPast) {
           setState(() => _isUsedOrPast = true);
           timer.cancel();
@@ -175,62 +184,110 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                               Padding(
                                 padding:
                                     const EdgeInsets.fromLTRB(32, 20, 32, 16),
+                                // Once the event has ended OR been cancelled,
+                                // those terminal states should outrank "Used"
+                                // — a verified ticket from a cancelled event
+                                // is past, not still-active. The Builder
+                                // wrapping the true-branch picks the right
+                                // icon + label by priority.
                                 child: _isUsedOrPast
-                                    ? Container(
-                                        padding: const EdgeInsets.all(24),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(
-                                              AppRadii.sm),
-                                        ),
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              ticketData['used'] == true
-                                                  ? Icons.check_circle_rounded
-                                                  : Icons.event_busy_rounded,
-                                              size: 80,
-                                              color: ticketData['used'] == true
-                                                  ? AppColors.primary
-                                                  : AppColors.error,
-                                            ),
-                                            const SizedBox(height: 12),
-                                            Text(
-                                              ticketData['used'] == true
-                                                  ? 'Ticket Used'
-                                                  : 'Event Ended',
-                                              style: TextStyle(
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.w700,
-                                                color: ticketData['used'] == true
-                                                    ? AppColors.primary
-                                                    : AppColors.error,
+                                    ? Builder(builder: (context) {
+                                        final eventStatus =
+                                            (ticketData['event'] as Map<
+                                                    String,
+                                                    dynamic>?)?['status']
+                                                as String?;
+                                        final eventEnd = (ticketData['event']
+                                                as Map<String, dynamic>?)?[
+                                            'end'] as Timestamp?;
+                                        final isCancelled =
+                                            eventStatus == 'cancelled';
+                                        final isEnded = eventStatus ==
+                                                'finished' ||
+                                            eventStatus == 'payout_pending' ||
+                                            (eventEnd != null &&
+                                                eventEnd
+                                                    .toDate()
+                                                    .isBefore(DateTime.now()));
+                                        final used =
+                                            ticketData['used'] == true;
+
+                                        // Priority: Cancelled > Past > Used.
+                                        final IconData icon;
+                                        final Color iconColor;
+                                        final String title;
+                                        final String subtitle;
+                                        if (isCancelled) {
+                                          icon = Icons.event_busy_rounded;
+                                          iconColor = AppColors.error;
+                                          title = 'Event Cancelled';
+                                          subtitle =
+                                              'This event was cancelled';
+                                        } else if (isEnded) {
+                                          icon = Icons.event_busy_rounded;
+                                          iconColor = AppColors.error;
+                                          title = 'Past';
+                                          subtitle = 'This event has ended';
+                                        } else if (used) {
+                                          icon = Icons.check_circle_rounded;
+                                          iconColor = AppColors.primary;
+                                          title = 'Ticket Used';
+                                          subtitle =
+                                              'This ticket has already been scanned';
+                                        } else {
+                                          icon = Icons.event_busy_rounded;
+                                          iconColor = AppColors.error;
+                                          title = 'Past';
+                                          subtitle =
+                                              'This event is no longer active';
+                                        }
+
+                                        return Container(
+                                          padding: const EdgeInsets.all(24),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius:
+                                                BorderRadius.circular(
+                                                    AppRadii.sm),
+                                          ),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(icon,
+                                                  size: 80, color: iconColor),
+                                              const SizedBox(height: 12),
+                                              Text(
+                                                title,
+                                                style: TextStyle(
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: iconColor,
+                                                ),
                                               ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              ticketData['used'] == true
-                                                  ? 'This ticket has already been scanned'
-                                                  : 'This event has ended',
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                color: Colors.grey,
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                subtitle,
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  color: Colors.grey,
+                                                ),
                                               ),
-                                            ),
-                                          ],
-                                        ),
-                                      )
+                                            ],
+                                          ),
+                                        );
+                                      })
                                     : qrData.isEmpty
                                         ? const SizedBox(
                                             height: 200,
                                             child: LoadingOverlay())
                                         : Container(
-                                            padding: const EdgeInsets.all(12),
+                                            padding:
+                                                const EdgeInsets.all(12),
                                             decoration: BoxDecoration(
                                               color: Colors.white,
-                                              borderRadius: BorderRadius.circular(
-                                                  AppRadii.sm),
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      AppRadii.sm),
                                             ),
                                             child:
                                                 QrImageView(data: qrData),
