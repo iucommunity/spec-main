@@ -33,6 +33,52 @@ class CreateEventPage extends StatefulWidget {
 
 class _CreateEventPageState extends State<CreateEventPage>
     with CreateEventPageMixin {
+  // Cached subscription handlers so we can unsubscribe in dispose. Typed as
+  // `dynamic` because Reown's event payload types are package-internal — we
+  // don't actually inspect the event, just react to it.
+  void Function(dynamic)? _onWalletConnect;
+  void Function(dynamic)? _onWalletDisconnect;
+
+  @override
+  void initState() {
+    super.initState();
+    // The wallet's true connection state lives on Reown's appKitModal session
+    // (it's the same modal whether the user connected from the billing page
+    // or from the inline button below). Subscribing to its connect /
+    // disconnect events lets this page react in real time when the user
+    // toggles their wallet on the billing page and navigates back.
+    final modal = ReownHelper().appKitModal;
+    _onWalletConnect = (_) {
+      if (!mounted) return;
+      // Mirror the address into AuthService so other screens that still
+      // read `meDetail.walletAddress` see the connection too.
+      AuthService.meDetail!.walletAddress =
+          ReownHelper().getWalletAddress() ?? '';
+      setState(() {});
+    };
+    _onWalletDisconnect = (_) {
+      if (!mounted) return;
+      AuthService.meDetail!.walletAddress = '';
+      setState(() {
+        // If USDC was selected as a payment option, drop it — it's no
+        // longer payable without a connected wallet.
+        if (supportUSDC) {
+          supportUSDC = false;
+          determinePayType();
+        }
+      });
+    };
+    modal.onModalConnect.subscribe(_onWalletConnect!);
+    modal.onModalDisconnect.subscribe(_onWalletDisconnect!);
+  }
+
+  /// Source of truth for "is the wallet currently connected?" — reads the
+  /// live Reown session instead of the cached `AuthService.meDetail.walletAddress`,
+  /// so connections made on the Billing page are immediately reflected here
+  /// without needing to reopen the create-event screen.
+  bool get _isWalletConnected =>
+      (ReownHelper().getWalletAddress() ?? '').isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -572,9 +618,12 @@ class _CreateEventPageState extends State<CreateEventPage>
                                               val == false) {
                                             return;
                                           }
-                                          if (AuthService
-                                                  .meDetail!.walletAddress !=
-                                              '') {
+                                          // Read the LIVE wallet state — not
+                                          // the stale cached AuthService
+                                          // value — so a wallet connected
+                                          // from the billing page is
+                                          // immediately accepted here.
+                                          if (_isWalletConnected) {
                                             setState(() {
                                               supportUSDC = val!;
                                               determinePayType();
@@ -591,7 +640,7 @@ class _CreateEventPageState extends State<CreateEventPage>
                                         ),
                                       ),
                                       const Spacer(),
-                                      AuthService.meDetail!.walletAddress != ''
+                                      _isWalletConnected
                                           ? const Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
@@ -836,6 +885,20 @@ class _CreateEventPageState extends State<CreateEventPage>
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    // Unsubscribe from Reown's wallet event stream so the page can be GC'd
+    // and we don't leak stale closures across navigations.
+    final modal = ReownHelper().appKitModal;
+    if (_onWalletConnect != null) {
+      modal.onModalConnect.unsubscribe(_onWalletConnect!);
+    }
+    if (_onWalletDisconnect != null) {
+      modal.onModalDisconnect.unsubscribe(_onWalletDisconnect!);
+    }
+    super.dispose();
   }
 }
 

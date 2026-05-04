@@ -175,14 +175,32 @@ const checkEventTime = onSchedule(
               (doc) => doc.data().user_id !== eventData.user_id,
           );
 
-          // Post-event: check attendance against min_attendance_percent
-          const usedTickets = attendeeTickets.filter((doc) => doc.data().used);
+          // Post-event: check attendance against min_attendance_percent.
+          //
+          // Formula (as agreed with product):
+          //     attendancePercent = 100 * totalVerifications / totalPurchases
+          // Where both numerator and denominator count PEOPLE (sum of the
+          // `quantity` field), not ticket docs — one purchase doc can cover
+          // multiple attendees (e.g. a group of 3 = one doc with quantity=3).
+          // Counting docs would mis-weight group purchases vs individual ones.
+          //
+          //   attendancePercent < min_attendance_percent  →  cancel
+          //   attendancePercent ≥ min_attendance_percent  →  finish
+          const totalPurchases = attendeeTickets.reduce(
+              (sum, doc) => sum + (doc.data().quantity || 0),
+              0,
+          );
+          const totalVerifications = attendeeTickets.reduce(
+              (sum, doc) =>
+                sum + (doc.data().used ? (doc.data().quantity || 0) : 0),
+              0,
+          );
           const minPercent = eventData.min_attendance_percent ?? 50;
-          const usedPercent = attendeeTickets.length > 0 ?
-              (usedTickets.length / attendeeTickets.length) * 100 :
+          const usedPercent = totalPurchases > 0 ?
+              (totalVerifications / totalPurchases) * 100 :
               0;
-          const isAttendanceMet = attendeeTickets.length > 0 &&
-              usedPercent >= minPercent;
+          const isAttendanceMet =
+              totalPurchases > 0 && usedPercent >= minPercent;
 
           if (isAttendanceMet) {
             // Finish in Firestore first, then attempt on-chain
