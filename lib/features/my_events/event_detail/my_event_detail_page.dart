@@ -27,6 +27,7 @@ import 'package:spectraven/design/widgets/glass_card.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/event_budget_widget.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/event_guest_widget.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/ticket_sales_widget.dart';
+import 'package:spectraven/features/my_events/event_detail/widgets/ticket_checkins_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:spectraven/features/my_events/event_detail/widgets/venue_dropdown.dart';
 import 'package:spectraven/features/video_feed/attached_videos.dart';
@@ -297,6 +298,14 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
               event.visibility == "private"
                   ? EventGuestWidget(event: event)
                   : TicketSalesWidget(event: event),
+
+            // ── QR Check-ins ──
+            // Sits right under the sales widget so the organizer can compare
+            // sold-vs-verified at a glance. Only meaningful for paid public
+            // events (private events use the EventGuestWidget instead, and
+            // free events have no purchases to verify).
+            if (event.payType != 'Free' && event.visibility != 'private')
+              TicketCheckInsWidget(event: event),
 
             // ── Event Videos (after ticket sales) ──
             _buildEventVideoSection(event),
