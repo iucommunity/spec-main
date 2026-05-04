@@ -5,6 +5,7 @@ const {
   STRIPE_SECRET_KEY,
   WALLET_ENCRYPTION_KEY,
   db,
+  admin,
 } = require("./common/firebase");
 const {getVirtualWalletSigner} = require("./services/wallet");
 const fs = require("fs");
