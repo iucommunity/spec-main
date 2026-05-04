@@ -49,6 +49,12 @@ class SSOButtons extends StatelessWidget {
             onPressed: () {
               onGoogleSignin(context);
             }),
+        const SizedBox(height: 12),
+        SSOButton(
+          buttonText: 'Continue with Apple',
+          iconAsset: 'assets/icons/apple.png',
+          onPressed: () => onAppleSignin(context),
+        ),
         // Container(
         //   width: double.infinity,
         //   margin: const EdgeInsets.symmetric(horizontal: 8),
@@ -163,15 +169,49 @@ class SSOButtons extends StatelessWidget {
     try {
       user = await AuthService.signInWithApple();
       AppHelper.setShowLoading(false);
+      // signInWithApple returns null when the user dismisses the sheet.
+      // Don't surface an error in that case — they just changed their mind.
       if (user != null) {
         final route = await AuthService.getPostLoginRoute();
         if (context.mounted) context.go(route);
+      }
+    } on FirebaseAuthException catch (e) {
+      AppHelper.setShowLoading(false);
+      // Apple flow can return these codes when the user cancels the sheet
+      // on iOS. Treat them as a no-op rather than an error.
+      const benignCodes = {
+        'canceled',
+        'cancelled',
+        'web-context-canceled',
+        'user-cancelled',
+      };
+      if (benignCodes.contains(e.code)) return;
+      debugPrint('Apple sign-in FirebaseAuthException: ${e.code} - ${e.message}');
+      if (context.mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: e.message ?? 'Failed to login with Apple',
+        );
+      }
+    } on PlatformException catch (e) {
+      AppHelper.setShowLoading(false);
+      // iOS returns these when the native sheet is dismissed.
+      if (e.code == '1001' || e.code == 'CANCELED') return;
+      debugPrint('Apple sign-in PlatformException: ${e.code} - ${e.message}');
+      if (context.mounted) {
+        AppHelper.showAlert(
+          context: context,
+          content: e.message ?? 'Apple Sign-In failed. Please try again.',
+        );
       }
     } catch (e) {
       AppHelper.setShowLoading(false);
       debugPrint('Apple sign-in error: $e');
       if (context.mounted) {
-        AppHelper.showAlert(context: context, content: 'Failed to login');
+        AppHelper.showAlert(
+          context: context,
+          content: 'Failed to login with Apple',
+        );
       }
     }
   }

@@ -357,7 +357,16 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     // a round number (e.g. 900 vs 900.0). Cast through `num?` and convert.
     final proposedPrice = (booking['proposed_price'] as num?)?.toDouble();
     final persons = (booking['persons'] as num?)?.toInt();
-    final vendorPayout = (booking['vendor_payout'] ?? 0).toDouble();
+    // Always compute the displayed payout from the price the vendor is
+    // ACTUALLY being asked to accept (proposed when present, list price
+    // otherwise). The stored `vendor_payout` field is only updated when
+    // the vendor accepts the request, so for pending requests it reflects
+    // the original list price — which is wrong when the customer
+    // counter-offered. Computing on the fly here gives the right number
+    // immediately, even on legacy bookings written before the backend fix.
+    const commissionRate = 0.05; // Mirrors COMMISSION_RATE in functions/src/vendor.js
+    final effectivePrice = proposedPrice ?? price;
+    final vendorPayout = effectivePrice * (1 - commissionRate);
     final status = booking['status'] ?? 'pending';
     final listingTitle = booking['listing_title'] ?? '';
 

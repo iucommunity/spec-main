@@ -7,12 +7,16 @@ class SSOButton extends StatelessWidget {
   final void Function()? onPressed;
   final bool isDoingAction;
   final bool isFullWidth;
+  /// Asset path for the leading icon. Defaults to the Google logo so existing
+  /// call sites keep working; Apple / Facebook callers pass their own asset.
+  final String iconAsset;
   const SSOButton({
     super.key,
     this.onPressed,
     this.isFullWidth = true,
     this.buttonText = "Continue",
     this.isDoingAction = false,
+    this.iconAsset = 'assets/icons/google.png',
   });
 
   @override
@@ -55,7 +59,7 @@ class SSOButton extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Image.asset(
-                          'assets/icons/google.png',
+                          iconAsset,
                           height: 20,
                           width: 20,
                         ),

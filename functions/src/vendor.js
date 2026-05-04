@@ -397,8 +397,18 @@ const createBooking = onCall(
 
       const uid = request.auth.uid;
       const price = request.data.price;
-      const commissionAmount = Math.round(price * COMMISSION_RATE * 100) / 100;
-      const vendorPayout = Math.round((price - commissionAmount) * 100) / 100;
+      const proposedPrice = request.data.proposed_price ?? null;
+      // The amount the vendor will actually receive (and the customer will
+      // actually be charged) is the proposed price when present, otherwise
+      // the list price. Persist commission/payout from THAT amount so the
+      // vendor's request screen shows the real number from the moment the
+      // request lands — instead of showing a list-price-based payout that
+      // only gets corrected on accept.
+      const effectivePrice = proposedPrice != null ? proposedPrice : price;
+      const commissionAmount =
+        Math.round(effectivePrice * COMMISSION_RATE * 100) / 100;
+      const vendorPayout =
+        Math.round((effectivePrice - commissionAmount) * 100) / 100;
 
       const bookingRef = await db.collection("bookings").add({
         vendor_id: request.data.vendor_id,
