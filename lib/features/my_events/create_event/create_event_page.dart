@@ -646,11 +646,10 @@ class _CreateEventPageState extends State<CreateEventPage>
                                     ),
                                     const SizedBox(height: 8),
                                     const Text(
-                                      'Set the minimum percentage of total ticket capacity that must be QR-verified '
-                                      'at the door for the event to run. A short while after the event start time, '
-                                      'if verified check-ins are below this percentage, the event is automatically '
-                                      'cancelled and all ticket holders are refunded. Purchasers who never check '
-                                      'in (no-shows) do NOT count toward the threshold.',
+                                      'Set the minimum percentage of ticket holders who must attend (QR verified) '
+                                      'for the event to be considered successful. If attendance falls below this '
+                                      'percentage after the event ends, it will be automatically cancelled '
+                                      'and all ticket holders will be refunded.',
                                       style: TextStyle(
                                         fontSize: 13,
                                         color: AppColors.textSecondary,
