@@ -207,7 +207,6 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
   logger.info("--------before processing");
   for (const result of refundResults) {
     const ticketData = result.ticket.data();
-    const total_price = ticketData.price * ticketData.quantity;
 
     if (result.refunded) {
       writes.push({type: "delete", ref: result.ticket.ref});

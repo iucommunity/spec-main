@@ -244,7 +244,9 @@ const StripeWebhook = onRequest(
                               `completed. Your charge has been fully refunded.`,
                             data: {event_id: eventId, charge_id: charge.id},
                           });
-                    } catch (_) {}
+                    } catch (notifyErr) {
+                      logger.error("Oversell notification failed:", notifyErr);
+                    }
                     break;
                   }
                 }
