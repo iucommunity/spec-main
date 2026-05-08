@@ -2,7 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/common/helpers/reown_helper.dart';
+// reown_helper import removed along with the blockchain layer.
 
 import 'package:spectraven/core/constants/ui_constants.dart';
 import 'package:spectraven/core/services/auth_service.dart';
@@ -17,7 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:reown_appkit/modal/pages/public/appkit_modal_main_wallets_page.dart';
+// reown_appkit page import removed along with the blockchain layer.
 import 'package:uuid/uuid.dart';
 
 class YeboAiMain extends StatefulWidget {
@@ -472,9 +472,10 @@ class _YeboAiMainState extends State<YeboAiMain> {
         AppHelper.showAccountOnboardingPage(context);
       }
     } else if (href == 'connect_wallet') {
-      await ReownHelper()
-          .appKitModal
-          .openModalView(const ReownAppKitModalMainWalletsPage());
+      // Wallet connect link removed — blockchain layer is gone.
+      AppHelper.showAlert(
+          context: context,
+          content: 'Wallet payments are no longer supported.');
     } else if (href.startsWith('event')) {
       // Navigator.pushNamed(context, MyRoutes.explorePurchaseTickets,
       //     arguments: {'event_id': href.split(':').last});

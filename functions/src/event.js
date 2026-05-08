@@ -1,6 +1,6 @@
 const {onCall, HttpsError} = require("firebase-functions/https");
 const {withAuth} = require("./common/middleware");
-const {PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY, db, admin} = require("./common/firebase");
+const {db, admin} = require("./common/firebase");
 const {handleCreateEvent} = require("./services/event");
 const {
   VenueNotFound,
@@ -14,13 +14,13 @@ const {Timestamp} = require("firebase-admin/firestore");
 const {logger} = require("firebase-functions");
 
 const createEvent = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY] /* enforceAppCheck: true */},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
+      // Blockchain layer removed — no platform-wallet/encryption secrets
+      // needed any more. Event creation is now a pure Firestore write.
       return handleCreateEvent({
         userId: request.auth.uid,
         eventData: request.data,
-        privateKey: PLATFORM_WALLET_PRIVATE_KEY.value(),
-        encryptionKey: WALLET_ENCRYPTION_KEY.value(),
       });
     }),
 );
@@ -172,7 +172,7 @@ const inviteGuest = onCall(
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
 const updateDateTime = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY] /* enforceAppCheck: true */},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       if (!request.auth) throw new UserNotAuthenticated();
       const {eventId, start, end} = request.data;
@@ -181,11 +181,13 @@ const updateDateTime = onCall(
       const eventData = eventDoc.data();
       if (
         eventData.user_id != request.auth.uid ||
-      eventData.visibility == "public" ||
       eventData.status != "editable"
       ) {
         throw new PermissionDenied();
       }
+      // Public events used to go through the on-chain `updateTimeDirect`
+      // path; with the blockchain layer removed, both private and public
+      // events update through this same Firestore-only function.
       // Block changes within 2 days of event start
       if (eventData.start && eventData.start.toMillis() - Date.now() < TWO_DAYS_MS) {
         throw new HttpsError("failed-precondition", "Cannot change the date within 2 days of the event start.");
@@ -213,7 +215,9 @@ const cancelPrivateEvent = onCall(
       if (event.user_id != request.auth.uid || event.status != "editable") {
         throw new PermissionDenied();
       }
-      await eventDoc.ref.update("status", "cancelled");
+      // Use object-form update — positional `update("field", value)` is a
+      // legacy quirk that varies between Admin SDK versions.
+      await eventDoc.ref.update({status: "cancelled"});
     }),
 );
 const getEventAttendees = onCall(

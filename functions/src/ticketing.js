@@ -3,8 +3,6 @@ const {withAuth} = require("./common/middleware");
 const {
   db,
   STRIPE_SECRET_KEY,
-  PLATFORM_WALLET_PRIVATE_KEY,
-  WALLET_ENCRYPTION_KEY,
   admin,
 } = require("./common/firebase");
 const {
@@ -13,14 +11,12 @@ const {
   InvalidArgumentError,
   NotPublicEvent,
 } = require("./common/errors");
-const {ensureVirtualWallet} = require("./services/wallet");
 const {Stripe} = require("stripe");
 
-const fs = require("fs");
-const {ethers} = require("ethers");
 const {logger} = require("firebase-functions");
+
 const createPaymentIntent = onCall(
-    {secrets: [STRIPE_SECRET_KEY, WALLET_ENCRYPTION_KEY] /* enforceAppCheck: true */},
+    {secrets: [STRIPE_SECRET_KEY] /* enforceAppCheck: true */},
 
     withAuth(async (request) => {
       const {eventId, ticketId, quantity, newDocId} = request.data;
@@ -53,13 +49,9 @@ const createPaymentIntent = onCall(
         throw new HttpsError("invalid-argument", "Invalid document ID");
       }
 
-      // Check ticket won't exceed remaining supply
       const ticketType = eventData.tickets[tid];
-      if (qty > ticketType.quantity) {
-        throw new HttpsError("resource-exhausted", "Not enough tickets available");
-      }
 
-      if (eventData.visibility == "private" || eventData.pay_type == "USDC") {
+      if (eventData.visibility == "private") {
         throw new HttpsError("invalid-argument");
       }
 
@@ -67,39 +59,65 @@ const createPaymentIntent = onCall(
         throw new HttpsError("failed-precondition", "Event is not active");
       }
 
-      // ✅ FIX #8: Verify blockchain status matches Firestore status
-      if (eventData.contract_address) {
-        try {
-          const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-          const ABI = JSON.parse(
-              fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
-          ).abi;
-          const contract = new ethers.Contract(
-              eventData.contract_address,
-              ABI,
-              provider,
-          );
-          const blockchainStatus = await contract.status();
-          // EventStatus.NOT_STARTED = 0
-          // ✅ FIX #28: ethers.js v6 returns BigInt for uint8 enums - convert to Number for comparison
-          if (Number(blockchainStatus) !== 0) {
-            logger.warn(
-                `Status mismatch for event ${eventId}: Firestore=editable, Blockchain=${blockchainStatus}`,
-            );
-            throw new HttpsError(
-                "failed-precondition",
-                "Event status changed. Please refresh and try again.",
-            );
-          }
-        } catch (e) {
-          if (e instanceof HttpsError) throw e;
-          // Don't fail - blockchain check is optional safety
+      // ─────────────────────────────────────────────────────────────
+      // OVERSELLING GUARD
+      // ─────────────────────────────────────────────────────────────
+      // The smart contract used to atomically decrement `ticket.remaining`
+      // on purchase. With the chain removed, we enforce remaining supply
+      // here in Firestore: capacity − sold − reserved. There's still a
+      // small race window between this read and the PaymentIntent
+      // creation, but the StripeWebhook re-checks the same invariant
+      // before writing the ticket doc, so any over-sell that slips
+      // through gets refunded by the webhook.
+      const [soldAgg, reservedAgg] = await Promise.all([
+        db
+            .collectionGroup("tickets")
+            .where("event.id", "==", eventId)
+            .where("ticket_id", "==", tid.toString())
+            .aggregate({sum: admin.firestore.AggregateField.sum("quantity")})
+            .get(),
+        db
+            .collection("events")
+            .doc(eventId)
+            .collection("reservations")
+            .where("ticket_id", "==", tid)
+            .where("status", "==", "active")
+            .where("expires_at", ">", admin.firestore.Timestamp.now())
+            .aggregate({sum: admin.firestore.AggregateField.sum("quantity")})
+            .get(),
+      ]);
+      const sold = soldAgg.data().sum || 0;
+      // Subtract THIS user's own active reservation from the reserved
+      // count — otherwise their own pre-checkout hold would block them
+      // from completing the very purchase that hold was for.
+      const myReservation = await db
+          .collection("events")
+          .doc(eventId)
+          .collection("reservations")
+          .doc(request.auth.uid)
+          .get();
+      let reserved = reservedAgg.data().sum || 0;
+      if (myReservation.exists) {
+        const r = myReservation.data();
+        if (r.status === "active" &&
+            r.ticket_id === tid &&
+            r.expires_at?.toMillis() > Date.now()) {
+          reserved -= (r.quantity || 0);
         }
       }
+      const remaining = (ticketType.quantity || 0) - sold - Math.max(reserved, 0);
+      if (remaining < qty) {
+        throw new HttpsError(
+            "resource-exhausted",
+            remaining <= 0
+              ? "This ticket type is sold out"
+              : `Only ${remaining} ticket${remaining === 1 ? "" : "s"} left`,
+        );
+      }
 
-      const walletAddress = await ensureVirtualWallet(
-          request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
-      );
+      // Blockchain layer removed: USDC payment + on-chain status checks +
+      // virtual-wallet provisioning are gone. Tickets are now Stripe + Firestore
+      // only, so we proceed straight to the Stripe customer/PaymentIntent setup.
 
       const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
         apiVersion: "2024-06-20",
@@ -109,9 +127,14 @@ const createPaymentIntent = onCall(
       });
       let customer;
       if (searchResult.data.length == 0) {
-        customer = await stripe.customers.create({
-          email: request.auth.token.email,
-        });
+        // Idempotency keyed by uid: if two devices kick off checkout in
+        // parallel (Stripe's search index is eventually consistent so
+        // they could both miss the existing customer), this guarantees a
+        // single customer record per user instead of duplicates.
+        customer = await stripe.customers.create(
+            {email: request.auth.token.email},
+            {idempotencyKey: `customer_${request.auth.uid}`},
+        );
       } else customer = searchResult.data[0];
       const ephemeralKey = await stripe.ephemeralKeys.create(
           {customer: customer.id},
@@ -141,6 +164,7 @@ const createPaymentIntent = onCall(
       }
 
       // ✅ FIX #13: Validate all metadata before creating payment intent (prevent injection)
+      // contractAddress / walletAddress dropped along with the blockchain layer.
       const metadata = {
         type: "purchase",
         userId: request.auth.uid,
@@ -148,8 +172,6 @@ const createPaymentIntent = onCall(
         subtotal: subtotal.toFixed(2),
         serviceFee: serviceFee.toFixed(2),
         stripeFee: stripeFee.toFixed(2),
-        contractAddress: eventData.contract_address,
-        walletAddress: walletAddress,
         ticketId: tid.toString(),
         quantity: qty.toString(),
         eventId,
@@ -184,7 +206,7 @@ const createPaymentIntent = onCall(
 
 const refundTicket = onCall(
     {
-      secrets: [STRIPE_SECRET_KEY, PLATFORM_WALLET_PRIVATE_KEY],
+      secrets: [STRIPE_SECRET_KEY],
       // enforceAppCheck: true,
     },
     withAuth(async (request) => {
@@ -199,40 +221,23 @@ const refundTicket = onCall(
         throw new HttpsError("not-found", "Ticket not found");
       }
       const ticketData = ticketDoc.data();
-      // ✅ FIX #11: Validate ticket status before refund
+      // Validate ticket status before refund
       if (!ticketData.is_fiat || ticketData.used) {
         throw new InvalidArgumentError();
       }
-      // ✅ FIX #11: Check refund_status to prevent double-refund race condition
+      // Check refund_status to prevent double-refund race condition
       if (ticketData.refund_status && ticketData.refund_status !== "failed") {
         throw new HttpsError("failed-precondition", "Ticket refund already in progress or completed");
       }
-      // ✅ FIX #11: Validate ticket has required fields before processing
-      if (!ticketData.charge_id || !ticketData.actual_amount || !ticketData.wallet_address) {
+      // Validate ticket has the Stripe fields we need to refund.
+      // (wallet_address was previously required for the on-chain burn — no
+      // longer needed since the chain layer is gone.)
+      if (!ticketData.charge_id || !ticketData.actual_amount) {
         throw new HttpsError("failed-precondition", "Ticket data incomplete. Cannot refund.");
       }
-      let contract;
+
       try {
-        const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-        const relayerWallet = new ethers.Wallet(
-            PLATFORM_WALLET_PRIVATE_KEY.value(),
-            provider,
-        );
-        const ABI = JSON.parse(
-            fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
-        ).abi;
-        contract = new ethers.Contract(
-            ticketData.contract_address,
-            ABI,
-            relayerWallet,
-        );
-      } catch (e) {
-        logger.error("Failed to initialize blockchain connection:", e);
-        throw new HttpsError("unavailable",
-            "Blockchain service unavailable. Please try again later.");
-      }
-      try {
-        // ✅ FIX #11: Use transaction to atomically check and mark as pending (prevents race conditions)
+        // Use transaction to atomically check and mark as pending (prevents race conditions)
         const refundStarted = await db.runTransaction(async (transaction) => {
           const freshTicketDoc = await transaction.get(ticketDoc.ref);
           if (!freshTicketDoc.exists) {
@@ -250,7 +255,7 @@ const refundTicket = onCall(
           throw new HttpsError("failed-precondition", "Refund already in progress");
         }
 
-        // ✅ FIX #11: Validate charge amount matches before refunding (prevent Stripe mismatch)
+        // Validate charge amount matches before refunding (prevent Stripe mismatch)
         const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
           apiVersion: "2024-06-20",
         });
@@ -260,15 +265,9 @@ const refundTicket = onCall(
           throw new HttpsError("failed-precondition", "Charge amount mismatch with records");
         }
 
-        // Blockchain refund first — on-chain state is the source of truth
-        const tx = await contract.refundTicketsFiat(
-            ticketData.wallet_address,
-            ticketData.ticket_id,
-            ticketData.quantity,
-        );
-        await tx.wait();
-
-        // Stripe refund after blockchain succeeds
+        // Stripe refund — used to be preceded by an on-chain burn. Now that
+        // tickets are pure Firestore docs, the Stripe refund + ticket-doc
+        // delete is the whole story.
         const refund = await stripe.refunds.create({
           charge: ticketData.charge_id,
           amount: ticketData.actual_amount,
@@ -289,7 +288,6 @@ const refundTicket = onCall(
               },
               type: "refund",
               refund_id: refund.id,
-              transaction_hash: tx.hash,
               quantity: ticketData.quantity,
               price: ticketData.price,
               actual_amount: ticketData.actual_amount ?? 0,
@@ -348,8 +346,14 @@ const refundTicket = onCall(
     }),
 );
 
+// Reservation hold is now a pure Firestore record. It exists so a buyer who
+// starts checkout can briefly hold their requested quantity against the
+// event's remaining supply while Stripe confirms payment. The
+// `releaseOrphanedReservations` scheduled job sweeps stale reservations.
+const RESERVATION_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
 const reserveTicket = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY] /* enforceAppCheck: true */},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {eventId, ticketId, quantity} = request.data;
 
@@ -377,119 +381,95 @@ const reserveTicket = onCall(
         throw new HttpsError("invalid-argument", "Invalid ticket type");
       }
 
-      const walletAddress = await ensureVirtualWallet(
-          request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
-      );
+      const ticketType = eventData.tickets[tid];
 
-      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-      const relayerWallet = new ethers.Wallet(
-          PLATFORM_WALLET_PRIVATE_KEY.value(),
-          provider,
-      );
-      const ABI = JSON.parse(
-          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
-      ).abi;
-      const contract = new ethers.Contract(
-          eventData.contract_address,
-          ABI,
-          relayerWallet,
-      );
-      // ✅ FIX #6: Record reservation in Firestore with status tracking
+      // Same overselling guard as createPaymentIntent — make sure there's
+      // actually room before holding a seat. Excludes this user's own
+      // existing (overwriting) reservation from the reserved count.
+      const [soldAgg, reservedAgg] = await Promise.all([
+        db
+            .collectionGroup("tickets")
+            .where("event.id", "==", eventId)
+            .where("ticket_id", "==", tid.toString())
+            .aggregate({sum: admin.firestore.AggregateField.sum("quantity")})
+            .get(),
+        db
+            .collection("events")
+            .doc(eventId)
+            .collection("reservations")
+            .where("ticket_id", "==", tid)
+            .where("status", "==", "active")
+            .where("expires_at", ">", admin.firestore.Timestamp.now())
+            .aggregate({sum: admin.firestore.AggregateField.sum("quantity")})
+            .get(),
+      ]);
+      const sold = soldAgg.data().sum || 0;
+      const myExisting = await db
+          .collection("events")
+          .doc(eventId)
+          .collection("reservations")
+          .doc(request.auth.uid)
+          .get();
+      let reserved = reservedAgg.data().sum || 0;
+      if (myExisting.exists) {
+        const r = myExisting.data();
+        if (r.status === "active" &&
+            r.ticket_id === tid &&
+            r.expires_at?.toMillis() > Date.now()) {
+          reserved -= (r.quantity || 0);
+        }
+      }
+      const remaining = (ticketType.quantity || 0) - sold - Math.max(reserved, 0);
+      if (remaining < qty) {
+        throw new HttpsError(
+            "resource-exhausted",
+            remaining <= 0
+              ? "This ticket type is sold out"
+              : `Only ${remaining} ticket${remaining === 1 ? "" : "s"} left`,
+        );
+      }
+
       const reservationRef = db
           .collection("events")
           .doc(eventId)
           .collection("reservations")
           .doc(request.auth.uid);
 
-      try {
-        // Record pending reservation FIRST (Firestore first, blockchain second)
-        await reservationRef.set({
-          user_id: request.auth.uid,
-          ticket_id: tid,
-          quantity: qty,
-          status: "pending_blockchain",  // ✅ Mark as pending blockchain confirmation
-          created_at: admin.firestore.FieldValue.serverTimestamp(),
-        });
+      const now = admin.firestore.Timestamp.now();
+      const expiresAt = admin.firestore.Timestamp.fromMillis(
+          now.toMillis() + RESERVATION_TTL_MS,
+      );
 
-        // ✅ FIX #19: Re-verify event status hasn't changed before blockchain call
-        const eventDocFresh = await db.collection("events").doc(eventId).get();
-        if (!eventDocFresh.exists) {
-          throw new HttpsError("not-found", "Event no longer exists");
-        }
-        const eventDataFresh = eventDocFresh.data();
-        if (eventDataFresh.status !== "editable") {
-          throw new HttpsError("failed-precondition", "Event status changed. Cannot reserve.");
-        }
+      await reservationRef.set({
+        user_id: request.auth.uid,
+        ticket_id: tid,
+        quantity: qty,
+        status: "active",
+        created_at: now,
+        expires_at: expiresAt,
+      });
 
-        // Then call blockchain
-        const tx = await contract.reserveTicket(
-            walletAddress,
-            tid,
-            qty,
-        );
-        await tx.wait();
-
-        // ✅ Mark as confirmed after blockchain succeeds
-        await reservationRef.update({
-          status: "confirmed_blockchain",
-          blockchain_tx: tx.hash,
-          confirmed_at: admin.firestore.FieldValue.serverTimestamp(),
-        });
-
-        return {success: true, reserved: true};
-      } catch (e) {
-        logger.error("Reservation failed:", e);
-
-        // ✅ Mark as failed in Firestore if blockchain fails
-        try {
-          await reservationRef.update({
-            status: "failed_blockchain",
-            error: e.reason ?? e.message,
-            failed_at: admin.firestore.FieldValue.serverTimestamp(),
-          });
-        } catch (firestoreErr) {
-          logger.error("Failed to update reservation status:", firestoreErr);
-        }
-
-        throw new HttpsError("aborted", e.reason ?? "Failed to reserve");
-      }
+      return {success: true, reserved: true};
     }),
 );
+
 const releaseReservedTicket = onCall(
-    {secrets: [PLATFORM_WALLET_PRIVATE_KEY, WALLET_ENCRYPTION_KEY] /* enforceAppCheck: true */},
+    {/* enforceAppCheck: true */},
     withAuth(async (request) => {
       const {eventId} = request.data;
-      const eventDoc = await admin
-          .firestore()
+      // Pure Firestore release — flips the reservation doc to "released" so
+      // it doesn't count against remaining supply any more.
+      const reservationRef = db
           .collection("events")
           .doc(eventId)
-          .get();
-      if (!eventDoc.exists) throw new EventNotFound();
-      const eventData = eventDoc.data();
-      const walletAddress = await ensureVirtualWallet(
-          request.auth.uid, WALLET_ENCRYPTION_KEY.value(),
-      );
-      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-      const relayerWallet = new ethers.Wallet(
-          PLATFORM_WALLET_PRIVATE_KEY.value(),
-          provider,
-      );
-      const ABI = JSON.parse(
-          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
-      ).abi;
-      const contract = new ethers.Contract(
-          eventData.contract_address,
-          ABI,
-          relayerWallet,
-      );
-
-      try {
-        const tx = await contract.releaseReserved(walletAddress);
-        await tx.wait();
-      } catch (e) {
-        logger.error("Failed to release reservation:", e);
-        throw new HttpsError("aborted", e.reason ?? "Failed to release reservation");
-      }
+          .collection("reservations")
+          .doc(request.auth.uid);
+      const snap = await reservationRef.get();
+      if (!snap.exists) return;
+      await reservationRef.update({
+        status: "released",
+        released_at: admin.firestore.FieldValue.serverTimestamp(),
+      });
     }),
 );
 const chargeTip = onCall(
@@ -602,6 +582,27 @@ const verifyTicketQR = onCall(
           throw new HttpsError("invalid-argument", "Invalid QR code");
         }
       }
+      // Authorize the caller. Two legitimate flows reach this function:
+      //   1. Offline events — the event organizer scans the attendee's QR
+      //      at the door (caller is the organizer).
+      //   2. Online events — the ticket holder self-verifies before
+      //      joining the live stream (caller IS the ticket owner from
+      //      the JWT payload).
+      // Anyone else with a leaked QR is rejected here; they could no
+      // longer race the legit user to mark the ticket "used" themselves.
+      const eventDoc = await db.collection("events").doc(eventId).get();
+      if (!eventDoc.exists) {
+        throw new HttpsError("not-found", "Event does not exist");
+      }
+      const isOrganizer = eventDoc.data().user_id === req.auth.uid;
+      const isTicketOwner = userId === req.auth.uid;
+      if (!isOrganizer && !isTicketOwner) {
+        throw new HttpsError(
+            "permission-denied",
+            "Only the event organizer or the ticket owner can verify this ticket",
+        );
+      }
+
       // Use a Firestore transaction to prevent double-scan race condition
       const ticketRef = db
           .collection("users")

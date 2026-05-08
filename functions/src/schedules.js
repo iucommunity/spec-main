@@ -1,11 +1,8 @@
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {
-  PLATFORM_WALLET_PRIVATE_KEY,
   STRIPE_SECRET_KEY,
   db,
 } = require("./common/firebase");
-const fs = require("fs");
-const {ethers} = require("ethers");
 const {Timestamp, FieldValue} = require("firebase-admin/firestore");
 const {Stripe} = require("stripe");
 const pLimit = require("@common.js/p-limit");
@@ -85,7 +82,7 @@ const checkEventTime = onSchedule(
       schedule: "every 2 minutes",
       timeoutSeconds: 540,
       memory: "1GiB",
-      secrets: [PLATFORM_WALLET_PRIVATE_KEY, STRIPE_SECRET_KEY],
+      secrets: [STRIPE_SECRET_KEY],
     },
     async (event) => {
       const now = Timestamp.now();
@@ -115,18 +112,12 @@ const checkEventTime = onSchedule(
       const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
         apiVersion: "2024-06-20",
       });
-      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-      const relayerWallet = new ethers.Wallet(
-          PLATFORM_WALLET_PRIVATE_KEY.value(),
-          provider,
-      );
-      const ABI = JSON.parse(
-          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
-      ).abi;
       const limit = pLimit.default(10);
 
-      // Process events one at a time to avoid on-chain nonce collisions.
-      // Stripe transfers within each event stay concurrent via pLimit.
+      // Process events one at a time. (Used to be sequential to avoid
+      // on-chain nonce collisions; that constraint is gone with the chain
+      // removed, but the simple sequential loop is still fine for the
+      // current volume.)
       for (const eventDoc of snapshot.docs) {
         const eventData = eventDoc.data();
         const eventId = eventDoc.id;
@@ -158,12 +149,7 @@ const checkEventTime = onSchedule(
             continue;
           }
 
-          const contract = new ethers.Contract(
-              eventData.contract_address,
-              ABI,
-              relayerWallet,
-          );
-
+          // Blockchain layer removed — no per-event contract handle needed.
           const ticketsSnap = await db
               .collectionGroup("tickets")
               .where("event.id", "==", eventId)
@@ -203,16 +189,10 @@ const checkEventTime = onSchedule(
               totalPurchases > 0 && usedPercent >= minPercent;
 
           if (isAttendanceMet) {
-            // Finish in Firestore first, then attempt on-chain
+            // Mark finished in Firestore. Used to be followed by an
+            // on-chain finishEvent + USDC payout; with the chain removed,
+            // payouts now run purely through Stripe transfers below.
             await eventDoc.ref.update({status: "finished"});
-
-            // On-chain finishEvent — sequential, no nonce collision
-            try {
-              const tx = await contract.finishEvent();
-              await tx.wait();
-            } catch (error) {
-              logger.error("finishEvent on-chain failed", eventId, error);
-            }
 
             // Prepare user and ticket data
             const userRef = db.collection("users").doc(eventData.user_id);
@@ -255,16 +235,11 @@ const checkEventTime = onSchedule(
               });
             }
 
-            // Calculate amounts for transaction record
+            // Calculate amounts for transaction record (Stripe-only now —
+            // USDC tickets no longer exist).
             const fiatAmount = releaseResults
                 .filter((r) => r.success)
                 .reduce((sum, r) => sum + r.amount, 0);
-            const usdcAmount = tickets
-                .filter((doc) => !doc.data().is_fiat)
-                .reduce(
-                    (sum, doc) => sum + doc.data().price * doc.data().quantity,
-                    0,
-                );
 
             // Prepare and commit batched writes
             const batch = db.batch();
@@ -278,7 +253,7 @@ const checkEventTime = onSchedule(
             });
 
             // Only write transaction record if there are actual earnings
-            if (fiatAmount > 0 || usdcAmount > 0) {
+            if (fiatAmount > 0) {
               const transactionRef = userRef.collection("transactions").doc();
               batch.set(transactionRef, {
                 created_at: FieldValue.serverTimestamp(),
@@ -287,7 +262,6 @@ const checkEventTime = onSchedule(
                   name: eventData.name,
                 },
                 type: "fund",
-                usdc_amount: usdcAmount,
                 fiat_amount: fiatAmount,
               });
             }
@@ -303,23 +277,16 @@ const checkEventTime = onSchedule(
                   event_id: eventId,
                   event_name: eventData.name,
                   fiat_amount: fiatAmount,
-                  usdc_amount: usdcAmount,
                 },
             );
           } else {
-            // Cancel in Firestore first, then attempt on-chain
+            // Cancel in Firestore — used to also call on-chain cancelEvent
+            // and burn USDC ticket NFTs. With the chain gone, the Firestore
+            // update plus the Stripe refund pass below is the whole story.
             await eventDoc.ref.update({
               status: "cancelled",
               cancel_reason: "low_attendance",
             });
-
-            // On-chain cancelEvent — sequential, no nonce collision
-            try {
-              const tx = await contract.cancelEvent();
-              await tx.wait();
-            } catch (e) {
-              logger.error("cancelEvent on-chain failed", eventDoc.id, e);
-            }
 
             // Refund fiat ticket holders in chunks of 10
             const fiatTickets = tickets.filter((doc) => doc.data().is_fiat);
@@ -728,53 +695,37 @@ const retryFailedRefunds = onSchedule(
     },
 );
 
+// Sweeper for stale Firestore reservations. Used to also call the smart
+// contract's `releaseReserved` to free the on-chain hold; with the chain
+// removed, the only state to clean up is the Firestore doc itself.
+//
+// Drives off `expires_at` so the sweeper matches whatever TTL
+// `reserveTicket` wrote (currently 30 min). Anything still flagged
+// `active` past its own expiry timestamp is moved to `expired`.
 const releaseOrphanedReservations = onSchedule(
     {
-      schedule: "every 10 minutes",
-      secrets: [PLATFORM_WALLET_PRIVATE_KEY],
+      schedule: "every 5 minutes",
     },
     async () => {
-      // Find events that have reservations older than 15 minutes
-      const fifteenMinAgo = Timestamp.fromDate(
-          new Date(Date.now() - 15 * 60 * 1000),
-      );
+      const now = Timestamp.now();
 
-      const staleReservations = await db
+      const stale = await db
           .collectionGroup("reservations")
-          .where("reserved_at", "<", fifteenMinAgo)
-          .limit(50)
+          .where("status", "==", "active")
+          .where("expires_at", "<", now)
+          .limit(200)
           .get();
+      if (stale.empty) return;
 
-      if (staleReservations.empty) return;
-
-      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-      const relayerWallet = new ethers.Wallet(
-          PLATFORM_WALLET_PRIVATE_KEY.value(),
-          provider,
-      );
-      const ABI = JSON.parse(
-          fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
-      ).abi;
-
-      // Process reservations one at a time to avoid nonce collisions
-      for (const resDoc of staleReservations.docs) {
-        const resData = resDoc.data();
-        try {
-          const contract = new ethers.Contract(
-              resData.contract_address,
-              ABI,
-              relayerWallet,
-          );
-          const tx = await contract.releaseReserved(resData.wallet_address);
-          await tx.wait();
-          await resDoc.ref.delete();
-          logger.info(`Released orphaned reservation ${resDoc.id}`);
-        } catch (e) {
-          logger.error(`Failed to release reservation ${resDoc.id}:`, e);
-          // Delete the doc anyway if the on-chain call fails (reservation may already be released)
-          await resDoc.ref.delete();
-        }
+      const batch = db.batch();
+      for (const resDoc of stale.docs) {
+        batch.update(resDoc.ref, {
+          status: "expired",
+          expired_at: FieldValue.serverTimestamp(),
+        });
       }
+      await batch.commit();
+      logger.info(`Marked ${stale.size} stale reservations as expired`);
     },
 );
 

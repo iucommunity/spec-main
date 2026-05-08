@@ -7,7 +7,6 @@ import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/algolia_search_client.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
 import 'package:spectraven/common/helpers/hits_page.dart';
-import 'package:spectraven/common/helpers/reown_helper.dart';
 
 import 'package:spectraven/common/widgets/no_data_widget.dart';
 import 'package:spectraven/core/models/user_model.dart';
@@ -68,7 +67,7 @@ class _MyEventsPageState extends State<MyEventsPage>
             context: context, content: 'Failed to get user info');
       });
     });
-    ReownHelper().initializeAppKit(context);
+    // ReownHelper().initializeAppKit removed — wallet integration is gone.
   }
 
   Future<void> _onSearchEvents(int pageKey) async {
@@ -121,7 +120,7 @@ class _MyEventsPageState extends State<MyEventsPage>
   @override
   void dispose() {
     _tabController.dispose();
-    ReownHelper().dispose();
+    // ReownHelper().dispose() removed — wallet integration is gone.
     super.dispose();
   }
 

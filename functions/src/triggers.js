@@ -268,11 +268,10 @@ const onTicketCreated = onDocumentCreated(
         await eventRef.update(eventUpdates);
       }
 
-      // Deterministic ID using transaction_hash ensures exactly ONE notification
-      // per purchase, even when both webhooks create separate ticket docs.
-      // Using transaction_hash (not eventId+buyerId) so repeat purchases
-      // by the same user each get their own notification.
-      const notifDocId = `ticket_purchase_${ticketData.transaction_hash}`;
+      // One notification per ticket doc. The ticket doc id is unique per
+      // purchase (charge_id-derived), so repeat purchases by the same user
+      // get distinct notifications.
+      const notifDocId = `ticket_purchase_${e.params.ticketId}`;
       await db
           .collection("users")
           .doc(eventData.user_id)
@@ -1205,7 +1204,8 @@ const retryFailedWebhooks = functions.pubsub
               continue;
             }
 
-            // Attempt to create ticket document
+            // Attempt to create ticket document. (contract_address /
+            // wallet_address fields dropped along with the blockchain layer.)
             await db
                 .collection("users")
                 .doc(metadata.userId)
@@ -1213,8 +1213,6 @@ const retryFailedWebhooks = functions.pubsub
                 .doc(metadata.docId)
                 .set({
                   user_id: metadata.userId,
-                  contract_address: metadata.contractAddress,
-                  wallet_address: metadata.walletAddress,
                   event: {
                     id: metadata.eventId,
                   },
@@ -1250,32 +1248,8 @@ const retryFailedWebhooks = functions.pubsub
       }
     });
 
-// ✅ FIX #25: Clean up expired nonce reservations every minute to prevent accumulation
-const cleanupExpiredNonces = functions.pubsub
-    .schedule("every 1 minutes")
-    .onRun(async (context) => {
-      try {
-        const now = admin.firestore.Timestamp.now();
-        const snapshot = await db.collection("nonce_reservations")
-            .where("expiresAt", "<", now)
-            .get();
-
-        if (snapshot.empty) {
-          logger.info("No expired nonce reservations to clean up");
-          return;
-        }
-
-        const batch = db.batch();
-        snapshot.docs.forEach((doc) => {
-          batch.delete(doc.ref);
-        });
-
-        await batch.commit();
-        logger.info(`Cleaned up ${snapshot.size} expired nonce reservations`);
-      } catch (error) {
-        logger.error("Error in cleanupExpiredNonces:", error);
-      }
-    });
+// cleanupExpiredNonces removed along with the blockchain meta-transaction
+// layer. The `nonce_reservations` collection no longer exists.
 
 module.exports = {
   onUserSignup,
@@ -1295,5 +1269,4 @@ module.exports = {
   onCateringReviewed,
   onDecorationReviewed,
   retryFailedWebhooks,
-  cleanupExpiredNonces,  // ✅ FIX #25: Cleanup task for nonce reservations
 };

@@ -103,16 +103,19 @@ class _ViewTransactionHistoryState extends State<ViewTransactionHistory> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // USDC branches dropped — every transaction is
+                          // now Stripe (USD). Legacy USDC fields are still
+                          // read on the "fund" line for old data.
                           Text(
                             type == 'refund'
-                                ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${amount.toStringAsFixed(2)}USDC"}) for $eventName has been successfully initiated.'
+                                ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${NumberFormat.compactSimpleCurrency(name: 'USD').format(amount)}) for $eventName has been successfully initiated.'
                                 : type == 'refund-fail'
-                                    ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${amount.toStringAsFixed(2)}USDC"}) for $eventName has failed.'
+                                    ? 'Refund of $quantity ticket${quantity == 1 ? '' : 's'} (${NumberFormat.compactSimpleCurrency(name: 'USD').format(amount)}) for $eventName has failed.'
                                     : type == 'purchase'
-                                        ? 'Purchased $quantity ticket${quantity == 1 ? '' : 's'} (${transaction['is_fiat'] == true ? NumberFormat.compactSimpleCurrency(name: 'USD').format(amount) : "${amount.toStringAsFixed(2)}USDC"}) for $eventName'
+                                        ? 'Purchased $quantity ticket${quantity == 1 ? '' : 's'} (${NumberFormat.compactSimpleCurrency(name: 'USD').format(amount)}) for $eventName'
                                         : type == 'booking_refund'
                                             ? 'Booking refund of ${NumberFormat.compactSimpleCurrency(name: 'USD').format(amount)} for ${transaction['listing_title'] ?? 'service'}. $eventName was cancelled.'
-                                            : 'Received fund for $eventName.\n${((transaction['usdc_amount'] ?? 0) as num).toStringAsFixed(2)}USDC\n${NumberFormat.compactSimpleCurrency(name: 'USD').format(((transaction['fiat_amount'] ?? 0) as num) / 100)}',
+                                            : 'Received fund for $eventName.\n${NumberFormat.compactSimpleCurrency(name: 'USD').format(((transaction['fiat_amount'] ?? 0) as num) / 100)}',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w400,

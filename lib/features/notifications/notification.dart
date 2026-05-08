@@ -359,9 +359,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
       return 'Free';
     }
     final price = (tickets.first as Map<String, dynamic>)['price'] ?? 0;
-    if (payType == 'USDC') {
-      return '${price.toStringAsFixed(0)} USDC';
-    }
+    // USDC branch dropped along with the blockchain layer — paid events
+    // are Stripe (USD) only.
     return '\$${(price as num).toStringAsFixed(2)}';
   }
 

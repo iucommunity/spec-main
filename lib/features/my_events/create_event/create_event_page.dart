@@ -7,7 +7,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:reown_appkit/modal/pages/public/appkit_modal_main_wallets_page.dart';
+// reown_appkit page import removed along with the blockchain layer.
 import 'package:easy_localization/easy_localization.dart';
 import 'package:omni_datetime_picker/omni_datetime_picker.dart';
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
@@ -15,7 +15,6 @@ import 'package:spectraven/common/components/new/datetime_range.dart';
 import 'package:spectraven/common/components/new/my_button.dart';
 import 'package:spectraven/common/components/new/my_input.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/common/helpers/reown_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/core/services/event_service.dart';
 import 'package:spectraven/core/models/event_model.dart';
@@ -33,51 +32,8 @@ class CreateEventPage extends StatefulWidget {
 
 class _CreateEventPageState extends State<CreateEventPage>
     with CreateEventPageMixin {
-  // Cached subscription handlers so we can unsubscribe in dispose. Typed as
-  // `dynamic` because Reown's event payload types are package-internal — we
-  // don't actually inspect the event, just react to it.
-  void Function(dynamic)? _onWalletConnect;
-  void Function(dynamic)? _onWalletDisconnect;
-
-  @override
-  void initState() {
-    super.initState();
-    // The wallet's true connection state lives on Reown's appKitModal session
-    // (it's the same modal whether the user connected from the billing page
-    // or from the inline button below). Subscribing to its connect /
-    // disconnect events lets this page react in real time when the user
-    // toggles their wallet on the billing page and navigates back.
-    final modal = ReownHelper().appKitModal;
-    _onWalletConnect = (_) {
-      if (!mounted) return;
-      // Mirror the address into AuthService so other screens that still
-      // read `meDetail.walletAddress` see the connection too.
-      AuthService.meDetail!.walletAddress =
-          ReownHelper().getWalletAddress() ?? '';
-      setState(() {});
-    };
-    _onWalletDisconnect = (_) {
-      if (!mounted) return;
-      AuthService.meDetail!.walletAddress = '';
-      setState(() {
-        // If USDC was selected as a payment option, drop it — it's no
-        // longer payable without a connected wallet.
-        if (supportUSDC) {
-          supportUSDC = false;
-          determinePayType();
-        }
-      });
-    };
-    modal.onModalConnect.subscribe(_onWalletConnect!);
-    modal.onModalDisconnect.subscribe(_onWalletDisconnect!);
-  }
-
-  /// Source of truth for "is the wallet currently connected?" — reads the
-  /// live Reown session instead of the cached `AuthService.meDetail.walletAddress`,
-  /// so connections made on the Billing page are immediately reflected here
-  /// without needing to reopen the create-event screen.
-  bool get _isWalletConnected =>
-      (ReownHelper().getWalletAddress() ?? '').isNotEmpty;
+  // Wallet subscription machinery removed along with the blockchain layer.
+  // USDC payment option is gone, so there's no Reown session to track.
 
   @override
   Widget build(BuildContext context) {
@@ -547,10 +503,11 @@ class _CreateEventPageState extends State<CreateEventPage>
                                         activeColor: AppColors.primary,
                                         value: supportUSD,
                                         onChanged: (val) {
-                                          if (supportUSDC == false &&
-                                              val == false) {
-                                            return;
-                                          }
+                                          // USDC option removed along with
+                                          // the blockchain layer, so USD is
+                                          // the only payment method for
+                                          // paid events — it must stay on.
+                                          if (val == false) return;
                                           if (onboardingFinished) {
                                             setState(() {
                                               supportUSD = val!;
@@ -595,78 +552,8 @@ class _CreateEventPageState extends State<CreateEventPage>
                                     ],
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-
-                                // USDC row
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.glassFill,
-                                    borderRadius:
-                                        BorderRadius.circular(AppRadii.sm),
-                                    border: Border.all(
-                                        color: AppColors.glassBorder),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      CupertinoCheckbox(
-                                        activeColor: AppColors.primary,
-                                        value: supportUSDC,
-                                        onChanged: (val) {
-                                          if (supportUSD == false &&
-                                              val == false) {
-                                            return;
-                                          }
-                                          // Read the LIVE wallet state — not
-                                          // the stale cached AuthService
-                                          // value — so a wallet connected
-                                          // from the billing page is
-                                          // immediately accepted here.
-                                          if (_isWalletConnected) {
-                                            setState(() {
-                                              supportUSDC = val!;
-                                              determinePayType();
-                                            });
-                                          }
-                                        },
-                                      ),
-                                      const Text(
-                                        'USDC',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w500,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      _isWalletConnected
-                                          ? const Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(
-                                                  Icons.check_circle_rounded,
-                                                  color: AppColors.success,
-                                                  size: 16,
-                                                ),
-                                                SizedBox(width: 6),
-                                                Text(
-                                                  'Connected',
-                                                  style: TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w500,
-                                                    color: AppColors.success,
-                                                  ),
-                                                ),
-                                              ],
-                                            )
-                                          : _buildCompactButton(
-                                              'Connect Wallet',
-                                              onConnectWallet,
-                                            ),
-                                    ],
-                                  ),
-                                ),
+                                // USDC row removed — wallet/USDC payment is
+                                // gone with the blockchain layer.
                               ],
                             ),
 
@@ -887,19 +774,8 @@ class _CreateEventPageState extends State<CreateEventPage>
     );
   }
 
-  @override
-  void dispose() {
-    // Unsubscribe from Reown's wallet event stream so the page can be GC'd
-    // and we don't leak stale closures across navigations.
-    final modal = ReownHelper().appKitModal;
-    if (_onWalletConnect != null) {
-      modal.onModalConnect.unsubscribe(_onWalletConnect!);
-    }
-    if (_onWalletDisconnect != null) {
-      modal.onModalDisconnect.unsubscribe(_onWalletDisconnect!);
-    }
-    super.dispose();
-  }
+  // dispose() removed entirely — there's nothing to unsubscribe from now
+  // that the wallet event subscriptions are gone.
 }
 
 class _OnlineStartDateTimePicker extends StatefulWidget {

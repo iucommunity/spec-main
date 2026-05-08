@@ -252,9 +252,9 @@ class _DiscoverEventItemState extends State<DiscoverEventItem> {
       );
     }
     final price = event.tickets.first.price ?? 0;
-    final label = payType == 'USDC'
-        ? '${price.toStringAsFixed(0)} USDC'
-        : '\$${price.toStringAsFixed(2)}';
+    // USDC label dropped along with the blockchain layer — every paid
+    // event is now Stripe (USD) priced.
+    final label = '\$${price.toStringAsFixed(2)}';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(

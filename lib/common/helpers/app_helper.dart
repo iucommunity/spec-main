@@ -290,24 +290,20 @@ class AppHelper {
   }
 
   static String priceToString(double price, isUSD) {
-    String s = "${price % 1 == 0 ? price.toInt() : price.toStringAsFixed(2)}";
-    if (isUSD) {
-      return "\$$s";
-    }
-    return "${s}USDC";
+    final s = price % 1 == 0
+        ? price.toInt().toString()
+        : price.toStringAsFixed(2);
+    // USDC branch dropped — Stripe (USD) is the only paid mode now. The
+    // `isUSD` parameter is kept so call sites compile, but its value no
+    // longer matters.
+    return "\$$s";
   }
 
   static String priceToStringByType(double price, String payType) {
-    if (payType == 'USD') {
-      return priceToString(price, true);
-    }
-    if (payType == 'USDC') {
-      return priceToString(price, false);
-    }
-    if (payType == 'Both') {
-      return "${priceToString(price, true)} / ${priceToString(price, false)}";
-    }
-    return 'Free';
+    // USDC / Both collapsed to USD now that the blockchain layer is gone.
+    // Legacy events with payType == 'USDC' or 'Both' are treated as USD.
+    if (payType == 'Free') return 'Free';
+    return priceToString(price, true);
   }
 
   splitSignature(String signedData) {

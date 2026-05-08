@@ -1,14 +1,10 @@
 const {onRequest} = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
-const {ethers} = require("ethers");
-const crypto = require("crypto");
 const {
   db,
   admin,
   STRIPE_SECRET_KEY,
-  PLATFORM_WALLET_PRIVATE_KEY,
 } = require("./common/firebase");
-const fs = require("fs");
 const {Stripe} = require("stripe");
 const {default: Mux} = require("@mux/mux-node/index.mjs");
 const {Timestamp} = require("firebase-admin/firestore");
@@ -55,7 +51,7 @@ const StripeConnectWebhook = onRequest(
     },
 );
 const StripeWebhook = onRequest(
-    {secrets: [STRIPE_SECRET_KEY, PLATFORM_WALLET_PRIVATE_KEY]},
+    {secrets: [STRIPE_SECRET_KEY]},
 
     async (request, response) => {
       const stripe = new Stripe(STRIPE_SECRET_KEY.value(), {
@@ -159,14 +155,13 @@ const StripeWebhook = onRequest(
               eventId,
               ticketId,
               quantity,
-              contractAddress,
-              walletAddress,
               docId,
             } = charge.metadata;
 
-            // ✅ FIX #18: Validate all metadata fields exist and are properly formatted
+            // ✅ FIX #18: Validate all metadata fields exist and are properly formatted.
+            // (contractAddress / walletAddress dropped along with blockchain layer.)
             if (!type || !userId || !price || !eventId || !ticketId || !quantity ||
-                !contractAddress || !walletAddress || !docId) {
+                !docId) {
               logger.error("Missing required metadata fields in charge:", charge.id);
               throw new Error("Incomplete charge metadata");
             }
@@ -191,66 +186,74 @@ const StripeWebhook = onRequest(
               logger.error(`Charge amount mismatch for ${charge.id}: expected=${expectedTotalCents}, actual=${charge.amount}`);
               throw new Error("Charge amount does not match expected total");
             }
-            const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-            const relayerWallet = new ethers.Wallet(
-                PLATFORM_WALLET_PRIVATE_KEY.value(),
-                provider,
-            );
-            const ABI = JSON.parse(
-                fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
-            ).abi;
-            const contract = new ethers.Contract(
-                contractAddress,
-                ABI,
-                relayerWallet,
-            );
-            let tx;
-            try {
-              tx = await contract.purchaseTicketsFiat(walletAddress);
-              await tx.wait();
-            } catch (e) {
-              logger.error(`⚠️ Failed to purchase ticket execution.`, e);
-              // ✅ FIX #3: Save failed webhook for recovery
-              await db
-                  .collection("failed_webhooks")
-                  .add({
-                    event_id: event.id,
-                    type: event.type,
-                    charge_id: charge.id,
-                    user_id: userId,
-                    payload: event.data.object.metadata,
-                    error: e.message,
-                    stage: "blockchain_purchase",
-                    failed_at: admin.firestore.FieldValue.serverTimestamp(),
-                    retry_count: 0,
-                  });
-              break;
-            }
-
             try {
               // Creator only receives the ticket price (no service/network fees)
               const creatorAmount = Math.round(parseFloat(price) * parseInt(quantity) * 100);
 
-              // Check if AlchemyWebhook already created a ticket for this tx
-              const existingTicket = await db
-                  .collection("users")
-                  .doc(userId)
-                  .collection("tickets")
-                  .where("transaction_hash", "==", tx.hash)
-                  .limit(1)
+              // ─── Final overselling guard ───────────────────────────
+              // createPaymentIntent already enforces remaining-supply, but
+              // a small race between two simultaneous checkouts could let
+              // both PaymentIntents through. By the time the webhook fires
+              // we know the customer was actually charged, so re-check the
+              // capacity here. If we'd be oversold, refund this charge
+              // immediately and bail before writing the ticket doc — the
+              // customer's PaymentIntent succeeded but the seat went to
+              // someone faster. (Reuses the `stripe` instance from the
+              // outer handler scope.)
+              const eventCheck = await db
+                  .collection("events")
+                  .doc(eventId)
                   .get();
-
-              if (!existingTicket.empty) {
-                // AlchemyWebhook created the ticket first with is_fiat: false.
-                // Update it with the fiat payment fields.
-                await existingTicket.docs[0].ref.update({
-                  actual_amount: creatorAmount,
-                  charge_id: charge.id,
-                  is_fiat: true,
-                });
-                break;
+              if (eventCheck.exists) {
+                const eventD = eventCheck.data();
+                const tier = eventD.tickets?.[parseInt(ticketId, 10)];
+                if (tier) {
+                  const soldAggCheck = await db
+                      .collectionGroup("tickets")
+                      .where("event.id", "==", eventId)
+                      .where("ticket_id", "==", ticketId.toString())
+                      .aggregate({
+                        sum: admin.firestore.AggregateField.sum("quantity"),
+                      })
+                      .get();
+                  const alreadySold = soldAggCheck.data().sum || 0;
+                  if (alreadySold + parseInt(quantity, 10) > (tier.quantity || 0)) {
+                    logger.warn(
+                        `Oversell detected for event ${eventId} tier ${ticketId}: ` +
+                        `${alreadySold} + ${quantity} > ${tier.quantity}. ` +
+                        `Refunding charge ${charge.id}.`,
+                    );
+                    try {
+                      await stripe.refunds.create({charge: charge.id});
+                    } catch (refundErr) {
+                      logger.error("Auto-refund of oversell failed:", refundErr);
+                    }
+                    // Notify the buyer
+                    try {
+                      await db
+                          .collection("users")
+                          .doc(userId)
+                          .collection("notifications")
+                          .doc(`oversell_${charge.id}`)
+                          .set({
+                            created_at: admin.firestore.FieldValue.serverTimestamp(),
+                            type: "oversell_refund",
+                            read: false,
+                            message:
+                              `'${eventD.name}' sold out before your purchase ` +
+                              `completed. Your charge has been fully refunded.`,
+                            data: {event_id: eventId, charge_id: charge.id},
+                          });
+                    } catch (_) {}
+                    break;
+                  }
+                }
               }
 
+              // Blockchain layer removed — no on-chain mint, no AlchemyWebhook
+              // race to deduplicate against. Ticket doc is created directly
+              // here. The reservation doc (if any) is finalised so it stops
+              // counting against remaining supply.
               await db.runTransaction(async (transaction) => {
                 const eventDoc = await transaction.get(
                     db.collection("events").doc(eventId),
@@ -263,12 +266,9 @@ const StripeWebhook = onRequest(
                     .doc(docId);
                 transaction.set(ticketDocRef, {
                   user_id: userId,
-                  transaction_hash: tx.hash,
-                  contract_address: contractAddress,
-                  wallet_address: walletAddress,
                   event: {
                     id: eventId,
-                    image_url: eventData.image_urls[0],
+                    image_url: eventData.image_urls?.[0] ?? "",
                     name: eventData.name,
                     start: eventData.start,
                     end: eventData.end,
@@ -300,12 +300,29 @@ const StripeWebhook = onRequest(
                   type: "purchase",
                   charge_id: charge.id,
                   quantity: parseInt(quantity),
-                  transaction_hash: tx.hash,
                   price: parseFloat(price),
                   actual_amount: creatorAmount,
                   is_fiat: true,
                   created_at: admin.firestore.FieldValue.serverTimestamp(),
                 });
+
+                // Finalise the buyer's reservation hold (if any) so it stops
+                // counting against remaining supply. The seat is now a real
+                // ticket.
+                const reservationRef = db
+                    .collection("events")
+                    .doc(eventId)
+                    .collection("reservations")
+                    .doc(userId);
+                transaction.set(
+                    reservationRef,
+                    {
+                      status: "purchased",
+                      purchased_at:
+                        admin.firestore.FieldValue.serverTimestamp(),
+                    },
+                    {merge: true},
+                );
               });
             } catch (e) {
               logger.error(`⚠️ Failed to create transaction document.`, e);
@@ -391,30 +408,10 @@ const StripeWebhook = onRequest(
                 break;
               }
 
-              // Burn NFT on blockchain for external refund (chargeback case)
-              const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-              const relayerWallet = new ethers.Wallet(
-                  PLATFORM_WALLET_PRIVATE_KEY.value(),
-                  provider,
-              );
-              const ABI = JSON.parse(
-                  fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
-              ).abi;
-              const contract = new ethers.Contract(
-                  ticketData.contract_address,
-                  ABI,
-                  relayerWallet,
-              );
-
+              // Blockchain layer removed — used to burn the NFT here for
+              // chargebacks. The ticket doc is the only state to clean up
+              // now: delete the ticket, write a refund transaction, notify.
               try {
-                const tx = await contract.refundTicketsFiat(
-                    ticketData.wallet_address,
-                    ticketData.ticket_id,
-                    ticketData.quantity,
-                );
-                await tx.wait();
-
-                // Delete ticket and create refund transaction record
                 const batch = db.batch();
                 batch.delete(ticketDoc.ref);
                 batch.set(
@@ -427,7 +424,6 @@ const StripeWebhook = onRequest(
                       event: ticketData.event,
                       type: "refund",
                       charge_id: charge.id,
-                      transaction_hash: tx.hash,
                       quantity: ticketData.quantity,
                       price: ticketData.price,
                       actual_amount: charge.amount_refunded || ticketData.actual_amount,
@@ -454,16 +450,16 @@ const StripeWebhook = onRequest(
 
                 await batch.commit();
                 logger.info(`External refund processed for charge ${charge.id}`);
-              } catch (blockchainErr) {
-                logger.error(`Failed to process external refund on blockchain:`, blockchainErr);
+              } catch (refundErr) {
+                logger.error(`Failed to process external refund:`, refundErr);
                 await db.collection("failed_webhooks").add({
                   event_id: event.id,
                   type: event.type,
                   charge_id: charge.id,
                   user_id: ticketData.user_id,
                   payload: {ticket_id: ticketDoc.id},
-                  error: blockchainErr.message,
-                  stage: "external_refund_blockchain",
+                  error: refundErr.message,
+                  stage: "external_refund_cleanup",
                   failed_at: admin.firestore.FieldValue.serverTimestamp(),
                   retry_count: 0,
                 });
@@ -563,126 +559,9 @@ const StripeWebhook = onRequest(
     },
 );
 
-const AlchemyWebhook = onRequest(async (req, res) => {
-  // check signature
-  const hmac = crypto.createHmac("sha256", process.env.ALCHEMY_SIGNING_KEY);
-  const body = req.rawBody.toString(req.readableEncoding || "utf8");
-  hmac.update(body, "utf8");
-  const digest = hmac.digest("hex");
-  if (req.headers["x-alchemy-signature"] != digest) {
-    logger.log("Signature validation failed, unauthorized");
-    return res.status(403).send();
-  }
-  const ABI = JSON.parse(
-      fs.readFileSync("./abi/nft.json", {encoding: "utf8"}),
-  ).abi;
-  const contractInterface = new ethers.Interface(ABI);
-
-  for (const log of req.body.event.data.block.logs) {
-    const parsed = contractInterface.parseLog(log);
-    try {
-      const contractAddress = log.account.address;
-      logger.info(contractAddress);
-      const hash = log.transaction.hash;
-      const eventDoc = (
-        await db
-            .collection("events")
-            .where("contract_address", "==", contractAddress)
-            .get()
-      ).docs[0];
-      // Look up user by virtual_wallet_address (fiat) or wallet_address (USDC)
-      const {Filter} = require("firebase-admin/firestore");
-      const userDocs = await db.collection("users")
-          .where(Filter.or(
-              Filter.where("virtual_wallet_address", "==", parsed.args[0]),
-              Filter.where("wallet_address", "==", parsed.args[0]),
-          ))
-          .get();
-      const userDoc = userDocs.docs[0];
-      if (eventDoc == undefined || userDoc == undefined) continue;
-      if (
-        parsed.name === "TicketPurchased" ||
-        parsed.name === "TicketRefunded"
-      ) {
-        // Skip if StripeWebhook already created a ticket for this transaction
-        if (parsed.name === "TicketPurchased") {
-          const existing = await db
-              .collection("users")
-              .doc(userDoc.id)
-              .collection("tickets")
-              .where("transaction_hash", "==", hash)
-              .limit(1)
-              .get();
-          if (!existing.empty) continue;
-        }
-        await admin.firestore().runTransaction(async (transaction) => {
-          const doc = await transaction.get(eventDoc.ref);
-          const eventData = doc.data();
-
-          const ticketDocRef = db
-              .collection("users")
-              .doc(userDoc.id)
-              .collection("tickets")
-              .doc(parsed.args[3]);
-          if (parsed.name === "TicketRefunded") {
-            const ticketData = await transaction.get(ticketDocRef);
-            if (ticketData.data().user_id != userDoc.id) return;
-          }
-          if (parsed.name === "TicketRefunded") {
-            transaction.delete(ticketDocRef);
-          } else {
-            transaction.set(ticketDocRef, {
-              user_id: userDoc.id,
-              transaction_hash: hash,
-              contract_address: contractAddress,
-              wallet_address: parsed.args[0],
-              event: {
-                id: eventDoc.id,
-                image_url: eventData.image_urls?.[0] ?? "",
-                name: eventData.name,
-                start: eventData.start,
-                end: eventData.end,
-                venue_title: eventData.venue_title ?? "",
-                venue_id: eventData.venue_id ?? "",
-                status: eventData.status,
-              },
-              used: false,
-              ticket_id: parsed.args[1].toString(),
-              quantity: parsed.args[2],
-              price: eventData.tickets[parsed.args[1]].price,
-              is_fiat: false,
-              created_at: admin.firestore.FieldValue.serverTimestamp(),
-            });
-          }
-
-          // Deterministic ID prevents duplicate if both webhooks fire
-          const txType = parsed.name === "TicketPurchased" ? "purchase" : "refund";
-          const transactionDocRef = db
-              .collection("users")
-              .doc(userDoc.id)
-              .collection("transactions")
-              .doc(`${txType}_${parsed.args[3]}`);
-          transaction.set(transactionDocRef, {
-            user_id: userDoc.id,
-            event: {
-              id: eventDoc.id,
-              name: eventData.name,
-            },
-            type: txType,
-            transaction_hash: hash,
-            quantity: parsed.args[2],
-            price: eventData.tickets[parsed.args[1]].price,
-            is_fiat: false,
-            created_at: admin.firestore.FieldValue.serverTimestamp(),
-          });
-        });
-      }
-    } catch (e) {
-      console.log(`⚠️ Failed to process log.`, log, e);
-    }
-  }
-  res.send("OK");
-});
+// AlchemyWebhook removed — it listened for on-chain TicketPurchased /
+// TicketRefunded events and mirrored them into Firestore. With the chain
+// gone, ticket docs are written directly by StripeWebhook above.
 
 const MuxWebhook = onRequest(async (req, res) => {
   const muxClient = new Mux({
@@ -827,6 +706,5 @@ const MuxWebhook = onRequest(async (req, res) => {
 module.exports = {
   StripeConnectWebhook,
   StripeWebhook,
-  AlchemyWebhook,
   MuxWebhook,
 };

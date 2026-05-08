@@ -22,7 +22,7 @@ import 'package:spectraven/core/utils/router/router_manager.dart' as router_mana
 import 'package:spectraven/core/services/notification_service.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reown_appkit/reown_appkit.dart';
+// reown_appkit import removed along with the blockchain layer.
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
@@ -192,10 +192,11 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ReownAppKitModalTheme(
-        isDarkMode: true,
-        child: KeyboardSizeProvider(
-            child: IconTheme(
+    // Used to be wrapped in ReownAppKitModalTheme — removed along with
+    // the blockchain layer. KeyboardSizeProvider is now the outermost
+    // ancestor, which it already was beneath that theme.
+    return KeyboardSizeProvider(
+        child: IconTheme(
                 data: const IconThemeData(color: AppColors.icon),
                 child: MaterialApp.router(
                     localizationsDelegates: context.localizationDelegates,
@@ -259,6 +260,6 @@ class _MyAppState extends State<MyApp> {
                             })
                       ]),
                       );
-                    }))));
+                    })));
   }
 }

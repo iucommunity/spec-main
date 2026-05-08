@@ -1,11 +1,8 @@
 const {Timestamp} = require("firebase-admin/firestore");
-const {ethers} = require("ethers");
 const {
   VenueNotFound,
 } = require("../common/errors");
-const {ensureVirtualWallet} = require("./wallet");
 const {HttpsError} = require("firebase-functions/v2/https");
-const fs = require("fs");
 const pLimit = require("@common.js/p-limit");
 const {admin, db} = require("../common/firebase");
 const logger = require("firebase-functions/logger");
@@ -14,8 +11,6 @@ const {Stripe} = require("stripe");
 async function handleCreateEvent({
   userId,
   eventData,
-  privateKey,
-  encryptionKey,
   selectedContacts = null,
 }) {
   let {event_id, ...event} = eventData;
@@ -36,47 +31,10 @@ async function handleCreateEvent({
     };
   }
 
-  if (event.visibility === "public" && event.pay_type !== "Free") {
-    const walletAddress = await ensureVirtualWallet(userId, encryptionKey);
-
-    try {
-      const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-      const relayerWallet = new ethers.Wallet(privateKey, provider);
-      const ABI = JSON.parse(
-          fs.readFileSync("./abi/factory.json", {encoding: "utf8"}),
-      ).abi;
-      const contract = new ethers.Contract(
-          process.env.FACTORY_CONTRACT_ADDRESS ?? "",
-          ABI,
-          relayerWallet,
-      );
-
-      // For online events, max_tickets_per_user should be 1
-      const maxTicketsPerUser = event.is_online ? 1 : (event.max_tickets_per_user || 1);
-
-      const tx = await contract.createEvent(
-          walletAddress,
-          event.start,
-          event.end,
-          event.tickets.map((t) =>
-            Math.floor(t.price * 1000000),
-          ),
-          event.tickets.map((t) => t.quantity),
-          maxTicketsPerUser,
-      );
-      const receipt = await tx.wait();
-      const log = receipt.logs.find(
-          (log) => contract.interface.parseLog(log).name === "EventCreated",
-      );
-      const contractAddress = contract.interface
-          .parseLog(log)
-          .args[0].toLowerCase();
-      event.contract_address = contractAddress;
-    } catch (e) {
-      logger.error("Failed to create contract", e);
-      throw new HttpsError("aborted", e.reason ?? "Failed to create event");
-    }
-  }
+  // Blockchain layer removed: paid events used to deploy an EventContract
+  // here for USDC ticketing. We now rely entirely on Stripe + Firestore for
+  // ticket sales/refunds, so no on-chain deploy is needed. Free, paid, and
+  // private events all flow through the same Firestore-only path below.
 
   event = {
     ...event,
@@ -282,13 +240,13 @@ const cancelPublicEvent = async (stripe_secret_key, eventDoc) => {
         data: {refund_status: "failed"},
       });
     }
-    // Send notification for refund status
-    const refundMessage = `Refund of ${ticketData.is_fiat ?
-        Intl.NumberFormat("en-US", {
-          style: "currency",
-          currency: "USD",
-        }).format(ticketData.actual_amount / 100) :
-        total_price + " USDC"
+    // Send notification for refund status. All tickets are FIAT now that
+    // the blockchain/USDC path is gone.
+    const refundMessage = `Refund of ${
+      Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+      }).format(ticketData.actual_amount / 100)
     } for the event '${event.name}' has ${result.refunded ? "been successfully initiated." : "failed. We will retry automatically."
     }`;
     writes.push({
@@ -505,14 +463,38 @@ async function _cancelEventBookings(stripe, eventId, eventData) {
 async function processRefund(stripe, ticket) {
   try {
     const ticketData = ticket.data();
-    if (ticketData.is_fiat) {
-      await stripe.refunds.create({
-        charge: ticketData.charge_id,
-        amount: ticketData.actual_amount,
+    // Used to special-case `is_fiat` so USDC tickets fell through to an
+    // on-chain refund path. With the chain gone, every refundable ticket
+    // is Stripe-backed — drive purely off whether we have a charge_id.
+    if (ticketData.charge_id) {
+      const refundParams = {charge: ticketData.charge_id};
+      // Pass amount only when we have a sane figure; omitting it makes
+      // Stripe refund the full original charge, which dodges any
+      // rounding mismatch between cents and dollar fields.
+      if (ticketData.actual_amount && ticketData.actual_amount > 0) {
+        refundParams.amount = ticketData.actual_amount;
+      }
+      // Idempotency key keyed on ticket id — re-runs of cancelPublicEvent
+      // (e.g. trigger fires twice) won't double-refund.
+      await stripe.refunds.create(refundParams, {
+        idempotencyKey: `event_cancel_refund_${ticket.id}`,
       });
+      return {refunded: true, ticket};
     }
+    // No Stripe charge to refund — likely a legacy non-fiat ticket from
+    // when USDC was supported. Treat as already refunded so the cancel
+    // pass doesn't retry indefinitely, but log so it's visible.
+    logger.warn(
+        `Ticket ${ticket.id} has no charge_id — skipping refund. ` +
+        `(Likely a legacy non-fiat ticket.)`,
+    );
     return {refunded: true, ticket};
   } catch (error) {
+    // Stripe's "charge_already_refunded" is benign — surface as success
+    // so we don't loop on already-handled refunds.
+    if (error?.code === "charge_already_refunded") {
+      return {refunded: true, ticket};
+    }
     logger.error("Refund failed:", ticket.id, error);
     return {refunded: false, ticket};
   }

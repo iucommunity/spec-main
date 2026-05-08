@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -8,19 +7,18 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/components/loading_bar.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/common/helpers/reown_helper.dart';
+// dart:convert, reown_appkit, reown_helper, blockchain_service imports
+// removed along with the blockchain layer.
 
 import 'package:go_router/go_router.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/services/auth_service.dart';
-import 'package:spectraven/core/services/blockchain_service.dart';
 import 'package:spectraven/core/services/connectivity_service.dart';
 import 'package:spectraven/core/services/event_service.dart';
 import 'package:spectraven/features/tickets/process_tip.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:reown_appkit/reown_appkit.dart';
 
 class ExploreTicketQR extends StatefulWidget {
   final String ticketId;
@@ -335,15 +333,13 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
                                                     (eventData['start'] as Timestamp).toDate())
                                                 : '-'),
                                         const SizedBox(width: 20),
+                                        // USDC branch dropped — every
+                                        // ticket is now Stripe-priced.
                                         _buildInfoColumn(
                                             'Price',
-                                            ticketData['is_fiat'] == true
-                                                ? NumberFormat
-                                                        .compactSimpleCurrency(
-                                                    name: 'USD',
-                                                  ).format(
-                                                    ticketData['price'])
-                                                : '${ticketData['price']}USDC'),
+                                            NumberFormat.compactSimpleCurrency(
+                                              name: 'USD',
+                                            ).format(ticketData['price'])),
                                       ],
                                     ),
                                     const SizedBox(height: 16),
@@ -461,69 +457,17 @@ class _ExploreTicketQRState extends State<ExploreTicketQR> {
         content: 'Are you sure you want a refund?',
         showCancelButton: true,
         onOkPressed: () async {
-          if (ticketData['is_fiat']) {
-            AppHelper.setShowLoading(true);
-            try {
-              await EventService.refundTicket(widget.ticketId);
-              Navigator.pop(context);
-            } catch (e) {
-              AppHelper.showAlert(
-                  context: context, content: "Failed to refund");
-            }
-            AppHelper.setShowLoading(false);
-            return;
-          }
-          String? wallet_address = ReownHelper().getWalletAddress();
-          if (wallet_address == null) {
-            AppHelper.showAlert(
-                context: context, content: 'Connect your walllet');
-          }
+          // Blockchain layer removed — all tickets refund through Stripe
+          // now (no more USDC / on-chain burn branch).
           AppHelper.setShowLoading(true);
           try {
-            final result = await BlockchainService.generateTransactionParams(
-                ticketData['contract_address'], wallet_address!, 'refund', {
-              'quantity': ticketData['quantity'],
-              'ticketId': ticketData['ticket_id'],
-              'docId': widget.ticketId
-            });
-            AppHelper.setShowLoading(false);
-            final sig = await ReownHelper().appKitModal.request(
-                topic: ReownHelper().appKitModal.session!.topic ?? '',
-                chainId: 'eip155:${result.data['domain']['chainId']}',
-                request: SessionRequestParams(
-                    method: 'eth_signTypedData_v4',
-                    params: [wallet_address, jsonEncode(result.data)]));
-
-            AppHelper.setShowLoading(true);
-            final splitted1 = AppHelper().splitSignature(sig);
-            await BlockchainService.relayTransaction(
-                result.data['message']['functionSignature'],
-                ticketData['contract_address'],
-                wallet_address,
-                splitted1);
-
-            final uid = AuthService.me?.uid;
-            if (uid == null) {
-              throw Exception('User not authenticated');
-            }
-            FirebaseFirestore.instance
-                .collection('users')
-                .doc(uid)
-                .collection('tickets')
-                .doc(widget.ticketId)
-                .snapshots()
-                .firstWhere((doc) => doc.exists)
-                .timeout(const Duration(seconds: 15));
-            AppHelper.setShowLoading(false);
+            await EventService.refundTicket(widget.ticketId);
             Navigator.pop(context);
-          } on FirebaseFunctionsException catch (e) {
-            AppHelper.setShowLoading(false);
-            AppHelper.showAlert(context: context, content: e.message);
           } catch (e) {
-            AppHelper.setShowLoading(false);
-            if (e is ReownAppKitModalException) return;
-            AppHelper.showAlert(context: context, content: 'Failed to refund');
+            AppHelper.showAlert(
+                context: context, content: "Failed to refund");
           }
+          AppHelper.setShowLoading(false);
         });
   }
 }

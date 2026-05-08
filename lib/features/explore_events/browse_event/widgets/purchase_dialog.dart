@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter_stripe/flutter_stripe.dart' hide Card;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -9,13 +8,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:intl/intl.dart';
-import 'package:reown_appkit/reown_appkit.dart';
+// reown_appkit, reown_helper, blockchain_service, dart:convert imports
+// removed along with the blockchain layer.
 import 'package:spectraven/common/components/dropdown/custom_dropdown.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/common/helpers/reown_helper.dart';
 import 'package:spectraven/core/models/event_model.dart';
 import 'package:spectraven/core/services/auth_service.dart';
-import 'package:spectraven/core/services/blockchain_service.dart';
 import 'package:spectraven/core/services/stripe_service.dart';
 import 'package:spectraven/design/tokens.dart';
 
@@ -37,13 +35,10 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
   @override
   void initState() {
     super.initState();
-    if (widget.event.payType == "Both") {
-      selectedPaymentMethod = "FIAT";
-    } else if (widget.event.payType == "USDC") {
-      selectedPaymentMethod = "USDC";
-    } else {
-      selectedPaymentMethod = "FIAT";
-    }
+    // Stripe (FIAT) is the only payment method now that the blockchain
+    // layer is gone. Old events may still have payType == "USDC" or
+    // "Both"; we treat all of them as FIAT for purchase purposes.
+    selectedPaymentMethod = "FIAT";
   }
 
   @override
@@ -245,40 +240,8 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
                   ),
                 ],
               ),
-              // Payment method (if "Both")
-              if (widget.event.payType == "Both") ...[
-                const SizedBox(height: 20),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    const Text("Payment Method",
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textSecondary,
-                        )),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: CustomDropdown(
-                            value: selectedPaymentMethod!,
-                            onSelected: (value) {
-                              setState(() {
-                                selectedPaymentMethod = value;
-                              });
-                            },
-                            options: const [
-                              MapEntry("Credit/Debit Card", "FIAT"),
-                              MapEntry("Wallet", "USDC"),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
+              // Payment method picker removed — only FIAT (Stripe) is
+              // available now that the blockchain/USDC option is gone.
             ],
           ),
         ),
@@ -377,139 +340,17 @@ class _TicketPurchaseModalState extends State<TicketPurchaseModal> {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
     try {
-      if (selectedPaymentMethod == "USDC") {
-        await onWalletPay();
-      } else {
-        await onStripePay();
-      }
+      // Blockchain layer removed — USDC / wallet branch is gone, every
+      // ticket purchase now goes through Stripe.
+      await onStripePay();
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
   }
 
-  onWalletPay() async {
-    String? walletAddress = ReownHelper().getWalletAddress();
-    if (walletAddress == null) {
-      final result = await AppHelper.showAlert(
-        context: context,
-        content:
-            'You need to connect your wallet to purchase NFT Tickets.\nDo you want to connect now?',
-        barrierDismissible: false,
-      );
-      if (result == "OK") {
-        await ReownHelper()
-            .appKitModal
-            .openModalView(const ReownAppKitModalMainWalletsPage());
-        setState(() {
-          AuthService.meDetail?.walletAddress =
-              ReownHelper().getWalletAddress() ?? '';
-        });
-      }
-      return;
-    }
-    AppHelper.setShowLoading(true);
-    try {
-      HttpsCallableResult result = await BlockchainService.generatePermitParams(
-        widget.event.contractAddress!,
-        widget.event.id,
-        selectedIndex,
-        ticketCount,
-        walletAddress,
-      );
-      AppHelper.setShowLoading(false);
-      final session = ReownHelper().appKitModal.session;
-      if (session == null) {
-        if (mounted)
-          AppHelper.showAlert(
-              context: context, content: 'Wallet not connected');
-        return;
-      }
-      final signature = await ReownHelper().appKitModal.request(
-            topic: session.topic ?? '',
-            chainId: 'eip155:${result.data['params']['domain']['chainId']}',
-            request: SessionRequestParams(
-              method: 'eth_signTypedData_v4',
-              params: [
-                session.getAddress('eip155'),
-                jsonEncode(result.data['params'])
-              ],
-            ),
-          );
-      AppHelper.setShowLoading(true);
-      final splitted = AppHelper().splitSignature(signature);
-      final uid = AuthService.me?.uid;
-      if (uid == null) return;
-      final newDoc = FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .collection('tickets')
-          .doc();
-      result = await BlockchainService.generateTransactionParams(
-        widget.event.contractAddress!,
-        walletAddress,
-        'purchase',
-        {
-          'ticketId': selectedIndex,
-          'quantity': ticketCount,
-          'deadline': result.data['deadline'],
-          'docId': newDoc.id,
-          'r': splitted['r'],
-          's': splitted['s'],
-          'v': splitted['v']
-        },
-      );
-      AppHelper.setShowLoading(false);
-      final sig = await ReownHelper().appKitModal.request(
-            topic: session.topic ?? '',
-            chainId: 'eip155:${result.data['domain']['chainId']}',
-            request: SessionRequestParams(
-              method: 'eth_signTypedData_v4',
-              params: [walletAddress, jsonEncode(result.data)],
-            ),
-          );
-
-      AppHelper.setShowLoading(true);
-      final splitted1 = AppHelper().splitSignature(sig);
-      await BlockchainService.relayTransaction(
-        result.data['message']['functionSignature'],
-        widget.event.contractAddress!,
-        walletAddress,
-        splitted1,
-      );
-
-      await newDoc
-          .snapshots()
-          .firstWhere((doc) => doc.exists)
-          .timeout(const Duration(seconds: 30));
-      if (!mounted) return;
-      context.pop();
-      AppHelper.popAllAndPush(context, route: '/tickets/${newDoc.id}');
-    } on ReownAppKitModalException catch (_) {
-      // User cancelled wallet interaction
-      return;
-    } on FirebaseFunctionsException catch (e) {
-      String errMsg;
-      if ((e.message ?? '').startsWith('ERC')) {
-        errMsg = "Not Enough Balance";
-      } else {
-        errMsg = e.message ?? 'Failed to purchase';
-      }
-      if (mounted) AppHelper.showAlert(context: context, content: errMsg);
-    } on TimeoutException {
-      if (mounted) {
-        context.pop();
-        AppHelper.showAlert(
-          context: context,
-          content: 'Payment is processing. Check your tickets shortly.',
-        );
-      }
-    } catch (e) {
-      if (mounted)
-        AppHelper.showAlert(context: context, content: 'Failed to purchase');
-    } finally {
-      AppHelper.setShowLoading(false);
-    }
-  }
+  // onWalletPay removed — was the USDC purchase flow that signed an
+  // EIP-712 permit and relayed an on-chain meta-transaction. Tickets are
+  // now Stripe-only.
 
   onStripePay() async {
     final uid = AuthService.me?.uid;

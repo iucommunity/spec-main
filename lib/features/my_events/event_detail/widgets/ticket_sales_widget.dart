@@ -23,7 +23,6 @@ class TicketSalesWidgetState extends State<TicketSalesWidget> {
   bool isLoading = true;
   List<int> ticketsSoldByType = [];
   double totalFiat = 0;
-  double totalUSDC = 0;
 
   @override
   void initState() {
@@ -33,6 +32,8 @@ class TicketSalesWidgetState extends State<TicketSalesWidget> {
 
   Future<void> fetchTicketSales() async {
     try {
+      // Per-tier sold count. The USDC sub-query was dropped along with the
+      // blockchain layer — every ticket is FIAT now.
       final futures = List.generate(widget.event.tickets.length, (index) async {
         final quantityQuery = FirebaseFirestore.instance
             .collectionGroup('tickets')
@@ -40,27 +41,13 @@ class TicketSalesWidgetState extends State<TicketSalesWidget> {
                 Filter('ticket_id', isEqualTo: index.toString())))
             .aggregate(sum('quantity'));
         final result = await quantityQuery.get();
-        var result1;
-        if (!widget.forDashboard) {
-          final usdcQuery = FirebaseFirestore.instance
-              .collectionGroup('tickets')
-              .where(Filter.and(
-                  Filter('event.id', isEqualTo: widget.event.id),
-                  Filter('ticket_id', isEqualTo: index.toString()),
-                  Filter('is_fiat', isEqualTo: false)))
-              .aggregate(sum('quantity'));
-          result1 = await usdcQuery.get();
-        }
-        return (
-          result.getSum('quantity')?.toInt() ?? 0,
-          result1 == null ? 0 : (result1.getSum('quantity')?.toInt() ?? 0)
-        );
+        return result.getSum('quantity')?.toInt() ?? 0;
       });
+
       if (!widget.forDashboard) {
         FirebaseFirestore.instance
             .collectionGroup('tickets')
-            .where(Filter.and(Filter('event.id', isEqualTo: widget.event.id),
-                Filter('is_fiat', isEqualTo: true)))
+            .where(Filter('event.id', isEqualTo: widget.event.id))
             .aggregate(sum('actual_amount'))
             .get()
             .then((snapshot) {
@@ -74,16 +61,11 @@ class TicketSalesWidgetState extends State<TicketSalesWidget> {
         });
       }
       final results = await Future.wait(futures);
-      final total = results.fold(0, (a, b) => a + b.$1);
-      if (!widget.forDashboard) {
-        for (int i = 0; i < results.length; i++) {
-          totalUSDC += results[i].$2 * widget.event.tickets[i].price;
-        }
-      }
+      final total = results.fold(0, (a, b) => a + b);
       if (!mounted) return;
       setState(() {
         ticketsSold = total;
-        ticketsSoldByType = results.map((r) => r.$1).toList();
+        ticketsSoldByType = results;
         isLoading = false;
       });
     } catch (e) {
@@ -193,13 +175,11 @@ class TicketSalesWidgetState extends State<TicketSalesWidget> {
                 color: AppColors.textPrimary,
               ),
             ),
+            // USDC row dropped along with the blockchain layer — every
+            // ticket is now FIAT (Stripe).
             _buildStatRow(
-              'Fiat',
+              'Total',
               '\$${AppHelper.formatDouble(totalFiat)}',
-            ),
-            _buildStatRow(
-              'USDC',
-              '${AppHelper.formatDouble(totalUSDC)} USDC',
             ),
           ],
         ],

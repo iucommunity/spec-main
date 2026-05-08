@@ -849,12 +849,13 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     } else {
       AppHelper.setShowLoading(true);
       try {
+        // Used to call `cancelEventDirect` which ran the on-chain
+        // `cancelEvent`. With the blockchain layer removed, public events
+        // cancel through the same Firestore-only `cancelPrivateEvent`
+        // cloud function as private ones — name is just historical.
         await FirebaseFunctions.instance
-            .httpsCallable('cancelEventDirect')
-            .call({
-          'contractAddress': event.contractAddress,
-          'eventId': event.id,
-        });
+            .httpsCallable('cancelPrivateEvent')
+            .call({'eventId': event.id});
         Navigator.pop(context);
       } on FirebaseFunctionsException catch (e) {
         AppHelper.showAlert(context: context, content: e.message);
@@ -1043,25 +1044,10 @@ class _MyEventDetailPageState extends State<MyEventDetailPage> {
     final end = Timestamp.fromDate(pickedEnd);
     AppHelper.setShowLoading(true);
     try {
-      if (event.visibility == 'private') {
-        await EventService.updateEventDateTime(widget.eventId, start, end);
-      } else {
-        try {
-          await FirebaseFunctions.instance
-              .httpsCallable('updateTimeDirect')
-              .call({
-            'contractAddress': event.contractAddress,
-            'eventId': widget.eventId,
-            'start': start.seconds * 1000,
-            'end': end.seconds * 1000,
-          });
-        } on FirebaseFunctionsException catch (e) {
-          AppHelper.showAlert(context: context, content: e.message);
-        } catch (e) {
-          AppHelper.showAlert(
-              context: context, content: 'Failed to update time');
-        }
-      }
+      // Both private AND public events update through the same Firestore-only
+      // `updateEventDateTime` path now — public events used to go through
+      // the on-chain `updateTimeDirect` cloud function which has been deleted.
+      await EventService.updateEventDateTime(widget.eventId, start, end);
     } catch (e) {
       AppHelper.showAlert(
           context: context, content: 'Failed to update event title');

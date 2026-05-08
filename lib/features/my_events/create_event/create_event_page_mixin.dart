@@ -19,8 +19,9 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
   List<XFile> images = [];
   DateTime start = DateTime.now();
   DateTime end = DateTime.now();
+  // supportUSDC removed — USDC payment option deleted with the blockchain
+  // layer. USD (Stripe) is the only payment method for paid events.
   bool supportUSD = false,
-      supportUSDC = false,
       onboardingFinished = AuthService.meDetail?.onboardingFinished ?? false;
   List<String> eventTypes = const [
     'Music & Concerts',
@@ -48,7 +49,7 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
     if (payType == null) {
       AppHelper.showAlert(
         context: context,
-        content: 'Please select a payment option (USD or USDC) before adding tickets',
+        content: 'Please connect Stripe before adding tickets',
       );
       return;
     }
@@ -68,15 +69,8 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
   }
 
   determinePayType() {
-    if (supportUSD && supportUSDC) {
-      payType = "Both";
-    } else if (supportUSD) {
-      payType = "USD";
-    } else if (supportUSDC) {
-      payType = "USDC";
-    } else {
-      payType = null;
-    }
+    // USDC option removed — payType collapses to "USD" or null.
+    payType = supportUSD ? "USD" : null;
   }
 
   onConnectStripe() async {
@@ -89,15 +83,7 @@ mixin CreateEventPageMixin on State<CreateEventPage> {
     }
   }
 
-  onConnectWallet() async {
-    await ReownHelper()
-        .appKitModal
-        .openModalView(const ReownAppKitModalMainWalletsPage());
-    setState(() {
-      AuthService.meDetail!.walletAddress =
-          ReownHelper().getWalletAddress() ?? '';
-    });
-  }
+  // onConnectWallet removed — wallet connection is no longer needed.
 
   onCreate() async {
     if (ptype == 'Free') {

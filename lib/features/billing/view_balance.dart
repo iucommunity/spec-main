@@ -3,13 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconly/iconly.dart';
 import 'package:spectraven/common/helpers/app_helper.dart';
-import 'package:spectraven/common/helpers/reown_helper.dart';
 import 'package:spectraven/core/services/auth_service.dart';
 import 'package:spectraven/design/tokens.dart';
 import 'package:spectraven/design/widgets/app_scaffold.dart';
 import 'package:spectraven/core/services/firebase_service.dart';
-import 'package:spectraven/features/billing/usdc_balance_widget.dart';
-import 'package:reown_appkit/reown_appkit.dart';
+// reown_appkit + USDC balance widget removed along with the blockchain layer.
 
 class BillingPage extends StatefulWidget {
   const BillingPage({super.key});
@@ -57,65 +55,8 @@ class _BillingPageState extends State<BillingPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 24,
             children: [
-              // USDC Balance Section
-              _buildSection(
-                title: "USDC Balance",
-                description: "Your cryptocurrency wallet balance",
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.glassFill,
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    border: Border.all(color: AppColors.glassBorder),
-                  ),
-                  padding: const EdgeInsets.all(24),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Available Balance",
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      SizedBox(height: 8),
-                      USDCBalanceWidget(),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Wallet Connection Section
-              _buildSection(
-                title: "Web3 Wallet",
-                description: "Connect your wallet to manage USDC",
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.glassFill,
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    border: Border.all(color: AppColors.glassBorder),
-                  ),
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    spacing: 12,
-                    children: [
-                      _buildActionRow(
-                        icon: IconlyLight.wallet,
-                        title: "Connect Wallet",
-                        description: "Link your Web3 wallet",
-                        child: AppKitModalConnectButton(
-                            appKit: ReownHelper().appKitModal),
-                      ),
-                      const Divider(
-                        color: AppColors.glassBorder,
-                        height: 1,
-                      ),
-                      AppKitModalAccountButton(
-                          appKitModal: ReownHelper().appKitModal),
-                    ],
-                  ),
-                ),
-              ),
+              // USDC Balance + Web3 Wallet sections removed along with the
+              // blockchain layer. The page now shows Stripe Connect only.
 
               // Stripe Account Section
               _buildSection(
@@ -267,45 +208,4 @@ class _BillingPageState extends State<BillingPage> {
     );
   }
 
-  Widget _buildActionRow({
-    required IconData icon,
-    required String title,
-    required String description,
-    required Widget child,
-  }) {
-    return Row(
-      children: [
-        Icon(
-          icon,
-          color: AppColors.primary,
-          size: 24,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                description,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-        child,
-      ],
-    );
-  }
 }
